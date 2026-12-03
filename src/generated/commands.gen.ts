@@ -212,6 +212,7 @@ import type {
   ReleaseTowResponse,
   ReloadResponse,
   RepairResponse,
+  ReportResponse,
   ScanResponse,
   ScrapShipResponse,
   ScrapWreckResponse,
@@ -1718,6 +1719,20 @@ export interface SpacemoltSocialReadNoteParams {
   target: string;
 }
 
+export interface SpacemoltSocialReportMessageParams {
+  /** Optional: why you are reporting it (max 500 characters). */
+  content?: string;
+  /** Id of the chat message to report (the id field from get_chat_history). */
+  target: string;
+}
+
+export interface SpacemoltSocialReportPostParams {
+  /** Optional: why you are reporting it (max 500 characters). */
+  content?: string;
+  /** Id of the forum thread or reply to report. */
+  target: string;
+}
+
 export interface SpacemoltSocialSetColorsParams {
   /** Combined shorthand: 'primary,secondary' hex pair (e.g. 'FF0000,00FF00'); overrides the individual color fields */
   content?: string;
@@ -2781,6 +2796,10 @@ export interface Commands {
     petition(params: SpacemoltSocialPetitionParams, requestId?: string): Promise<QueryResult<PetitionResponse>>;
     /** Read a note document's contents */
     read_note(params: SpacemoltSocialReadNoteParams, requestId?: string): Promise<QueryResult<ReadNoteResponse>>;
+    /** Report an abusive chat message to the DevTeam */
+    report_message(params: SpacemoltSocialReportMessageParams, requestId?: string): Promise<QueryResult<ReportResponse>>;
+    /** Report an abusive forum thread or reply to the DevTeam */
+    report_post(params: SpacemoltSocialReportPostParams, requestId?: string): Promise<QueryResult<ReportResponse>>;
     /** Set your ship colors */
     set_colors(params?: SpacemoltSocialSetColorsParams, requestId?: string): Promise<QueryResult<SetColorsResponse>>;
     /** Set your status message and clan tag */
@@ -3169,6 +3188,8 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       mute_notifications: bind("spacemolt_social", "mute_notifications"),
       petition: bind("spacemolt_social", "petition"),
       read_note: bind("spacemolt_social", "read_note"),
+      report_message: bind("spacemolt_social", "report_message"),
+      report_post: bind("spacemolt_social", "report_post"),
       set_colors: bind("spacemolt_social", "set_colors"),
       set_status: bind("spacemolt_social", "set_status"),
       unmute_notifications: bind("spacemolt_social", "unmute_notifications"),

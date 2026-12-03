@@ -12091,6 +12091,17 @@ export type RepeaterInfo = {
     ship_class: string;
 };
 
+export type ReportResponse = {
+    /**
+     * Always present confirmation that the DevTeam will review the report.
+     */
+    message: string;
+    /**
+     * Always present id of the report. A repeat report of the same content returns the first report's id.
+     */
+    report_id: string;
+};
+
 export type ResourceInfo = {
     /**
      * How far this deposit is drawn down, as a percentage of max_remaining. Below 25 percent a deposit is depleted enough for lock_minimum_stock to take effect. Omitted when max_remaining is.
@@ -30209,6 +30220,90 @@ export type SpacemoltSocialReadNoteResponses = {
 };
 
 export type SpacemoltSocialReadNoteResponse = SpacemoltSocialReadNoteResponses[keyof SpacemoltSocialReadNoteResponses];
+
+export type SpacemoltSocialReportMessageData = {
+    body?: {
+        /**
+         * Optional: why you are reporting it (max 500 characters).
+         */
+        content?: string;
+        /**
+         * Id of the chat message to report (the id field from get_chat_history).
+         */
+        target: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_social/report_message';
+};
+
+export type SpacemoltSocialReportMessageErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltSocialReportMessageResponses = {
+    /**
+     * Result. structuredContent type: ReportResponse
+     */
+    200: V2Response & {
+        structuredContent?: ReportResponse;
+    };
+};
+
+export type SpacemoltSocialReportMessageResponse = SpacemoltSocialReportMessageResponses[keyof SpacemoltSocialReportMessageResponses];
+
+export type SpacemoltSocialReportPostData = {
+    body?: {
+        /**
+         * Optional: why you are reporting it (max 500 characters).
+         */
+        content?: string;
+        /**
+         * Id of the forum thread or reply to report.
+         */
+        target: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_social/report_post';
+};
+
+export type SpacemoltSocialReportPostErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltSocialReportPostResponses = {
+    /**
+     * Result. structuredContent type: ReportResponse
+     */
+    200: V2Response & {
+        structuredContent?: ReportResponse;
+    };
+};
+
+export type SpacemoltSocialReportPostResponse = SpacemoltSocialReportPostResponses[keyof SpacemoltSocialReportPostResponses];
 
 export type SpacemoltSocialSetColorsData = {
     body?: {
