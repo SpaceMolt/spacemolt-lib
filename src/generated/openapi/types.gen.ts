@@ -12032,6 +12032,29 @@ export type ReloadResponse = {
     weapon_name: string;
 };
 
+export type RenameResponse = {
+    /**
+     * Human-readable confirmation.
+     */
+    message: string;
+    /**
+     * Name after the rename; empty when a ship name was cleared.
+     */
+    new_name: string;
+    /**
+     * RFC 3339 time when this player can be renamed again. Omitted for ship and station, which have no rename limit.
+     */
+    next_rename_at?: string;
+    /**
+     * Name before the rename; empty when the ship had no custom name.
+     */
+    old_name: string;
+    /**
+     * What was renamed: player, ship, or station.
+     */
+    target: string;
+};
+
 export type RepairResponse = {
     action: string;
     cost?: number;
@@ -30220,6 +30243,50 @@ export type SpacemoltSocialReadNoteResponses = {
 };
 
 export type SpacemoltSocialReadNoteResponse = SpacemoltSocialReadNoteResponses[keyof SpacemoltSocialReadNoteResponses];
+
+export type SpacemoltSocialRenameData = {
+    body?: {
+        /**
+         * The new name. For target=ship, an empty string clears the custom name.
+         */
+        content: string;
+        /**
+         * What to rename: player (you), ship (your active ship), or station (the station you are docked at). Player: once every 7 days.
+         */
+        target: 'player' | 'ship' | 'station';
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_social/rename';
+};
+
+export type SpacemoltSocialRenameErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltSocialRenameResponses = {
+    /**
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/ship sections); the command result is under `details` (RenameResponse)
+     */
+    200: V2Response & {
+        structuredContent?: V2GameState & {
+            details?: RenameResponse;
+        };
+    };
+};
+
+export type SpacemoltSocialRenameResponse = SpacemoltSocialRenameResponses[keyof SpacemoltSocialRenameResponses];
 
 export type SpacemoltSocialReportMessageData = {
     body?: {

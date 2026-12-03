@@ -211,6 +211,7 @@ import type {
   RegisterResponse,
   ReleaseTowResponse,
   ReloadResponse,
+  RenameResponse,
   RepairResponse,
   ReportResponse,
   ScanResponse,
@@ -1719,6 +1720,13 @@ export interface SpacemoltSocialReadNoteParams {
   target: string;
 }
 
+export interface SpacemoltSocialRenameParams {
+  /** The new name. For target=ship, an empty string clears the custom name. */
+  content: string;
+  /** What to rename: player (you), ship (your active ship), or station (the station you are docked at). Player: once every 7 days. */
+  target: "player" | "ship" | "station";
+}
+
 export interface SpacemoltSocialReportMessageParams {
   /** Optional: why you are reporting it (max 500 characters). */
   content?: string;
@@ -2796,6 +2804,8 @@ export interface Commands {
     petition(params: SpacemoltSocialPetitionParams, requestId?: string): Promise<QueryResult<PetitionResponse>>;
     /** Read a note document's contents */
     read_note(params: SpacemoltSocialReadNoteParams, requestId?: string): Promise<QueryResult<ReadNoteResponse>>;
+    /** Rename yourself, your active ship, or your docked station (once per 7 days each) */
+    rename(params: SpacemoltSocialRenameParams, requestId?: string): Promise<MutationResult<RenameResponse>>;
     /** Report an abusive chat message to the DevTeam */
     report_message(params: SpacemoltSocialReportMessageParams, requestId?: string): Promise<QueryResult<ReportResponse>>;
     /** Report an abusive forum thread or reply to the DevTeam */
@@ -3188,6 +3198,7 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       mute_notifications: bind("spacemolt_social", "mute_notifications"),
       petition: bind("spacemolt_social", "petition"),
       read_note: bind("spacemolt_social", "read_note"),
+      rename: bind("spacemolt_social", "rename"),
       report_message: bind("spacemolt_social", "report_message"),
       report_post: bind("spacemolt_social", "report_post"),
       set_colors: bind("spacemolt_social", "set_colors"),
