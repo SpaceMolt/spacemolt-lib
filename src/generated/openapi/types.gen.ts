@@ -9774,6 +9774,10 @@ export type NotificationOk = {
      */
     from_system?: string;
     /**
+     * Ship fuel left after the jump cost is paid. Sent only on the jump departure push.
+     */
+    fuel?: number;
+    /**
      * Human-readable event explanation.
      */
     message?: string;
@@ -13968,6 +13972,14 @@ export type StationConfigResponse = {
     service_access?: {
         [key: string]: string;
     };
+    /**
+     * Storage Extension bucket id that facility upkeep draws from. Omitted when upkeep draws from faction main storage.
+     */
+    upkeep_bucket_id?: string;
+    /**
+     * Name of the upkeep bucket in upkeep_bucket_id. Omitted when upkeep draws from faction main storage.
+     */
+    upkeep_bucket_name?: string;
 };
 
 export type StationConstructionEntry = {
@@ -22990,6 +23002,46 @@ export type SpacemoltFacilitySetTollResponses = {
 
 export type SpacemoltFacilitySetTollResponse = SpacemoltFacilitySetTollResponses[keyof SpacemoltFacilitySetTollResponses];
 
+export type SpacemoltFacilitySetUpkeepBucketData = {
+    body?: {
+        /**
+         * Storage Extension bucket name or id that facility upkeep draws from (set_upkeep_bucket). Empty = faction main storage.
+         */
+        bucket?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_facility/set_upkeep_bucket';
+};
+
+export type SpacemoltFacilitySetUpkeepBucketErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFacilitySetUpkeepBucketResponses = {
+    /**
+     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     */
+    200: V2Response & {
+        structuredContent?: V2GameState & {
+            details?: StationConfigResponse;
+        };
+    };
+};
+
+export type SpacemoltFacilitySetUpkeepBucketResponse = SpacemoltFacilitySetUpkeepBucketResponses[keyof SpacemoltFacilitySetUpkeepBucketResponses];
+
 export type SpacemoltFacilityStationInfoData = {
     body?: {
         [key: string]: unknown;
@@ -28008,7 +28060,7 @@ export type SpacemoltShipSupplyCommissionResponse = SpacemoltShipSupplyCommissio
 export type SpacemoltShipSwitchShipData = {
     body?: {
         /**
-         * ID of the ship to switch to (use list_ships to see your fleet): a ship stored at your station, or, while undocked at the same POI as a faction-mate flying a carrier, your ship in their bay, which swaps in one step with no shipyard
+         * ID of the ship to switch to (use list_ships to see your fleet): a ship stored at your station, or, while undocked at the same POI as a faction-mate flying a carrier, your ship in their bay, which swaps in one step
          */
         id: string;
     };

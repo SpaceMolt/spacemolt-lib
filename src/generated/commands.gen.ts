@@ -708,6 +708,11 @@ export interface SpacemoltFacilitySetTollParams {
   price: number;
 }
 
+export interface SpacemoltFacilitySetUpkeepBucketParams {
+  /** Storage Extension bucket name or id that facility upkeep draws from (set_upkeep_bucket). Empty = faction main storage. */
+  bucket?: string;
+}
+
 export interface SpacemoltFacilityStationSetNameParams {
   /** New station name (set_name) */
   name: string;
@@ -1513,7 +1518,7 @@ export interface SpacemoltShipSupplyCommissionParams {
 }
 
 export interface SpacemoltShipSwitchShipParams {
-  /** ID of the ship to switch to (use list_ships to see your fleet): a ship stored at your station, or, while undocked at the same POI as a faction-mate flying a carrier, your ship in their bay, which swaps in one step with no shipyard */
+  /** ID of the ship to switch to (use list_ships to see your fleet): a ship stored at your station, or, while undocked at the same POI as a faction-mate flying a carrier, your ship in their bay, which swaps in one step */
   id: string;
 }
 
@@ -2451,6 +2456,8 @@ export interface Commands {
     /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
     set_toll(params: SpacemoltFacilitySetTollParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
     /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
+    set_upkeep_bucket(params?: SpacemoltFacilitySetUpkeepBucketParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
+    /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
     station_info(requestId?: string): Promise<QueryResult<StationConfigResponse>>;
     /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
     station_set_name(params: SpacemoltFacilityStationSetNameParams, requestId?: string): Promise<QueryResult<StationConfigResponse>>;
@@ -2989,6 +2996,7 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       set_repair_price: bind("spacemolt_facility", "set_repair_price"),
       set_service_access: bind("spacemolt_facility", "set_service_access"),
       set_toll: bind("spacemolt_facility", "set_toll"),
+      set_upkeep_bucket: bind("spacemolt_facility", "set_upkeep_bucket"),
       station_info: bindBare("spacemolt_facility", "station_info"),
       station_set_name: bind("spacemolt_facility", "station_set_name"),
       transfer: bind("spacemolt_facility", "transfer"),

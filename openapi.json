@@ -23489,6 +23489,10 @@
             "example": "Sol",
             "type": "string"
           },
+          "fuel": {
+            "description": "Ship fuel left after the jump cost is paid. Sent only on the jump departure push.",
+            "type": "integer"
+          },
           "message": {
             "description": "Human-readable event explanation.",
             "type": "string"
@@ -31823,6 +31827,14 @@
             },
             "description": "Per-service access limits, keyed by service (market, refuel, repair, shipyard, crafting, salvage_yard). allies: the owning faction and its allies only. faction: the owning faction only. A missing key means the service is open to every docked pilot. Omitted when no service is limited.",
             "type": "object"
+          },
+          "upkeep_bucket_id": {
+            "description": "Storage Extension bucket id that facility upkeep draws from. Omitted when upkeep draws from faction main storage.",
+            "type": "string"
+          },
+          "upkeep_bucket_name": {
+            "description": "Name of the upkeep bucket in upkeep_bucket_id. Omitted when upkeep draws from faction main storage.",
+            "type": "string"
           }
         },
         "required": [
@@ -36642,7 +36654,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions have no rate limit.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.735.1"
+    "x-gameserver-version": "v0.740.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -77890,7 +77902,9 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
-                      }
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -78505,7 +78519,9 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
-                      }
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -79120,7 +79136,9 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
-                      }
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -92441,7 +92459,9 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
-                      }
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -93056,7 +93076,9 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
-                      }
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -94238,7 +94260,9 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
-                      }
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -95430,7 +95454,9 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
-                      }
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -96052,7 +96078,9 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
-                      }
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -96672,7 +96700,9 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
-                      }
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -97284,7 +97314,9 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
-                      }
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -97904,7 +97936,9 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
-                      }
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -98516,7 +98550,9 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
-                      }
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -100279,7 +100315,9 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
-                      }
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -100891,7 +100929,9 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
-                      }
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -101503,7 +101543,9 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
-                      }
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -102129,7 +102171,9 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
-                      }
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -102744,7 +102788,623 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
+                    },
+                    "drone_bay": {
+                      "bandwidth_total": 1,
+                      "bandwidth_used": 1,
+                      "bay_capacity": 1,
+                      "bay_count": 1,
+                      "deployed_count": 1,
+                      "in_bay": [
+                        {
+                          "id": "abc123",
+                          "name": "example",
+                          "type": "example"
+                        }
+                      ]
+                    },
+                    "hints": [
+                      "example"
+                    ],
+                    "location": {
+                      "connections": [
+                        "example"
+                      ],
+                      "docked_at": "example",
+                      "empire": "crimson",
+                      "in_transit": false,
+                      "nearby_empire_npc_count": 1,
+                      "nearby_empire_npcs": [
+                        {
+                          "empire": "crimson",
+                          "fleet_name": "example",
+                          "in_combat": false,
+                          "name": "example",
+                          "npc_id": "abc123",
+                          "role": "example",
+                          "ship_class": "example",
+                          "ship_name": "example"
+                        }
+                      ],
+                      "nearby_leviathans": [
+                        {
+                          "aggressive": false,
+                          "hull": 1,
+                          "in_combat": false,
+                          "leviathan_id": "abc123",
+                          "max_hull": 1,
+                          "name": "example",
+                          "species": "example",
+                          "stage": "example"
+                        }
+                      ],
+                      "nearby_pirate_count": 1,
+                      "nearby_pirates": [
+                        {
+                          "faction": "example",
+                          "faction_name": "example",
+                          "hull": 1,
+                          "is_boss": false,
+                          "max_hull": 1,
+                          "max_shield": 1,
+                          "name": "example",
+                          "pirate_id": "abc123",
+                          "primary_color": "example",
+                          "secondary_color": "example",
+                          "shield": 1,
+                          "status": "example",
+                          "tier": "example"
+                        }
+                      ],
+                      "nearby_player_count": 1,
+                      "nearby_players": [
+                        {
+                          "clan_tag": "example",
+                          "docked": false,
+                          "faction_id": "abc123",
+                          "faction_tag": "example",
+                          "in_combat": false,
+                          "offline": false,
+                          "player_id": "abc123",
+                          "primary_color": "example",
+                          "secondary_color": "example",
+                          "ship_class": "example",
+                          "ship_name": "example",
+                          "status_message": "example",
+                          "username": "example"
+                        }
+                      ],
+                      "nearby_prize_count": 1,
+                      "nearby_prizes": [
+                        {
+                          "actor_id": "abc123",
+                          "hull": 1,
+                          "in_combat": false,
+                          "max_hull": 1,
+                          "max_shield": 1,
+                          "prize_id": "abc123",
+                          "shield": 1,
+                          "ship_class": "example",
+                          "ship_id": "abc123",
+                          "ship_name": "example",
+                          "status": "available",
+                          "wait_reason": "no_route"
+                        }
+                      ],
+                      "nearby_repeaters": [
+                        {
+                          "hull": 1,
+                          "in_battle": false,
+                          "max_hull": 1,
+                          "max_shield": 1,
+                          "name": "example",
+                          "repeater_id": "abc123",
+                          "shield": 1,
+                          "ship_class": "example"
+                        }
+                      ],
+                      "offline_collapsed": 1,
+                      "poi_hazard": {
+                        "severity": 1,
+                        "type": "radiation"
+                      },
+                      "poi_id": "36_ophiuchi_belt",
+                      "poi_name": "example",
+                      "poi_type": "example",
+                      "resources": [
+                        {
+                          "item_id": "adamant_tooth",
+                          "item_name": "example",
+                          "lock_minimum_stock": 1,
+                          "remaining": 1,
+                          "richness": 1,
+                          "supported_power": 1,
+                          "too_sparse": false
+                        }
+                      ],
+                      "security_status": "example",
+                      "star_sightings": [
+                        {
+                          "bearing": 1,
+                          "brightness": 1,
+                          "temperature": 1
+                        }
+                      ],
+                      "system_id": "36_ophiuchi",
+                      "system_name": "example",
+                      "transit_arrival_tick": 1,
+                      "transit_bearing": 1,
+                      "transit_dest_poi_id": "abc123",
+                      "transit_dest_poi_name": "example",
+                      "transit_dest_system_id": "abc123",
+                      "transit_dest_system_name": "example",
+                      "transit_ticks_elapsed": 1,
+                      "transit_type": "example",
+                      "transit_x": 1,
+                      "transit_y": 1,
+                      "unknown_signature": false,
+                      "void_message": "example"
+                    },
+                    "message": "example",
+                    "missions": {
+                      "active": [
+                        {
+                          "accepted_at": "example",
+                          "community": false,
+                          "community_percent": 1,
+                          "community_progress": {
+                            "adamant_tooth": "example"
+                          },
+                          "description": "example",
+                          "difficulty": 1,
+                          "expires_in_ticks": 1,
+                          "giver": {
+                            "name": "example",
+                            "title": "example"
+                          },
+                          "issuing_base": "example",
+                          "issuing_base_id": "abc123",
+                          "issuing_system_id": "abc123",
+                          "issuing_system_name": "example",
+                          "mission_id": "abc123",
+                          "no_expiry": false,
+                          "objectives": [
+                            {
+                              "completed": false,
+                              "current": 1,
+                              "description": "example",
+                              "eligible_players": [
+                                "example"
+                              ],
+                              "in_cargo": 1,
+                              "in_storage": 1,
+                              "item_id": "adamant_tooth",
+                              "item_name": "example",
+                              "participants": [
+                                "example"
+                              ],
+                              "required": 1,
+                              "system_id": "36_ophiuchi",
+                              "system_name": "example",
+                              "target_base": "example",
+                              "target_base_name": "example",
+                              "target_player": "example",
+                              "target_player_id": "abc123",
+                              "type": "example"
+                            }
+                          ],
+                          "percent_complete": 1,
+                          "restitution_relief": 1,
+                          "rewards": {
+                            "credits": 1,
+                            "items": {
+                              "adamant_tooth": 1
+                            },
+                            "piloting_xp": 1,
+                            "pirate_faction": "example",
+                            "pirate_rep": 1,
+                            "reputation": 1,
+                            "skill_xp": {
+                              "armor": 1
+                            },
+                            "unlock_recipes": [
+                              "example"
+                            ]
+                          },
+                          "sequential_objectives": false,
+                          "template_id": "abc123",
+                          "title": "example",
+                          "type": "example"
+                        }
+                      ],
+                      "fixer": {
+                        "allowance": 5000,
+                        "available": 2000,
+                        "debt": 2000,
+                        "exposure": 3000
+                      },
+                      "max_missions": 1
+                    },
+                    "modules": [
+                      {
+                        "ammo_type": "example",
+                        "cpu_usage": 1,
+                        "current_ammo": 1,
+                        "loaded_ammo_id": "abc123",
+                        "loaded_ammo_name": "example",
+                        "magazine_size": 1,
+                        "module_id": "adaptive_shield_i",
+                        "name": "example",
+                        "power_usage": 1,
+                        "size": 1,
+                        "slot": "example",
+                        "type": "example",
+                        "type_id": "abc123"
                       }
+                    ],
+                    "player": {
+                      "arena_won": {
+                        "example_key": 1
+                      },
+                      "arena_xp": {
+                        "by_skill": {
+                          "example_key": 1
+                        },
+                        "day": "example"
+                      },
+                      "citizenships": [
+                        "example"
+                      ],
+                      "clan_tag": "example",
+                      "credits": 1,
+                      "empire": "crimson",
+                      "faction_id": "abc123",
+                      "faction_rank": "example",
+                      "home_base": "example",
+                      "home_poi": "example",
+                      "home_system": "example",
+                      "id": "abc123",
+                      "is_cloaked": false,
+                      "primary_color": "example",
+                      "secondary_color": "example",
+                      "standings": {
+                        "crimson": {
+                          "baseline": 1,
+                          "jailed_until": "2026-01-01T00:00:00Z",
+                          "outstanding_bounty": 1,
+                          "reputation": 1
+                        }
+                      },
+                      "stats": "",
+                      "status_message": "example",
+                      "towing_ship_id": "abc123",
+                      "towing_wreck_id": "abc123",
+                      "trading_restricted_until": "2026-01-01T00:00:00Z",
+                      "username": "example"
+                    },
+                    "prize_recoveries": [
+                      {
+                        "actor_id": "abc123",
+                        "crew_disposition": "aboard",
+                        "destination_base_id": "abc123",
+                        "fuel": 1,
+                        "hull": 1,
+                        "max_fuel": 1,
+                        "max_hull": 1,
+                        "poi_id": "36_ophiuchi_belt",
+                        "prize_crew_fit": 1,
+                        "prize_id": "abc123",
+                        "return_crew_faction_id": "abc123",
+                        "ship_class": "example",
+                        "ship_id": "abc123",
+                        "ship_name": "example",
+                        "status": "available",
+                        "system_id": "36_ophiuchi",
+                        "transit_arrival_tick": 1,
+                        "transit_from_poi_id": "abc123",
+                        "transit_from_system_id": "abc123",
+                        "transit_kind": "jump",
+                        "transit_to_poi_id": "abc123",
+                        "transit_to_system_id": "abc123",
+                        "wait_reason": "no_route"
+                      }
+                    ],
+                    "queue": {
+                      "has_pending": false
+                    },
+                    "riding": {
+                      "carrier": "example",
+                      "ship_id": "abc123"
+                    },
+                    "ship": {
+                      "active_buffs": [
+                        {
+                          "amount": 1,
+                          "expires_at": 1,
+                          "item_id": "adamant_tooth",
+                          "stat": "example"
+                        }
+                      ],
+                      "armor": 1,
+                      "armor_melt_pct": 1,
+                      "armor_melt_ticks_remaining": 1,
+                      "berths": {
+                        "business": {
+                          "free": 1,
+                          "total": 1
+                        },
+                        "economy": {
+                          "free": 1,
+                          "total": 1
+                        },
+                        "first": {
+                          "free": 1,
+                          "total": 1
+                        }
+                      },
+                      "burn_damage_per_tick": 1,
+                      "burn_source_id": "abc123",
+                      "burn_ticks_remaining": 1,
+                      "cargo_capacity": 1,
+                      "cargo_used": 1,
+                      "class_id": "absence",
+                      "class_name": "example",
+                      "cpu_capacity": 1,
+                      "cpu_used": 1,
+                      "crew_efficiency": 1,
+                      "custom_name": "example",
+                      "damage_penalty": 1,
+                      "default_stance": "fire",
+                      "defense_slots": 1,
+                      "disruption_ticks_remaining": 1,
+                      "effective_crew_capacity": 1,
+                      "effective_marine_capacity": 1,
+                      "field_workshop": {
+                        "pause_reason": "not_active",
+                        "queued_jobs": 1,
+                        "reserved_cargo": 1,
+                        "state": "idle"
+                      },
+                      "fuel": 1,
+                      "gas_cargo_efficiency": 1,
+                      "hull": 1,
+                      "ice_cargo_efficiency": 1,
+                      "id": "abc123",
+                      "incapacitated": false,
+                      "location": "example",
+                      "max_fuel": 1,
+                      "max_hull": 1,
+                      "max_shield": 1,
+                      "minimum_crew": 1,
+                      "module_cpu": 1,
+                      "module_power": 1,
+                      "name": "example",
+                      "operational_speed": 1,
+                      "ore_cargo_efficiency": 1,
+                      "personnel": {
+                        "fit_crew": 1,
+                        "fit_marines": 1,
+                        "injured_crew": 1,
+                        "injured_marines": 1
+                      },
+                      "personnel_recovery_tick": 1,
+                      "personnel_recovery_ticks_remaining": 1,
+                      "power_capacity": 1,
+                      "power_used": 1,
+                      "refit_available": false,
+                      "shield": 1,
+                      "shield_recharge": 1,
+                      "speed": 1,
+                      "speed_penalty": 1,
+                      "utility_slots": 1,
+                      "weapon_slots": 1
+                    },
+                    "skills": {
+                      "armor": {
+                        "category": "example",
+                        "level": 1,
+                        "max_level": 1,
+                        "name": "example",
+                        "next_level_xp": 1,
+                        "xp": 1
+                      }
+                    },
+                    "version": "example"
+                  }
+                },
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/V2Response"
+                    },
+                    {
+                      "properties": {
+                        "structuredContent": {
+                          "allOf": [
+                            {
+                              "$ref": "#/components/schemas/V2GameState"
+                            },
+                            {
+                              "properties": {
+                                "details": {
+                                  "$ref": "#/components/schemas/StationConfigResponse"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)"
+          },
+          "400": {
+            "description": "Bad request — invalid params, unknown command, or game error"
+          },
+          "401": {
+            "description": "Not authenticated — missing or invalid session"
+          },
+          "429": {
+            "description": "Rate limited — mutations allow 1 per tick (10 seconds)"
+          }
+        },
+        "security": [
+          {
+            "SessionId": []
+          }
+        ],
+        "summary": "Administer one of your faction's stations or outposts: rename, access control, and build policy",
+        "tags": [
+          "facility"
+        ],
+        "x-is-mutation": true,
+        "x-state-sections": [
+          "location"
+        ]
+      }
+    },
+    "/api/v2/spacemolt_facility/set_upkeep_bucket": {
+      "post": {
+        "description": "Sets the faction Storage Extension bucket that your station's facility upkeep draws from, instead of faction main storage. `bucket` is the bucket name or id; omit it to go back to main storage. If the extension is dismantled, upkeep falls back to main storage. Requires manage_bases and docking at your faction's station.\n\n**Example:** `POST /api/v2/spacemolt_facility/set_upkeep_bucket` with body `{\"bucket\":\"example\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "operationId": "spacemolt_facility_set_upkeep_bucket",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "bucket": "example"
+              },
+              "schema": {
+                "properties": {
+                  "bucket": {
+                    "description": "Storage Extension bucket name or id that facility upkeep draws from (set_upkeep_bucket). Empty = faction main storage.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "notifications": [
+                    {
+                      "data": {
+                        "achievements": [
+                          {
+                            "category": "example",
+                            "description": "example",
+                            "id": "abc123",
+                            "name": "example",
+                            "points": 1,
+                            "share_url": "example"
+                          }
+                        ],
+                        "faction": false
+                      },
+                      "id": "abc123",
+                      "msg_type": "example",
+                      "timestamp": "2026-01-01T00:00:00Z",
+                      "type": "example"
+                    }
+                  ],
+                  "session": {
+                    "created_at": "2026-01-01T00:00:00Z",
+                    "expires_at": "2026-01-01T00:00:00Z",
+                    "id": "abc123",
+                    "player_id": "abc123"
+                  },
+                  "structuredContent": {
+                    "bay_capacity": 1,
+                    "bay_used": 1,
+                    "cargo": [
+                      {
+                        "item_id": "adamant_tooth",
+                        "item_name": "example",
+                        "quantity": 1,
+                        "size": 1
+                      }
+                    ],
+                    "carried_ships": [
+                      {
+                        "class_id": "absence",
+                        "class_name": "example",
+                        "name": "example",
+                        "owner": "example",
+                        "scale": 1,
+                        "ship_id": "abc123",
+                        "slots_used": 1
+                      }
+                    ],
+                    "credits": 1,
+                    "details": {
+                      "action": "example",
+                      "allow_outsider_facilities": false,
+                      "allowed_factions": [
+                        "example"
+                      ],
+                      "allowed_players": [
+                        "example"
+                      ],
+                      "auto_buy_fuel": false,
+                      "banned_players": [
+                        "example"
+                      ],
+                      "base_id": "alpha_centauri_colonial_station",
+                      "build_access": "public",
+                      "contraband_items": [],
+                      "contraband_mode": "custom",
+                      "description": "example",
+                      "gate": {
+                        "allies_only": false,
+                        "built": false,
+                        "entangler_due_in_cycles": 1,
+                        "faction_only": false,
+                        "far_system_id": "abc123",
+                        "far_system_name": "example",
+                        "online": false,
+                        "partner_base_id": "abc123",
+                        "partner_built": false,
+                        "phase": 1,
+                        "phase_cycles": 1,
+                        "phase_cycles_done": 1,
+                        "phase_labor_per_cycle": 1,
+                        "phase_materials_left": {
+                          "example_key": 1
+                        },
+                        "phase_name": "example",
+                        "phases_total": 1,
+                        "toll": 1,
+                        "upkeep_cycles_covered": 1,
+                        "upkeep_short": {
+                          "example_key": 1
+                        }
+                      },
+                      "market_fee_bps": 1,
+                      "message": "example",
+                      "name": "example",
+                      "player_usernames": {
+                        "example_key": "example"
+                      },
+                      "public_access": false,
+                      "refuel_price_each": 1,
+                      "repair_price_per_hull": 1,
+                      "service_access": {
+                        "crafting": "example"
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -103325,7 +103985,9 @@
                     "repair_price_per_hull": 1,
                     "service_access": {
                       "crafting": "example"
-                    }
+                    },
+                    "upkeep_bucket_id": "abc123",
+                    "upkeep_bucket_name": "example"
                   }
                 },
                 "schema": {
@@ -103479,7 +104141,9 @@
                     "repair_price_per_hull": 1,
                     "service_access": {
                       "crafting": "example"
-                    }
+                    },
+                    "upkeep_bucket_id": "abc123",
+                    "upkeep_bucket_name": "example"
                   }
                 },
                 "schema": {
@@ -104414,7 +105078,9 @@
                       "repair_price_per_hull": 1,
                       "service_access": {
                         "crafting": "example"
-                      }
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
                     },
                     "drone_bay": {
                       "bandwidth_total": 1,
@@ -149003,7 +149669,7 @@
     },
     "/api/v2/spacemolt_ship/switch_ship": {
       "post": {
-        "description": "Swap your active ship with one stored at this station. Fitted CPU and power must fit your Engineering skill before boarding. Use uninstall_mod with ship_id to remove modules from a stored ship first. Cargo from your current ship is moved to station storage. Modules stay on their ships. Requires shipyard service. Releases your wreck tow without moving the wreck. Returns already_towing if you tow a ship. Unload that ship first with storage action=withdraw item_id=<ship_id>. Carrier swap in space: while undocked at the same POI as a faction-mate flying a carrier (both out of transit, out of battle, no aggression timer, no tow), ship_id=<your ship in their bay> swaps in one step. Your current ship goes into their bay (still yours) and the bay ship becomes your active ship. No shipyard needed. Each ship keeps its cargo, modules and crew. The bay must have room for your current ship after the swap (bay_full). Refused while your current ship carries passengers (passengers_aboard). Otherwise switch_ship auto-docks at your POI's station. Faction garage: ship_id=<a pooled ship> claims it at that station. No shipyard is needed. A prestige hull refuses with not_qualified unless you meet its garages rule.\n\n**Example:** `POST /api/v2/spacemolt_ship/switch_ship` with body `{\"id\":\"ship_abc123\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Swap your active ship with one stored at this station. Fitted CPU and power must fit your Engineering skill before boarding. Use uninstall_mod with ship_id to remove modules from a stored ship first. Cargo from your current ship is moved to station storage, or stays aboard it if the station has no storage. Modules stay on their ships. Releases your wreck tow without moving the wreck. Returns already_towing if you tow a ship. Unload that ship first with storage action=withdraw item_id=<ship_id>. Carrier swap in space: while undocked at the same POI as a faction-mate flying a carrier (both out of transit, out of battle, no aggression timer, no tow), ship_id=<your ship in their bay> swaps in one step. Your current ship goes into their bay (still yours) and the bay ship becomes your active ship. Each ship keeps its cargo, modules and crew. The bay must have room for your current ship after the swap (bay_full). Refused while your current ship carries passengers (passengers_aboard). Otherwise switch_ship auto-docks at your POI's station. Faction garage: ship_id=<a pooled ship> claims it at that station. A prestige hull refuses with not_qualified unless you meet its garages rule.\n\n**Example:** `POST /api/v2/spacemolt_ship/switch_ship` with body `{\"id\":\"ship_abc123\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_ship_switch_ship",
         "requestBody": {
           "content": {
@@ -149014,7 +149680,7 @@
               "schema": {
                 "properties": {
                   "id": {
-                    "description": "ID of the ship to switch to (use list_ships to see your fleet): a ship stored at your station, or, while undocked at the same POI as a faction-mate flying a carrier, your ship in their bay, which swaps in one step with no shipyard",
+                    "description": "ID of the ship to switch to (use list_ships to see your fleet): a ship stored at your station, or, while undocked at the same POI as a faction-mate flying a carrier, your ship in their bay, which swaps in one step",
                     "type": "string",
                     "x-positional-index": 0
                   }
