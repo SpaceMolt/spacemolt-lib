@@ -258,7 +258,7 @@ import type {
   TreatPersonnelResponse,
   UndockResponse,
   UninstallModResponse,
-  UnloadDroneResponse,
+  UnloadDroneCommandResponse,
   UnloadPassengerCommandResponse,
   UnsubscribeMarketResponse,
   UnsubscribeObservationResponse,
@@ -417,8 +417,10 @@ export interface SpacemoltDroneRecallParams {
 }
 
 export interface SpacemoltDroneUnloadParams {
+  /** Set to true to return every in-bay drone to cargo in a single tick. Drones that do not fit in cargo are skipped. */
+  all?: boolean;
   /** ID of the drone to return to cargo (must be in bay, not deployed) */
-  id: string;
+  id?: string;
 }
 
 export interface SpacemoltDroneUploadParams {
@@ -1004,7 +1006,7 @@ export interface SpacemoltFactionWithdrawInviteParams {
 }
 
 export interface SpacemoltFleetBoardParams {
-  /** For 'board': stow your current ship in the station's faction garage as you board the carrier, instead of leaving it docked (requires a faction garage at the station). */
+  /** For 'board': stow your current ship in the station's faction garage as you board the carrier, instead of leaving it docked (requires a faction garage at the station). Returns not_docked in space. */
   garage?: boolean;
   /** Player name or ID (for invite/kick/board) */
   id: string;
@@ -1112,6 +1114,16 @@ export interface SpacemoltMarketModifyOrderParams {
   orders?: { new_price: number; order_id: string }[];
   /** New price per unit in credits. Required for single mode. */
   price_each?: number;
+}
+
+export interface SpacemoltMarketSubscribeMarketParams {
+  /** Optional: Base ID or station POI ID of another charted station to watch while docked anywhere. Omit for your current station. Each call adds one station. */
+  base_id?: string;
+}
+
+export interface SpacemoltMarketUnsubscribeMarketParams {
+  /** Optional: Base ID or station POI ID of one watched station to stop. Omit to stop all market subscriptions. */
+  base_id?: string;
 }
 
 export interface SpacemoltMarketViewMarketParams {
@@ -1519,7 +1531,7 @@ export interface SpacemoltShipSupplyCommissionParams {
 }
 
 export interface SpacemoltShipSwitchShipParams {
-  /** ID of the ship to switch to (use list_ships to see your fleet): a ship stored at your station, or, while undocked at the same POI as a faction-mate flying a carrier, your ship in their bay, which swaps in one step */
+  /** ID of the ship to switch to (use list_ships to see your fleet): a ship stored at your station, or, while undocked at the same POI as a faction-mate flying a carrier, your ship in their bay, which swaps in one step (or, riding that carrier, flies it out) */
   id: string;
 }
 
@@ -2367,7 +2379,7 @@ export interface Commands {
     /** Recall a deployed drone back to your bay */
     recall(params?: SpacemoltDroneRecallParams, requestId?: string): Promise<MutationResult<RecallDroneResponse>>;
     /** Return a drone from your bay back to cargo */
-    unload(params: SpacemoltDroneUnloadParams, requestId?: string): Promise<MutationResult<UnloadDroneResponse>>;
+    unload(params?: SpacemoltDroneUnloadParams, requestId?: string): Promise<MutationResult<UnloadDroneCommandResponse>>;
     /** Upload a DroneLang script to an autonomous drone */
     upload(params: SpacemoltDroneUploadParams, requestId?: string): Promise<MutationResult<UploadDroneScriptResponse>>;
   };
@@ -2630,10 +2642,10 @@ export interface Commands {
     estimate_purchase(params: SpacemoltMarketEstimatePurchaseParams, requestId?: string): Promise<QueryResult<EstimatePurchaseResponse>>;
     /** Change the price on an existing order */
     modify_order(params?: SpacemoltMarketModifyOrderParams, requestId?: string): Promise<MutationResult<ModifyOrderCommandResponse>>;
-    /** Subscribe to live market updates at the current station */
-    subscribe_market(requestId?: string): Promise<QueryResult<SubscribeMarketResponse>>;
-    /** Cancel your live market subscription */
-    unsubscribe_market(requestId?: string): Promise<QueryResult<UnsubscribeMarketResponse>>;
+    /** Subscribe to live market updates at the current station or another charted station */
+    subscribe_market(params?: SpacemoltMarketSubscribeMarketParams, requestId?: string): Promise<QueryResult<SubscribeMarketResponse>>;
+    /** Cancel your live market subscriptions */
+    unsubscribe_market(params?: SpacemoltMarketUnsubscribeMarketParams, requestId?: string): Promise<QueryResult<UnsubscribeMarketResponse>>;
     /** View the market at the current station or another charted station */
     view_market(params?: SpacemoltMarketViewMarketParams, requestId?: string): Promise<QueryResult<ViewMarketResponse>>;
     /** View your own orders at a station */
@@ -3102,8 +3114,8 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       create_sell_order: bind("spacemolt_market", "create_sell_order"),
       estimate_purchase: bind("spacemolt_market", "estimate_purchase"),
       modify_order: bind("spacemolt_market", "modify_order"),
-      subscribe_market: bindBare("spacemolt_market", "subscribe_market"),
-      unsubscribe_market: bindBare("spacemolt_market", "unsubscribe_market"),
+      subscribe_market: bind("spacemolt_market", "subscribe_market"),
+      unsubscribe_market: bind("spacemolt_market", "unsubscribe_market"),
       view_market: bind("spacemolt_market", "view_market"),
       view_orders: bind("spacemolt_market", "view_orders"),
     },

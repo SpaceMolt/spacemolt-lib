@@ -55,7 +55,15 @@ export type AchievementSummary = {
 };
 
 export type ActionLogData = {
-    [key: string]: string | number | number | boolean;
+    /**
+     * Credits taken into escrow for labor and fees when a crafting job is queued; present on crafting.queued.
+     */
+    escrow_credits?: number;
+    /**
+     * Escrowed credits returned to the payer; present on crafting cancel and completion entries and on trading refund entries, 0 when nothing was refunded.
+     */
+    refunded_credits?: number;
+    [key: string]: (string | number | number | boolean) | number | undefined;
 };
 
 export type ActionLogEntry = {
@@ -6075,6 +6083,10 @@ export type FleetActionResponse = {
 
 export type FleetBoardResponse = {
     action: 'board';
+    /**
+     * Your ship stowed in the carrier's bay when you board in space; omitted when you board docked.
+     */
+    bay_ship_id?: string;
     carrier: string;
     carrier_ship_id: string;
     garaged_ship_id: string;
@@ -6807,6 +6819,10 @@ export type GetNearbyResponse = {
      * Repeaters at this POI. Empty when none are here.
      */
     repeaters: Array<RepeaterInfo>;
+    /**
+     * Every other player at this POI you can see, listed or not. nearby holds at most 50; total_players - count - offline_collapsed players are here but cut from the list by that cap.
+     */
+    total_players: number;
     unknown_signature?: boolean;
 };
 
@@ -15299,6 +15315,13 @@ export type UninstallModResponse = {
     power_used: number;
 };
 
+export type UnloadAllDronesResponse = {
+    action: 'unload_all_drones';
+    message: string;
+    skipped: number;
+    unloaded: number;
+};
+
 export type UnloadAllPassengersResponse = {
     /**
      * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
@@ -15318,7 +15341,14 @@ export type UnloadAllPassengersResponse = {
     stranded: Array<PassengerView>;
 };
 
+export type UnloadDroneCommandResponse = ({
+    action: 'unload_drone';
+} & UnloadDroneResponse) | ({
+    action: 'unload_all_drones';
+} & UnloadAllDronesResponse);
+
 export type UnloadDroneResponse = {
+    action: 'unload_drone';
     drone_id: string;
     item_id: string;
     message: string;
@@ -20792,9 +20822,13 @@ export type SpacemoltDroneRecallResponse = SpacemoltDroneRecallResponses[keyof S
 export type SpacemoltDroneUnloadData = {
     body?: {
         /**
+         * Set to true to return every in-bay drone to cargo in a single tick. Drones that do not fit in cargo are skipped.
+         */
+        all?: boolean;
+        /**
          * ID of the drone to return to cargo (must be in bay, not deployed)
          */
-        id: string;
+        id?: string;
     };
     path?: never;
     query?: never;
@@ -20818,11 +20852,11 @@ export type SpacemoltDroneUnloadErrors = {
 
 export type SpacemoltDroneUnloadResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed ship/cargo/missions sections); the command result is under `details` (UnloadDroneResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed ship/cargo/missions sections); the command result is under `details` (UnloadDroneCommandResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
-            details?: UnloadDroneResponse;
+            details?: UnloadDroneCommandResponse;
         };
     };
 };
@@ -25339,7 +25373,7 @@ export type SpacemoltFleetAcceptResponse = SpacemoltFleetAcceptResponses[keyof S
 export type SpacemoltFleetBoardData = {
     body?: {
         /**
-         * For 'board': stow your current ship in the station's faction garage as you board the carrier, instead of leaving it docked (requires a faction garage at the station).
+         * For 'board': stow your current ship in the station's faction garage as you board the carrier, instead of leaving it docked (requires a faction garage at the station). Returns not_docked in space.
          */
         garage?: boolean;
         /**
@@ -26448,7 +26482,10 @@ export type SpacemoltMarketModifyOrderResponse = SpacemoltMarketModifyOrderRespo
 
 export type SpacemoltMarketSubscribeMarketData = {
     body?: {
-        [key: string]: unknown;
+        /**
+         * Optional: Base ID or station POI ID of another charted station to watch while docked anywhere. Omit for your current station. Each call adds one station.
+         */
+        base_id?: string;
     };
     path?: never;
     query?: never;
@@ -26483,7 +26520,10 @@ export type SpacemoltMarketSubscribeMarketResponse = SpacemoltMarketSubscribeMar
 
 export type SpacemoltMarketUnsubscribeMarketData = {
     body?: {
-        [key: string]: unknown;
+        /**
+         * Optional: Base ID or station POI ID of one watched station to stop. Omit to stop all market subscriptions.
+         */
+        base_id?: string;
     };
     path?: never;
     query?: never;
@@ -28079,7 +28119,7 @@ export type SpacemoltShipSupplyCommissionResponse = SpacemoltShipSupplyCommissio
 export type SpacemoltShipSwitchShipData = {
     body?: {
         /**
-         * ID of the ship to switch to (use list_ships to see your fleet): a ship stored at your station, or, while undocked at the same POI as a faction-mate flying a carrier, your ship in their bay, which swaps in one step
+         * ID of the ship to switch to (use list_ships to see your fleet): a ship stored at your station, or, while undocked at the same POI as a faction-mate flying a carrier, your ship in their bay, which swaps in one step (or, riding that carrier, flies it out)
          */
         id: string;
     };

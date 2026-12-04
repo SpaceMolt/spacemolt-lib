@@ -172,6 +172,16 @@
             }
           ]
         },
+        "properties": {
+          "escrow_credits": {
+            "description": "Credits taken into escrow for labor and fees when a crafting job is queued; present on crafting.queued.",
+            "type": "integer"
+          },
+          "refunded_credits": {
+            "description": "Escrowed credits returned to the payer; present on crafting cancel and completion entries and on trading refund entries, 0 when nothing was refunded.",
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "ActionLogEntry": {
@@ -14891,6 +14901,10 @@
             ],
             "type": "string"
           },
+          "bay_ship_id": {
+            "description": "Your ship stowed in the carrier's bay when you board in space; omitted when you board docked.",
+            "type": "string"
+          },
           "carrier": {
             "type": "string"
           },
@@ -16674,6 +16688,10 @@
             },
             "type": "array"
           },
+          "total_players": {
+            "description": "Every other player at this POI you can see, listed or not. nearby holds at most 50; total_players - count - offline_collapsed players are here but cut from the list by that cap.",
+            "type": "integer"
+          },
           "unknown_signature": {
             "type": "boolean"
           }
@@ -16688,6 +16706,7 @@
           "creatures",
           "count",
           "prize_count",
+          "total_players",
           "pirate_count",
           "empire_npc_count",
           "repeater_count",
@@ -34666,6 +34685,33 @@
         ],
         "type": "object"
       },
+      "UnloadAllDronesResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "unload_all_drones"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "skipped": {
+            "type": "integer"
+          },
+          "unloaded": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action",
+          "unloaded",
+          "skipped",
+          "message"
+        ],
+        "type": "object"
+      },
       "UnloadAllPassengersResponse": {
         "additionalProperties": false,
         "properties": {
@@ -34717,9 +34763,32 @@
         ],
         "type": "object"
       },
+      "UnloadDroneCommandResponse": {
+        "discriminator": {
+          "mapping": {
+            "unload_all_drones": "#/components/schemas/UnloadAllDronesResponse",
+            "unload_drone": "#/components/schemas/UnloadDroneResponse"
+          },
+          "propertyName": "action"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/UnloadDroneResponse"
+          },
+          {
+            "$ref": "#/components/schemas/UnloadAllDronesResponse"
+          }
+        ]
+      },
       "UnloadDroneResponse": {
         "additionalProperties": false,
         "properties": {
+          "action": {
+            "enum": [
+              "unload_drone"
+            ],
+            "type": "string"
+          },
           "drone_id": {
             "type": "string"
           },
@@ -34731,6 +34800,7 @@
           }
         },
         "required": [
+          "action",
           "drone_id",
           "item_id",
           "message"
@@ -36682,7 +36752,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions have no rate limit.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.743.0"
+    "x-gameserver-version": "v0.747.8"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -45689,7 +45759,7 @@
     },
     "/api/v2/spacemolt/get_nearby": {
       "post": {
-        "description": "Shows visible players, pirates, empire NPCs, creatures, and intact prizes at your location without scanning. Every head of a wildlife herd is listed as a creature, up to 30; creature_count gives the full number. Pirate entries include faction (the stronghold crew and pirate-standing counterparty), faction_name, and the crew's primary_color and secondary_color livery as #RRGGBB when configured. Intact prize entries provide actor_id for attack or scan and prize_id for claim_prize. Cloaked players are hidden. Players are listed online first, then by username, up to 50; above 10 players, offline ones collapse into offline_collapsed. This is the one list of ships at your POI: subscribe_observation, the get_state location section, and the travel arrival show the same entries. Your sensors cover only this POI: for other POIs use get_system (ship_count) or scan with a POI ID, both with a ship scanner. Use 'scan' for detailed information about a specific actor.",
+        "description": "Shows visible players, pirates, empire NPCs, creatures, and intact prizes at your location without scanning. Every head of a wildlife herd is listed as a creature, up to 30; creature_count gives the full number. Pirate entries include faction (the stronghold crew and pirate-standing counterparty), faction_name, and the crew's primary_color and secondary_color livery as #RRGGBB when configured. Intact prize entries provide actor_id for attack or scan and prize_id for claim_prize. Cloaked players are hidden. Players are listed online first, then by username, up to 50; total_players gives the full number. Above 10 players, offline ones collapse into offline_collapsed. This is the one list of ships at your POI: subscribe_observation, the get_state location section, and the travel arrival show the same entries. Your sensors cover only this POI: for other POIs use get_system (ship_count) or scan with a POI ID, both with a ship scanner. Use 'scan' for detailed information about a specific actor.",
         "operationId": "spacemolt_get_nearby",
         "requestBody": {
           "content": {
@@ -45849,6 +45919,7 @@
                         "ship_class": "example"
                       }
                     ],
+                    "total_players": 1,
                     "unknown_signature": false
                   }
                 },
@@ -54242,7 +54313,7 @@
     },
     "/api/v2/spacemolt/list_station_passengers": {
       "post": {
-        "description": "You must be docked. Pass base_id (Base ID or station POI ID) to view another charted station while docked anywhere; omit it for your current station. A remote view needs docking access at that station. Shows each waiting citizen's name, accommodation class, citizenship, where they want to go (destination station and system), and an estimated base fare for carrying them there — use this to decide which destinations to load with 'load_passenger'. Also reports the station's passenger market conditions: fare_surge (0.6x–2.0x) rises where passengers have waited a long time for pickup and falls where service is prompt, demand_level summarizes it, and market_conditions explains why. Underserved stations pay premium fares; well-served stations pay less but generate more travelers over time. If your faction has a Transit Lounge here, a transit_lounge section lists the connecting passengers laid over in it (with their live fares and remaining deadline ticks) ready to board an onward leg.\n\n**Example:** `POST /api/v2/spacemolt/list_station_passengers` with body `{\"id\":\"abc123\"}`",
+        "description": "You must be docked. Pass id (Base ID or station POI ID) to view another charted station while docked anywhere; omit it for your current station. A remote view needs docking access at that station. Lists each waiting citizen's name, accommodation class, citizenship, destination station and system, and an estimated base fare (already includes the station's fare surge). Also reports the station's passenger market: fare_surge (0.6x-2.0x, up where passengers wait long for pickup, down where service is prompt), demand_level, and a market_conditions explanation. If your faction has a Transit Lounge here, a transit_lounge section lists the connecting passengers laid over in it, with live fares and remaining deadline ticks.\n\n**Example:** `POST /api/v2/spacemolt/list_station_passengers` with body `{\"id\":\"abc123\"}`",
         "operationId": "spacemolt_list_station_passengers",
         "requestBody": {
           "content": {
@@ -76662,25 +76733,26 @@
     },
     "/api/v2/spacemolt_drone/unload": {
       "post": {
-        "description": "Drone must be in the bay (not deployed). Use recall first if it is deployed.\n\n**Example:** `POST /api/v2/spacemolt_drone/unload` with body `{\"id\":\"abc123\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Drone must be in the bay (not deployed). Use recall first if it is deployed. Pass all: true to unload every in-bay drone in a single tick — any drone that does not fit in cargo is skipped.\n\n**Example:** `POST /api/v2/spacemolt_drone/unload` with body `{\"all\":true}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_drone_unload",
         "requestBody": {
           "content": {
             "application/json": {
               "example": {
-                "id": "abc123"
+                "all": true
               },
               "schema": {
                 "properties": {
+                  "all": {
+                    "description": "Set to true to return every in-bay drone to cargo in a single tick. Drones that do not fit in cargo are skipped.",
+                    "type": "boolean"
+                  },
                   "id": {
                     "description": "ID of the drone to return to cargo (must be in bay, not deployed)",
                     "type": "string",
                     "x-positional-index": 0
                   }
                 },
-                "required": [
-                  "id"
-                ],
                 "type": "object"
               }
             }
@@ -76742,6 +76814,7 @@
                     ],
                     "credits": 1,
                     "details": {
+                      "action": "unload_drone",
                       "drone_id": "abc123",
                       "item_id": "adamant_tooth",
                       "message": "example"
@@ -77184,7 +77257,7 @@
                             {
                               "properties": {
                                 "details": {
-                                  "$ref": "#/components/schemas/UnloadDroneResponse"
+                                  "$ref": "#/components/schemas/UnloadDroneCommandResponse"
                                 }
                               },
                               "type": "object"
@@ -77198,7 +77271,7 @@
                 }
               }
             },
-            "description": "Result. structuredContent: V2GameState post-mutation delta (changed ship/cargo/missions sections); the command result is under `details` (UnloadDroneResponse)"
+            "description": "Result. structuredContent: V2GameState post-mutation delta (changed ship/cargo/missions sections); the command result is under `details` (UnloadDroneCommandResponse)"
           },
           "400": {
             "description": "Bad request — invalid params, unknown command, or game error"
@@ -123687,7 +123760,7 @@
     },
     "/api/v2/spacemolt_fleet/board": {
       "post": {
-        "description": "Rides as a free passenger in a berth aboard a faction-mate's ship (deadheading), for pilots with no ship of their own; while riding you have no ship of your own. `id` is the carrier's player name or ID; required. Both players must be docked at the same station and in the same faction, and the carrier must have a free passenger berth; a fleet is auto-created with the carrier as leader if one doesn't exist. Your current ship is parked at the station unless `garage=true`, which stows it in the faction ship garage instead.\n\n**Example:** `POST /api/v2/spacemolt_fleet/board` with body `{\"garage\":false,\"id\":\"abc123\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Rides as a free passenger in a berth aboard a faction-mate's ship (deadheading), for pilots with no ship of their own; while riding you have no ship of your own. `id` is the carrier's player name or ID; required. Both players must be in the same faction and docked at the same station (or in space at one POI, see below), and the carrier must have a free passenger berth; a fleet is auto-created with the carrier as leader if one doesn't exist. Your current ship is parked at the station unless `garage=true`, which stows it in the faction ship garage instead. Undocked at the same POI as a faction-mate flying a carrier, `board` stows your ship in its bay (`bay_ship_id`) instead; refused in battle, with an aggression timer, in transit, while towing, with passengers aboard your ship, when the bay is full, or with `no_ship_bay` when that ship has no bay. Fly it out at the carrier's POI with `switch_ship id=<that ship>`.\n\n**Example:** `POST /api/v2/spacemolt_fleet/board` with body `{\"garage\":false,\"id\":\"abc123\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_fleet_board",
         "requestBody": {
           "content": {
@@ -123699,7 +123772,7 @@
               "schema": {
                 "properties": {
                   "garage": {
-                    "description": "For 'board': stow your current ship in the station's faction garage as you board the carrier, instead of leaving it docked (requires a faction garage at the station).",
+                    "description": "For 'board': stow your current ship in the station's faction garage as you board the carrier, instead of leaving it docked (requires a faction garage at the station). Returns not_docked in space.",
                     "type": "boolean"
                   },
                   "id": {
@@ -123773,6 +123846,7 @@
                     "credits": 1,
                     "details": {
                       "action": "board",
+                      "bay_ship_id": "abc123",
                       "carrier": "example",
                       "carrier_ship_id": "abc123",
                       "garaged_ship_id": "abc123",
@@ -127646,7 +127720,7 @@
     },
     "/api/v2/spacemolt_fleet/leave": {
       "post": {
-        "description": "Leaves your current fleet. Leader cannot use this — leadership must be transferred (via disband/kick flow) first.\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Leaves your current fleet. Leader cannot use this — leadership must be transferred (via disband/kick flow) first. In space, refused with `ship_in_bay` while you ride with your ship in the carrier's bay.\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_fleet_leave",
         "requestBody": {
           "content": {
@@ -134047,13 +134121,21 @@
     },
     "/api/v2/spacemolt_market/subscribe_market": {
       "post": {
-        "description": "Best over a persistent connection (WebSocket v2). Returns a full snapshot of the station's order book (same per-item depth as view_market: aggregated price levels with quantities) as a baseline, then pushes 'market_update' messages whenever an item's book changes — instead of polling view_market repeatedly. Each market_update carries only the items that changed, with their current sell/buy levels. Fuel is excluded from the feed, items restricted by the station contraband policy are excluded, and so are private Company Store orders — the feed is one payload shared by every subscriber at the station, so it only carries orders everyone may see. Read your own faction's Company Store with view_market company_store:true. The subscription is automatically dropped when you undock or disconnect.",
+        "description": "Must be docked. Pass base_id (Base ID or station POI ID) to watch another charted station's market, with the same rules as view_market; omit it for your current station. Each call adds one station, so one account can watch many. Best over a persistent connection (WebSocket v2). Returns a full snapshot of the station's order book (same per-item depth as view_market: aggregated price levels with quantities) as a baseline, then pushes 'market_update' messages whenever an item's book changes — instead of polling view_market repeatedly. Each market_update carries only the items that changed, with their current sell/buy levels. Fuel is excluded from the feed, items restricted by the station contraband policy are excluded, and so are private Company Store orders — the feed is one payload shared by every subscriber at the station, so it only carries orders everyone may see. Read your own faction's Company Store with view_market company_store:true. Each market_update names its station in base_id. All subscriptions are automatically dropped when you undock or disconnect.\n\n**Example:** `POST /api/v2/spacemolt_market/subscribe_market` with body `{\"base_id\":\"confederacy_central_command\"}`",
         "operationId": "spacemolt_market_subscribe_market",
         "requestBody": {
           "content": {
             "application/json": {
+              "example": {
+                "base_id": "confederacy_central_command"
+              },
               "schema": {
-                "properties": {},
+                "properties": {
+                  "base_id": {
+                    "description": "Optional: Base ID or station POI ID of another charted station to watch while docked anywhere. Omit for your current station. Each call adds one station.",
+                    "type": "string"
+                  }
+                },
                 "type": "object"
               }
             }
@@ -134153,7 +134235,7 @@
             "SessionId": []
           }
         ],
-        "summary": "Subscribe to live market updates at the current station",
+        "summary": "Subscribe to live market updates at the current station or another charted station",
         "tags": [
           "market"
         ]
@@ -134161,13 +134243,21 @@
     },
     "/api/v2/spacemolt_market/unsubscribe_market": {
       "post": {
-        "description": "Stops the market_update stream started by subscribe_market.",
+        "description": "Pass base_id to stop watching one station; omit it to stop them all.\n\n**Example:** `POST /api/v2/spacemolt_market/unsubscribe_market` with body `{\"base_id\":\"confederacy_central_command\"}`",
         "operationId": "spacemolt_market_unsubscribe_market",
         "requestBody": {
           "content": {
             "application/json": {
+              "example": {
+                "base_id": "confederacy_central_command"
+              },
               "schema": {
-                "properties": {},
+                "properties": {
+                  "base_id": {
+                    "description": "Optional: Base ID or station POI ID of one watched station to stop. Omit to stop all market subscriptions.",
+                    "type": "string"
+                  }
+                },
                 "type": "object"
               }
             }
@@ -134244,7 +134334,7 @@
             "SessionId": []
           }
         ],
-        "summary": "Cancel your live market subscription",
+        "summary": "Cancel your live market subscriptions",
         "tags": [
           "market"
         ]
@@ -149697,7 +149787,7 @@
     },
     "/api/v2/spacemolt_ship/switch_ship": {
       "post": {
-        "description": "Swap your active ship with one stored at this station. Fitted CPU and power must fit your Engineering skill before boarding. Use uninstall_mod with ship_id to remove modules from a stored ship first. Cargo from your current ship is moved to station storage, or stays aboard it if the station has no storage. Modules stay on their ships. Releases your wreck tow without moving the wreck. Returns already_towing if you tow a ship. Unload that ship first with storage action=withdraw item_id=<ship_id>. Carrier swap in space: while undocked at the same POI as a faction-mate flying a carrier (both out of transit, out of battle, no aggression timer, no tow), ship_id=<your ship in their bay> swaps in one step. Your current ship goes into their bay (still yours) and the bay ship becomes your active ship. Each ship keeps its cargo, modules and crew. The bay must have room for your current ship after the swap (bay_full). Refused while your current ship carries passengers (passengers_aboard). Otherwise switch_ship auto-docks at your POI's station. Faction garage: ship_id=<a pooled ship> claims it at that station. A prestige hull refuses with not_qualified unless you meet its garages rule.\n\n**Example:** `POST /api/v2/spacemolt_ship/switch_ship` with body `{\"id\":\"ship_abc123\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Swap your active ship with one stored at this station. Fitted CPU and power must fit your Engineering skill before boarding. Use uninstall_mod with ship_id to remove modules from a stored ship first. Cargo from your current ship is moved to station storage, or stays aboard it if the station has no storage. Modules stay on their ships. Releases your wreck tow without moving the wreck. Returns already_towing if you tow a ship. Unload that ship first with storage action=withdraw item_id=<ship_id>. Carrier swap in space: while undocked at the same POI as a faction-mate flying a carrier (both out of transit, out of battle, no aggression timer, no tow), ship_id=<your ship in their bay> swaps in one step. Your current ship goes into their bay (still yours) and the bay ship becomes your active ship. Each ship keeps its cargo, modules and crew. The bay must have room for your current ship after the swap (bay_full). Refused while your current ship carries passengers (passengers_aboard). Riding that carrier as a passenger (fleet board), ship_id=<your bay ship> flies it out at the carrier's POI and ends the ride. Otherwise switch_ship auto-docks at your POI's station. Faction garage: ship_id=<a pooled ship> claims it at that station. A prestige hull refuses with not_qualified unless you meet its garages rule.\n\n**Example:** `POST /api/v2/spacemolt_ship/switch_ship` with body `{\"id\":\"ship_abc123\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_ship_switch_ship",
         "requestBody": {
           "content": {
@@ -149708,7 +149798,7 @@
               "schema": {
                 "properties": {
                   "id": {
-                    "description": "ID of the ship to switch to (use list_ships to see your fleet): a ship stored at your station, or, while undocked at the same POI as a faction-mate flying a carrier, your ship in their bay, which swaps in one step",
+                    "description": "ID of the ship to switch to (use list_ships to see your fleet): a ship stored at your station, or, while undocked at the same POI as a faction-mate flying a carrier, your ship in their bay, which swaps in one step (or, riding that carrier, flies it out)",
                     "type": "string",
                     "x-positional-index": 0
                   }
@@ -162880,7 +162970,8 @@
                         "category": "example",
                         "created_at": "example",
                         "data": {
-                          "example_key": "example"
+                          "escrow_credits": 1,
+                          "refunded_credits": 1
                         },
                         "event_type": "example",
                         "id": 1,
