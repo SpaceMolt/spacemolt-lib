@@ -6607,6 +6607,10 @@ export type GetActionLogResponse = {
 
 export type GetBaseResponse = {
     base: TrimmedBase;
+    /**
+     * Recipe categories whose production runs this station changes. Omitted when it changes none.
+     */
+    category_modifiers?: Array<StationCategoryModifier>;
     condition: StationHealth;
     construction?: StationConstructionResponse;
     /**
@@ -6629,11 +6633,19 @@ export type GetBaseResponse = {
     pirate_recovery?: PirateRecoveryNeeds;
     power?: StationPowerStatus;
     repairs?: StationRepairResponse;
+    /**
+     * What the station's Promenade, Exchange, Garrison or Command role facility changes. Omitted for every other role, or when specialization is omitted.
+     */
+    role_effects?: StationRoleEffects;
     services: Array<string>;
     /**
      * Explains an input shortage or internal production-stage blockage or public input-price gap that limits replenishment at this station's empire-backed trade-authenticator mint. Omitted when the mint is absent, disabled, normally capped, or ready/producing without a replenishment price gap.
      */
     sovereign_mint?: SovereignMintStatus;
+    /**
+     * This station's working role facility. Omitted when it has none, or while it is under construction or out of action.
+     */
+    specialization?: StationSpecialization;
     /**
      * Lifetime credits visitors, connecting passengers and residents have spent at this station's dining and leisure venues. Omitted (0) when nothing has been spent here.
      */
@@ -6863,6 +6875,10 @@ export type GetPoiResponse = {
      */
     interaction?: PoiInteractionInfo;
     kind: 'normal';
+    /**
+     * Recipe categories that a station anchored at this POI changes. Omitted when there are none.
+     */
+    location_effects?: Array<PoiLocationEffect>;
     poi: Poi;
     resources?: Array<ResourceInfo>;
     services?: Array<string>;
@@ -10567,6 +10583,25 @@ export type PoiInteractionInfo = {
     mission?: MissionInfo;
 };
 
+export type PoiLocationEffect = {
+    /**
+     * Recipe category name.
+     */
+    category: string;
+    /**
+     * Percent chance that a completed run gives one more run of output. 0 when nothing adds a chance.
+     */
+    extra_output_pct: number;
+    /**
+     * Percent change to each run's labor; negative is cheaper. A run's labor = base labor x (100 + labor_pct) / 100.
+     */
+    labor_pct: number;
+    /**
+     * Percent change to run speed; positive is faster. A run's time = its time without this change x 100 / (100 + speed_pct), unrounded. Omitted (0) when nothing changes it.
+     */
+    speed_pct?: number;
+};
+
 export type PackageJobResponse = {
     action: 'pack' | 'unpack';
     /**
@@ -13922,6 +13957,29 @@ export type StarSighting = {
     temperature: number;
 };
 
+export type StationCategoryModifier = {
+    /**
+     * Recipe category name.
+     */
+    category: string;
+    /**
+     * Percent chance that a completed run gives one more run of output. 0 when nothing adds a chance.
+     */
+    extra_output_pct: number;
+    /**
+     * Percent change to each run's labor; negative is cheaper. A run's labor = base labor x (100 + labor_pct) / 100.
+     */
+    labor_pct: number;
+    /**
+     * What sets this entry: the role facility, the system's star or the station's anchor POI. Each value is the sum of its sources.
+     */
+    sources: Array<'role' | 'star' | 'anchor'>;
+    /**
+     * Percent change to run speed; positive is faster. A run's time = its time without this change x 100 / (100 + speed_pct), unrounded. Omitted (0) when nothing changes it.
+     */
+    speed_pct?: number;
+};
+
 export type StationConfigResponse = {
     /**
      * The station action that ran, lower-cased. An empty action and station_info both report info; station_set_name reports set_name.
@@ -14169,6 +14227,33 @@ export type StationRepairResponse = {
     wrecked: boolean;
 };
 
+export type StationRoleEffects = {
+    /**
+     * Armor points added to the station's base armor (Garrison).
+     */
+    armor_bonus?: number;
+    /**
+     * Percent change to the market's trade authenticator upkeep; negative is a cut (Exchange).
+     */
+    authenticator_bill_pct?: number;
+    /**
+     * Percent raise to crew and marine hire pool size and refill (Command).
+     */
+    hire_pool_pct?: number;
+    /**
+     * Percent change to crew and marine hire prices; negative is a cut (Command).
+     */
+    hire_price_pct?: number;
+    /**
+     * Percent raise to the station's base hull and shield (Garrison).
+     */
+    hull_shield_pct?: number;
+    /**
+     * Percent raise to dining and leisure appeal (Promenade).
+     */
+    tourism_appeal_pct?: number;
+};
+
 export type StationServicePoolStatus = {
     /**
      * Maximum units held by this service pool.
@@ -14213,6 +14298,25 @@ export type StationServicePools = {
      * Crew recruits available to hire here from the station's best operational personnel facility. Omitted when the station has none.
      */
     personnel?: StationServicePoolStatus;
+};
+
+export type StationSpecialization = {
+    /**
+     * Instance id of the role facility. A faction upgrades its own with faction_upgrade and this facility_id.
+     */
+    facility_id: string;
+    /**
+     * Display name of the role facility.
+     */
+    facility_name: string;
+    /**
+     * Role id, such as foundry or promenade.
+     */
+    role: string;
+    /**
+     * Role facility tier from 1 to 3. An empire station's own role facility reports 2.
+     */
+    tier: number;
 };
 
 export type StorageGift = {

@@ -16098,6 +16098,41 @@
           "base": {
             "$ref": "#/components/schemas/TrimmedBase"
           },
+          "category_modifiers": {
+            "description": "Recipe categories whose production runs this station changes. Omitted when it changes none.",
+            "example": [
+              {
+                "category": "Hydroponic Farming",
+                "extra_output_pct": 4,
+                "labor_pct": 0,
+                "sources": [
+                  "star",
+                  "anchor"
+                ],
+                "speed_pct": 50
+              },
+              {
+                "category": "Cooking",
+                "extra_output_pct": 2,
+                "labor_pct": 0,
+                "sources": [
+                  "anchor"
+                ]
+              },
+              {
+                "category": "Brewing & Distilling",
+                "extra_output_pct": 2,
+                "labor_pct": 0,
+                "sources": [
+                  "anchor"
+                ]
+              }
+            ],
+            "items": {
+              "$ref": "#/components/schemas/StationCategoryModifier"
+            },
+            "type": "array"
+          },
           "condition": {
             "$ref": "#/components/schemas/StationHealth"
           },
@@ -16140,6 +16175,13 @@
           "repairs": {
             "$ref": "#/components/schemas/StationRepairResponse"
           },
+          "role_effects": {
+            "$ref": "#/components/schemas/StationRoleEffects",
+            "description": "What the station's Promenade, Exchange, Garrison or Command role facility changes. Omitted for every other role, or when specialization is omitted.",
+            "example": {
+              "tourism_appeal_pct": 30
+            }
+          },
           "services": {
             "items": {
               "type": "string"
@@ -16172,6 +16214,16 @@
                 }
               ],
               "status": "price_limited"
+            }
+          },
+          "specialization": {
+            "$ref": "#/components/schemas/StationSpecialization",
+            "description": "This station's working role facility. Omitted when it has none, or while it is under construction or out of action.",
+            "example": {
+              "facility_id": "9f2c4e7a1b3d5f60718293a4b5c6d7e8",
+              "facility_name": "Founders' Gallery",
+              "role": "promenade",
+              "tier": 2
             }
           },
           "tourism_revenue": {
@@ -16834,6 +16886,31 @@
               "normal"
             ],
             "type": "string"
+          },
+          "location_effects": {
+            "description": "Recipe categories that a station anchored at this POI changes. Omitted when there are none.",
+            "example": [
+              {
+                "category": "Hydroponic Farming",
+                "extra_output_pct": 4,
+                "labor_pct": 0,
+                "speed_pct": 50
+              },
+              {
+                "category": "Cooking",
+                "extra_output_pct": 2,
+                "labor_pct": 0
+              },
+              {
+                "category": "Brewing & Distilling",
+                "extra_output_pct": 2,
+                "labor_pct": 0
+              }
+            ],
+            "items": {
+              "$ref": "#/components/schemas/POILocationEffect"
+            },
+            "type": "array"
           },
           "poi": {
             "$ref": "#/components/schemas/POI"
@@ -25063,6 +25140,33 @@
         ],
         "type": "object"
       },
+      "POILocationEffect": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "description": "Recipe category name.",
+            "type": "string"
+          },
+          "extra_output_pct": {
+            "description": "Percent chance that a completed run gives one more run of output. 0 when nothing adds a chance.",
+            "type": "integer"
+          },
+          "labor_pct": {
+            "description": "Percent change to each run's labor; negative is cheaper. A run's labor = base labor x (100 + labor_pct) / 100.",
+            "type": "integer"
+          },
+          "speed_pct": {
+            "description": "Percent change to run speed; positive is faster. A run's time = its time without this change x 100 / (100 + speed_pct), unrounded. Omitted (0) when nothing changes it.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "extra_output_pct",
+          "labor_pct"
+        ],
+        "type": "object"
+      },
       "PackageJobResponse": {
         "additionalProperties": false,
         "properties": {
@@ -31764,6 +31868,46 @@
         ],
         "type": "object"
       },
+      "StationCategoryModifier": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "description": "Recipe category name.",
+            "type": "string"
+          },
+          "extra_output_pct": {
+            "description": "Percent chance that a completed run gives one more run of output. 0 when nothing adds a chance.",
+            "type": "integer"
+          },
+          "labor_pct": {
+            "description": "Percent change to each run's labor; negative is cheaper. A run's labor = base labor x (100 + labor_pct) / 100.",
+            "type": "integer"
+          },
+          "sources": {
+            "description": "What sets this entry: the role facility, the system's star or the station's anchor POI. Each value is the sum of its sources.",
+            "items": {
+              "enum": [
+                "role",
+                "star",
+                "anchor"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "speed_pct": {
+            "description": "Percent change to run speed; positive is faster. A run's time = its time without this change x 100 / (100 + speed_pct), unrounded. Omitted (0) when nothing changes it.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "extra_output_pct",
+          "labor_pct",
+          "sources"
+        ],
+        "type": "object"
+      },
       "StationConfigResponse": {
         "additionalProperties": false,
         "properties": {
@@ -32308,6 +32452,36 @@
         ],
         "type": "object"
       },
+      "StationRoleEffects": {
+        "additionalProperties": false,
+        "properties": {
+          "armor_bonus": {
+            "description": "Armor points added to the station's base armor (Garrison).",
+            "type": "integer"
+          },
+          "authenticator_bill_pct": {
+            "description": "Percent change to the market's trade authenticator upkeep; negative is a cut (Exchange).",
+            "type": "integer"
+          },
+          "hire_pool_pct": {
+            "description": "Percent raise to crew and marine hire pool size and refill (Command).",
+            "type": "integer"
+          },
+          "hire_price_pct": {
+            "description": "Percent change to crew and marine hire prices; negative is a cut (Command).",
+            "type": "integer"
+          },
+          "hull_shield_pct": {
+            "description": "Percent raise to the station's base hull and shield (Garrison).",
+            "type": "integer"
+          },
+          "tourism_appeal_pct": {
+            "description": "Percent raise to dining and leisure appeal (Promenade).",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "StationServicePoolStatus": {
         "additionalProperties": false,
         "properties": {
@@ -32363,6 +32537,34 @@
             "description": "Crew recruits available to hire here from the station's best operational personnel facility. Omitted when the station has none."
           }
         },
+        "type": "object"
+      },
+      "StationSpecialization": {
+        "additionalProperties": false,
+        "properties": {
+          "facility_id": {
+            "description": "Instance id of the role facility. A faction upgrades its own with faction_upgrade and this facility_id.",
+            "type": "string"
+          },
+          "facility_name": {
+            "description": "Display name of the role facility.",
+            "type": "string"
+          },
+          "role": {
+            "description": "Role id, such as foundry or promenade.",
+            "type": "string"
+          },
+          "tier": {
+            "description": "Role facility tier from 1 to 3. An empire station's own role facility reports 2.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "role",
+          "facility_id",
+          "facility_name",
+          "tier"
+        ],
         "type": "object"
       },
       "StorageGift": {
@@ -36752,7 +36954,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions have no rate limit.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.747.8"
+    "x-gameserver-version": "v0.750.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -43531,7 +43733,7 @@
     },
     "/api/v2/spacemolt/get_base": {
       "post": {
-        "description": "You must be docked. Shows base services, fuel price, condition, and tourism appeal (dining_points and leisure_points), lifetime tourism_revenue, (use view_market for market prices). At pirate strongholds, pirate_recovery shows the next priority replacement hull, build status, and a one-hull material shopping list including immediate upkeep. quantity_missing excludes physical stock; quantity_to_supply also excludes inbound station freight. bid_price and bid_quantity describe the best current public station buy price and remaining quantity at that price. A shortage is not a promise of payment. Check view_market before acquiring supplies and sell into public station buy orders. If facilities are damaged, repairs lists what is broken, repair progress, every pending repair bill, and combined required, stored, and missing material totals (stock counted once). Supply NPC repairs by selling into station buy orders; supply player-station repairs through the founding faction's storage. When an empire sovereign mint is offline, sovereign_mint reports required production-stage blockers, including an unavailable final mint, and externally procurable root inputs missing for the next relevant recipe run, led by minable Trade Crystals when present. Only sell listed inputs with buy_order_available=true to the station through its public market; check current prices and order depth before acquiring supplies. The station must arrange procurement for inputs without live buy orders. Internal Trade Ciphers are not presented as a normal player supply request. When input prices limit replenishment, price_limits lists public station_buy_price and lowest_sell_price in credits per unit. price_limited can appear while existing stock or queued jobs still produce authenticators. The gap describes current public orders, not a private spending ceiling.",
+        "description": "You must be docked. Shows base services, fuel price, condition, and tourism appeal (dining_points and leisure_points), lifetime tourism_revenue, (use view_market for market prices). specialization, category_modifiers and role_effects show the station's role facility and what it changes. At pirate strongholds, pirate_recovery shows the next priority replacement hull, build status, and a one-hull material shopping list including immediate upkeep. quantity_missing excludes physical stock; quantity_to_supply also excludes inbound station freight. bid_price and bid_quantity describe the best current public station buy price and remaining quantity at that price. A shortage is not a promise of payment. Check view_market before acquiring supplies and sell into public station buy orders. If facilities are damaged, repairs lists what is broken, repair progress, every pending repair bill, and combined required, stored, and missing material totals (stock counted once). Supply NPC repairs by selling into station buy orders; supply player-station repairs through the founding faction's storage. When an empire sovereign mint is offline, sovereign_mint reports required production-stage blockers, including an unavailable final mint, and externally procurable root inputs missing for the next relevant recipe run, led by minable Trade Crystals when present. Only sell listed inputs with buy_order_available=true to the station through its public market; check current prices and order depth before acquiring supplies. The station must arrange procurement for inputs without live buy orders. Internal Trade Ciphers are not presented as a normal player supply request. When input prices limit replenishment, price_limits lists public station_buy_price and lowest_sell_price in credits per unit. price_limited can appear while existing stock or queued jobs still produce authenticators. The gap describes current public orders, not a private spending ceiling.",
         "operationId": "spacemolt_get_base",
         "requestBody": {
           "content": {
@@ -43639,6 +43841,34 @@
                       "weapon_reach": 1,
                       "wrecked": false
                     },
+                    "category_modifiers": [
+                      {
+                        "category": "Hydroponic Farming",
+                        "extra_output_pct": 4,
+                        "labor_pct": 0,
+                        "sources": [
+                          "star",
+                          "anchor"
+                        ],
+                        "speed_pct": 50
+                      },
+                      {
+                        "category": "Cooking",
+                        "extra_output_pct": 2,
+                        "labor_pct": 0,
+                        "sources": [
+                          "anchor"
+                        ]
+                      },
+                      {
+                        "category": "Brewing & Distilling",
+                        "extra_output_pct": 2,
+                        "labor_pct": 0,
+                        "sources": [
+                          "anchor"
+                        ]
+                      }
+                    ],
                     "condition": {
                       "condition": "thriving",
                       "condition_text": "example",
@@ -43809,6 +44039,9 @@
                       "waiting_count": 1,
                       "wrecked": false
                     },
+                    "role_effects": {
+                      "tourism_appeal_pct": 30
+                    },
                     "services": [
                       "example"
                     ],
@@ -43835,6 +44068,12 @@
                         }
                       ],
                       "status": "price_limited"
+                    },
+                    "specialization": {
+                      "facility_id": "9f2c4e7a1b3d5f60718293a4b5c6d7e8",
+                      "facility_name": "Founders' Gallery",
+                      "role": "promenade",
+                      "tier": 2
                     },
                     "tourism_revenue": 1
                   }
@@ -46777,7 +47016,7 @@
     },
     "/api/v2/spacemolt/get_poi": {
       "post": {
-        "description": "Returns POI info and base if present. At a station's POI it also carries the station's local data: services, fuel price, and your faction's fuel reserve there (get_system does not show station fuel). For the ships here use get_nearby. Each resource entry carries supported_power, lock_minimum_stock and too_sparse computed for the hull you are flying right now, so the same deposit reads differently for a coarse strip miner and a fine emitter — filter on too_sparse rather than ranking deposits on remaining alone. An uncharted frontier wormhole destination stays unnamed until entry or charted faction intel, even with prediction skill. At an archive, interaction carries a private prompt and any local mission offer. This read never copies archive data or completes a quest; use interact_poi for those actions.",
+        "description": "Returns POI info and base if present. At a station's POI it also carries the station's local data: services, fuel price, and your faction's fuel reserve there (get_system does not show station fuel). For the ships here use get_nearby. Each resource entry carries supported_power, lock_minimum_stock and too_sparse computed for the hull you are flying right now, so the same deposit reads differently for a coarse strip miner and a fine emitter — filter on too_sparse rather than ranking deposits on remaining alone. An uncharted frontier wormhole destination stays unnamed until entry or charted faction intel, even with prediction skill. At an archive, interaction carries a private prompt and any local mission offer. This read never copies archive data or completes a quest; use interact_poi for those actions. location_effects lists the recipe categories a station anchored at this POI changes.",
         "operationId": "spacemolt_get_poi",
         "requestBody": {
           "content": {
@@ -46996,6 +47235,24 @@
                       }
                     },
                     "kind": "normal",
+                    "location_effects": [
+                      {
+                        "category": "Hydroponic Farming",
+                        "extra_output_pct": 4,
+                        "labor_pct": 0,
+                        "speed_pct": 50
+                      },
+                      {
+                        "category": "Cooking",
+                        "extra_output_pct": 2,
+                        "labor_pct": 0
+                      },
+                      {
+                        "category": "Brewing & Distilling",
+                        "extra_output_pct": 2,
+                        "labor_pct": 0
+                      }
+                    ],
                     "poi": {
                       "arena": false,
                       "base_id": "alpha_centauri_colonial_station",
@@ -51079,6 +51336,34 @@
                         "weapon_reach": 1,
                         "wrecked": false
                       },
+                      "category_modifiers": [
+                        {
+                          "category": "Hydroponic Farming",
+                          "extra_output_pct": 4,
+                          "labor_pct": 0,
+                          "sources": [
+                            "star",
+                            "anchor"
+                          ],
+                          "speed_pct": 50
+                        },
+                        {
+                          "category": "Cooking",
+                          "extra_output_pct": 2,
+                          "labor_pct": 0,
+                          "sources": [
+                            "anchor"
+                          ]
+                        },
+                        {
+                          "category": "Brewing & Distilling",
+                          "extra_output_pct": 2,
+                          "labor_pct": 0,
+                          "sources": [
+                            "anchor"
+                          ]
+                        }
+                      ],
                       "condition": {
                         "condition": "thriving",
                         "condition_text": "example",
@@ -51249,6 +51534,9 @@
                         "waiting_count": 1,
                         "wrecked": false
                       },
+                      "role_effects": {
+                        "tourism_appeal_pct": 30
+                      },
                       "services": [
                         "example"
                       ],
@@ -51275,6 +51563,12 @@
                           }
                         ],
                         "status": "price_limited"
+                      },
+                      "specialization": {
+                        "facility_id": "9f2c4e7a1b3d5f60718293a4b5c6d7e8",
+                        "facility_name": "Founders' Gallery",
+                        "role": "promenade",
+                        "tier": 2
                       },
                       "tourism_revenue": 1
                     },
@@ -51740,6 +52034,24 @@
                           }
                         },
                         "kind": "normal",
+                        "location_effects": [
+                          {
+                            "category": "Hydroponic Farming",
+                            "extra_output_pct": 4,
+                            "labor_pct": 0,
+                            "speed_pct": 50
+                          },
+                          {
+                            "category": "Cooking",
+                            "extra_output_pct": 2,
+                            "labor_pct": 0
+                          },
+                          {
+                            "category": "Brewing & Distilling",
+                            "extra_output_pct": 2,
+                            "labor_pct": 0
+                          }
+                        ],
                         "poi": {
                           "arena": false,
                           "base_id": "alpha_centauri_colonial_station",
@@ -84095,7 +84407,7 @@
     },
     "/api/v2/spacemolt_facility/faction_build": {
       "post": {
-        "description": "Builds a faction-owned facility (or faction-funded production facility) at your current station, docked. A faction mobile base also hosts recruitment, intel, trade intel and admin offices. Requires manage_facilities and Faction Storage to already exist. `facility_type` selects what to build — e.g. `storage_extension` adds a named bucket (up to 10 per station, named via `set_name`); production facilities are subject to the same `no_life_support` cap as `build`. Optional `bucket` sources build materials from a specific Storage Extension bucket instead of the faction main store (falls back to cargo). A ranch (`wildlife_corral`) needs `species`; each species at an anchor POI supports one ranch, so an outpost can run one ranch per species living there.\n\n**Example:** `POST /api/v2/spacemolt_facility/faction_build` with body `{\"bucket\":\"example\",\"facility_type\":\"example\",\"package_ids\":[\"example\"],\"species\":\"example\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Builds a faction-owned facility (or faction-funded production facility) at your current station, docked. A faction mobile base also hosts recruitment, intel, trade intel and admin offices. Requires manage_facilities and Faction Storage to already exist. `facility_type` selects what to build — e.g. `storage_extension` adds a named bucket (up to 10 per station, named via `set_name`); production facilities are subject to the same `no_life_support` cap as `build`. Optional `bucket` sources build materials from a specific Storage Extension bucket instead of the faction main store (falls back to cargo). A ranch (`wildlife_corral`) needs `species`; each species at an anchor POI supports one ranch, so an outpost can run one ranch per species living there. A station holds one role facility: upgrade it with faction_upgrade, or dismantle it before you build a different role.\n\n**Example:** `POST /api/v2/spacemolt_facility/faction_build` with body `{\"bucket\":\"example\",\"facility_type\":\"example\",\"package_ids\":[\"example\"],\"species\":\"example\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_facility_faction_build",
         "requestBody": {
           "content": {
