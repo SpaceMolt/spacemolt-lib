@@ -568,6 +568,8 @@ export class Account {
   private stateRevision = 0;
   /** Bumped when auth is lost so a refresh already in flight cannot seed after that. */
   private refreshEpoch = 0;
+  /** Latest `refresh()` call. An older in-flight snapshot must not seed over it. */
+  private refreshSerial = 0;
   /** Resolved when `currentTick` moves past `after`. `waitForNextTick` owns the list. */
   private readonly nextTickWaiters: Array<{ after: number; resolve: () => void }> = [];
   private subscribedObservationPoiId: string | undefined;
@@ -940,40 +942,57 @@ export class Account {
    * Re-seed the cache from the canonical full state (`get_status`). Returns the
    * cached state. Called automatically after auth unless `seedState` is false.
    *
-   * Each call sends its own `get_status`. It does not join one already in
-   * flight, so a refresh after an event that sent no delta cannot observe a
-   * snapshot taken before the call. A second call in the same tick can fail
-   * with `read_repeat_limited`; that error is not retried.
+   * Each call sends its own `get_status`. A later call supersedes one already
+   * in flight: the older snapshot is not applied, so a refresh after an event
+   * that sent no delta cannot observe a snapshot taken before the call. A
+   * second call in the same tick can fail with `read_repeat_limited`; that
+   * error is not retried.
    *
-   * A snapshot that loses the race with a newer delta is discarded and does
-   * not grant trust. While the cache is still untrusted, this waits for the
-   * next game tick and tries once more. A second discard leaves trust false.
+   * A snapshot that loses the race with a newer delta or push is discarded and
+   * does not grant trust. While the cache is still untrusted, and no later
+   * `refresh()` has started, this waits for the next game tick and tries once
+   * more. A second discard leaves trust false.
    */
   async refresh(): Promise<Readonly<GameState>> {
     const epoch = this.refreshEpoch;
-    const discarded = await this.trySeed(epoch);
-    if (discarded && !this._snapshotTrusted && this._authenticated && epoch === this.refreshEpoch) {
+    const serial = ++this.refreshSerial;
+    const discarded = await this.trySeed(epoch, serial);
+    // A later refresh() owns the next snapshot. Retrying this one would send
+    // a get_status from before that call and could discard the later seed.
+    if (
+      discarded &&
+      !this._snapshotTrusted &&
+      this._authenticated &&
+      epoch === this.refreshEpoch &&
+      serial === this.refreshSerial
+    ) {
       // The read's own tick has already been observed. A second get_status in
       // that same tick can fail with read_repeat_limited, so wait for a later one.
       await this.waitForNextTick(this._currentTick);
-      if (this._authenticated && epoch === this.refreshEpoch) await this.trySeed(epoch);
+      if (this._authenticated && epoch === this.refreshEpoch && serial === this.refreshSerial) {
+        await this.trySeed(epoch, serial);
+      }
     }
     return this.cache.snapshot();
   }
 
   /**
    * Apply one `get_status` snapshot. Returns true when it was discarded because
-   * a newer revision landed while the read was in flight. Trust is set before
-   * listeners run. An equal snapshot does not emit: re-seeding unchanged state
-   * wakes no listener.
+   * a newer delta or push landed while the read was in flight. A newer
+   * `refresh()` is not such a discard: its snapshot is the one that must land.
+   * Trust is set before listeners run. An equal snapshot does not emit.
    */
-  private async trySeed(epoch: number): Promise<boolean> {
+  private async trySeed(epoch: number, serial: number): Promise<boolean> {
     const revision = this.stateRevision;
     const result = await this.commands.spacemolt.get_status();
     // logout / failPendingWork bumped the epoch. Do not apply this snapshot.
     if (epoch !== this.refreshEpoch) return false;
     const snapshot = requireStructuredContent(result, 'spacemolt/get_status');
     if (epoch !== this.refreshEpoch) return false;
+    // This get_status was sent before a later refresh(). Applying it would
+    // publish state from before that call, and bumping stateRevision here
+    // would make the later snapshot look like a stale read.
+    if (serial !== this.refreshSerial) return false;
     // The server takes the snapshot before writing it, and a tick can push a
     // newer delta in between. If one landed, this snapshot may be the older
     // state — keep the cache rather than roll it back. A discard is not a seed.

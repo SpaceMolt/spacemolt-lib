@@ -1222,6 +1222,99 @@ test('refresh does not join a get_status that was already in flight', async () =
   expect(account.snapshotTrusted).toBe(true);
 });
 
+test('an earlier refresh response does not replace the snapshot from a later call', async () => {
+  const { account, socket } = await seededAccount();
+  let calls = 0;
+  const releases: Array<() => void> = [];
+  const earlier: V2GameState = {
+    ...structuredClone(SNAPSHOT),
+    cargo: [cargoItem({ item_id: 'iron_ore', quantity: 40 })],
+  };
+  const later: V2GameState = {
+    ...structuredClone(SNAPSHOT),
+    cargo: [cargoItem({ item_id: 'iron_ore', quantity: 70 })],
+  };
+  socket.onClientSend = (frame, s) => {
+    if (frame.action !== 'get_status') return;
+    const n = calls++;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    releases.push(release);
+    void gate.then(() => {
+      s.serverSend({
+        type: 'result',
+        request_id: frame.request_id,
+        payload: { result: 'ok', structuredContent: n === 0 ? earlier : later },
+      });
+    });
+  };
+
+  const first = account.refresh();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const second = account.refresh();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(calls).toBe(2);
+
+  // Normal arrival order: the get_status that was sent first is answered first,
+  // and its body differs from the cache, so applying it would bump stateRevision.
+  requireValue(releases[0], 'expected the first get_status')();
+  await first;
+  expect(account.cargo?.[0]?.quantity).toBe(10);
+
+  requireValue(releases[1], 'expected the second get_status')();
+  await second;
+  expect(account.cargo?.[0]?.quantity).toBe(70);
+  expect(account.snapshotTrusted).toBe(true);
+});
+
+test('a delta during overlapping refreshes still discards both snapshots', async () => {
+  const { account, socket } = await seededAccount();
+  let calls = 0;
+  const releases: Array<() => void> = [];
+  socket.onClientSend = (frame, s) => {
+    if (frame.action !== 'get_status') return;
+    calls++;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    releases.push(release);
+    void gate.then(() => {
+      s.serverSend({
+        type: 'result',
+        request_id: frame.request_id,
+        payload: { result: 'ok', structuredContent: SNAPSHOT },
+      });
+    });
+  };
+
+  const first = account.refresh();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const second = account.refresh();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(calls).toBe(2);
+
+  socket.serverSend({
+    type: 'action_result',
+    request_id: 'r-from-before-reconnect',
+    payload: {
+      command: 'mine',
+      tick: 1523,
+      result: { cargo: [cargoItem({ item_id: 'iron_ore', quantity: 160 })] },
+    },
+  });
+  expect(account.cargo?.[0]?.quantity).toBe(160);
+
+  requireValue(releases[0], 'expected the first get_status')();
+  requireValue(releases[1], 'expected the second get_status')();
+  await Promise.all([first, second]);
+  expect(account.cargo?.[0]?.quantity).toBe(160);
+  expect(account.snapshotTrusted).toBe(true);
+  expect(calls).toBe(2);
+});
+
 test('gift_received, refueled_by and repaired_by pushes update the cache', async () => {
   const { account, socket } = await seededAccount();
   const changes: StateSection[][] = [];
