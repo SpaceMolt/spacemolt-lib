@@ -11,10 +11,19 @@
  * instead (only one auth exchange is ever in flight on a connection).
  */
 
+import { mintWsToken } from './auth/clerk.ts';
+import type { AuthCredentials } from './auth/credentials.ts';
+import {
+  ConnectionClosedError,
+  errorFromFrame,
+  isTerminalClose,
+  retryAfterMsFromClose,
+  SpacemoltError,
+} from './errors.ts';
+import { callHook, notifyListeners, TypedEmitter } from './events/emitter.ts';
 import { ACTIONS } from './generated/actions.gen.ts';
 import { buildCommands, type Commands } from './generated/commands.gen.ts';
-import type { AuthCredentials } from './auth/credentials.ts';
-import { mintWsToken } from './auth/clerk.ts';
+import type { NotificationPayloads, TypedNotificationType } from './generated/notifications.gen.ts';
 import type {
   LoggedInPayload as LoggedInPayloadSchema,
   NotificationGiftReceived,
@@ -26,35 +35,26 @@ import type {
   SubscribeObservationResponse,
   V2Location,
 } from './generated/openapi/types.gen.ts';
-import type { NotificationPayloads, TypedNotificationType } from './generated/notifications.gen.ts';
-import type { FleetPush, OkPush } from './push-frames.ts';
-import {
-  ConnectionClosedError,
-  errorFromFrame,
-  isTerminalClose,
-  retryAfterMsFromClose,
-  SpacemoltError,
-} from './errors.ts';
-import { callHook, notifyListeners, TypedEmitter } from './events/emitter.ts';
-import { MarketCache, type MarketBook } from './state/market.ts';
-import { ObservationCache, type ObservationView } from './state/observation.ts';
+import { jitteredDelayMs } from './jitter.ts';
 import type {
   GameState,
+  InboundFrame,
   MutationAck,
   MutationResult,
   QueryResult,
-  InboundFrame,
   RawFrame,
   RegisteredFrame,
   StateSection,
   WelcomeFrame,
 } from './protocol.ts';
 import { isActionResultFrame, isErrorFrame, isLoggedInFrame, isRegisteredFrame, isWelcomeFrame } from './protocol.ts';
-import { isRecord } from './validation.ts';
-import { jitteredDelayMs } from './jitter.ts';
+import type { FleetPush, OkPush } from './push-frames.ts';
 import { StateCache } from './state/cache.ts';
+import { type MarketBook, MarketCache } from './state/market.ts';
+import { ObservationCache, type ObservationView } from './state/observation.ts';
 import { Correlator } from './transport/correlator.ts';
 import { Socket, type WebSocketFactory } from './transport/socket.ts';
+import { isRecord } from './validation.ts';
 
 /**
  * The `logged_in` frame payload, typed from the server's published
@@ -566,7 +566,10 @@ export class Account {
   private observationActiveScanState = false;
   /** Invalidates an in-flight reconciliation whenever a newer cache update arrives. */
   private stateRevision = 0;
-  private refreshFlight: Promise<Readonly<GameState>> | undefined;
+  /** Bumped when auth is lost so a refresh already in flight cannot seed after that. */
+  private refreshEpoch = 0;
+  /** Resolved when `currentTick` moves past `after`. `waitForNextTick` owns the list. */
+  private readonly nextTickWaiters: Array<{ after: number; resolve: () => void }> = [];
   private subscribedObservationPoiId: string | undefined;
   private readonly reconnectedListeners = new Set<() => void>();
   private readonly reconnectingListeners = new Set<(attempt: number) => void>();
@@ -730,7 +733,14 @@ export class Account {
   }
 
   private observeTick(tick: unknown): void {
-    if (typeof tick === 'number' && tick > this._currentTick) this._currentTick = tick;
+    if (typeof tick !== 'number' || tick <= this._currentTick) return;
+    this._currentTick = tick;
+    if (this.nextTickWaiters.length === 0) return;
+    const pending = this.nextTickWaiters.splice(0, this.nextTickWaiters.length);
+    for (const waiter of pending) {
+      if (tick > waiter.after) waiter.resolve();
+      else this.nextTickWaiters.push(waiter);
+    }
   }
 
   get authenticated(): boolean {
@@ -738,10 +748,14 @@ export class Account {
   }
 
   /**
-   * False until `refresh()` has applied `cache.seed` since the last auth loss.
-   * False after `failPendingWork` and `logout`. A CacheSeed discard does not
-   * set it. Deltas do not set it. Readers must not serve `state` while this
-   * is false: untouched sections can still be from before the gap.
+   * False until `refresh()` has applied `cache.seed` of a player-bearing
+   * snapshot since the last auth loss. False after `failPendingWork` and
+   * `logout`. A discarded snapshot does not set it, and neither does a delta
+   * or `reconcileFleetState`. `onStateChange` for the seed that grants it
+   * already sees true. An equal re-seed grants it without an event: read the
+   * flag when `refresh()`, login, or `onReconnected` resolves. Readers must
+   * not serve `state` while this is false: untouched sections can still be
+   * from before the gap.
    */
   get snapshotTrusted(): boolean {
     return this._snapshotTrusted;
@@ -925,45 +939,85 @@ export class Account {
   /**
    * Re-seed the cache from the canonical full state (`get_status`). Returns the
    * cached state. Called automatically after auth unless `seedState` is false.
+   *
+   * Each call sends its own `get_status`. It does not join one already in
+   * flight, so a refresh after an event that sent no delta cannot observe a
+   * snapshot taken before the call. A second call in the same tick can fail
+   * with `read_repeat_limited`; that error is not retried.
+   *
+   * A snapshot that loses the race with a newer delta is discarded and does
+   * not grant trust. While the cache is still untrusted, this waits for the
+   * next game tick and tries once more. A second discard leaves trust false.
    */
   async refresh(): Promise<Readonly<GameState>> {
-    const existing = this.refreshFlight;
-    if (existing) return existing;
-    const flight = this.refreshUncoalesced();
-    this.refreshFlight = flight;
-    try {
-      return await flight;
-    } finally {
-      if (this.refreshFlight === flight) this.refreshFlight = undefined;
+    const epoch = this.refreshEpoch;
+    const discarded = await this.trySeed(epoch);
+    if (discarded && !this._snapshotTrusted && this._authenticated && epoch === this.refreshEpoch) {
+      // The read's own tick has already been observed. A second get_status in
+      // that same tick can fail with read_repeat_limited, so wait for a later one.
+      await this.waitForNextTick(this._currentTick);
+      if (this._authenticated && epoch === this.refreshEpoch) await this.trySeed(epoch);
     }
+    return this.cache.snapshot();
   }
 
   /**
-   * The refresh() already in flight, or undefined. Does not start a get_status.
-   * An `onStateChange` listener must not await this flight: the listener runs
-   * inside the producer, so the await deadlocks.
+   * Apply one `get_status` snapshot. Returns true when it was discarded because
+   * a newer revision landed while the read was in flight. Trust is set before
+   * listeners run. An equal snapshot does not emit: re-seeding unchanged state
+   * wakes no listener.
    */
-  joinRefresh(): Promise<Readonly<GameState>> | undefined {
-    return this.refreshFlight;
-  }
-
-  private async refreshUncoalesced(): Promise<Readonly<GameState>> {
+  private async trySeed(epoch: number): Promise<boolean> {
     const revision = this.stateRevision;
     const result = await this.commands.spacemolt.get_status();
+    // logout / failPendingWork bumped the epoch. Do not apply this snapshot.
+    if (epoch !== this.refreshEpoch) return false;
     const snapshot = requireStructuredContent(result, 'spacemolt/get_status');
+    if (epoch !== this.refreshEpoch) return false;
     // The server takes the snapshot before writing it, and a tick can push a
     // newer delta in between. If one landed, this snapshot may be the older
-    // state — keep the cache rather than roll it back.
-    if (revision !== this.stateRevision) return this.cache.snapshot();
+    // state — keep the cache rather than roll it back. A discard is not a seed.
+    if (revision !== this.stateRevision) return true;
     const changed = this.cache.seed(snapshot);
     if (changed.length) this.stateRevision++;
-    const seededRevision = this.stateRevision;
+    if (this._authenticated && this.cache.player !== undefined) this._snapshotTrusted = true;
     if (changed.includes('location')) this.checkSubscriptionsAgainstLocation();
     if (changed.length) this.emitStateChange(changed);
-    if (this._authenticated && this.cache.player !== undefined && this.stateRevision === seededRevision) {
-      this._snapshotTrusted = true;
-    }
-    return this.cache.snapshot();
+    return false;
+  }
+
+  /**
+   * Resolves when a frame reports a tick past `afterTick`, or after one
+   * `welcome.tick_rate` when no such frame arrives. There is no per-tick push,
+   * so the timer is what lets a quiet ship try the seed again.
+   */
+  private waitForNextTick(afterTick: number): Promise<void> {
+    if (this._currentTick > afterTick) return Promise.resolve();
+    const rate = this._welcome?.tick_rate;
+    const ms = typeof rate === 'number' && rate > 0 ? rate * 1000 : 10_000;
+    const signal = this.transportAbort.signal;
+    return new Promise((resolve, reject) => {
+      if (signal.aborted) {
+        reject(signal.reason);
+        return;
+      }
+      let settled = false;
+      const waiter = { after: afterTick, resolve: () => {} };
+      const finish = (end: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        signal.removeEventListener('abort', onAbort);
+        const index = this.nextTickWaiters.indexOf(waiter);
+        if (index >= 0) this.nextTickWaiters.splice(index, 1);
+        end();
+      };
+      waiter.resolve = () => finish(() => resolve());
+      const onAbort = () => finish(() => reject(signal.reason));
+      const timer = setTimeout(() => finish(() => resolve()), ms);
+      signal.addEventListener('abort', onAbort, { once: true });
+      this.nextTickWaiters.push(waiter);
+    });
   }
 
   /**
@@ -986,7 +1040,8 @@ export class Account {
     await this.query('spacemolt_auth', 'logout');
     this._authenticated = false;
     this._snapshotTrusted = false;
-    this.refreshFlight = undefined;
+    // A get_status already in flight must not seed or grant trust after this.
+    this.refreshEpoch++;
   }
 
   /**
@@ -1790,7 +1845,8 @@ export class Account {
     this.transportAbort.abort(err);
     this._authenticated = false;
     this._snapshotTrusted = false;
-    this.refreshFlight = undefined;
+    // A get_status already in flight must not seed or grant trust after this.
+    this.refreshEpoch++;
     this.correlator.rejectAll(err);
     if (this.welcomeWaiter) {
       const waiter = this.welcomeWaiter;

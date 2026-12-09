@@ -144,8 +144,7 @@ account.player, account.ship, account.location, account.cargo, account.skills, a
 account.prizeRecoveries;   // active intact-ship recovery operations
 account.hasPendingAction;  // true while a tick-deferred action is queued
 account.onStateChange((sections) => console.log('changed:', sections));
-await account.refresh(); // force a fresh snapshot — only after an event that sends no delta, never in a loop.
-// After `failPendingWork` or `logout`, do not serve `account.state` until `snapshotTrusted` is true, and `refresh()` is still never called in a loop.
+await account.refresh();   // force a fresh snapshot — only after an event that sends no delta, never in a loop
 ```
 
 ### Live events
