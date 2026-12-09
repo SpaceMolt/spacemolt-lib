@@ -33,6 +33,7 @@ import type {
   NotificationRepairedBy,
   SubscribeMarketResponse,
   SubscribeObservationResponse,
+  V2GameState,
   V2Location,
 } from './generated/openapi/types.gen.ts';
 import { jitteredDelayMs } from './jitter.ts';
@@ -566,12 +567,20 @@ export class Account {
   private observationActiveScanState = false;
   /** Invalidates an in-flight reconciliation whenever a newer cache update arrives. */
   private stateRevision = 0;
+  /** Bumped only by non-refresh cache updates (deltas, pushes, fleet reconciles). */
+  private externalRevision = 0;
+  /** Bumped on every valid tick observation so `trySeed` knows whether a tick arrived during the read. */
+  private tickObservationSeq = 0;
   /** Bumped when auth is lost so a refresh already in flight cannot seed after that. */
   private refreshEpoch = 0;
-  /** Latest `refresh()` call. An older in-flight snapshot must not seed over it. */
+  /** Latest `refresh()` call — gates whether a discarded untrusted read still owns the retry. */
   private refreshSerial = 0;
-  /** Resolved when `currentTick` moves past `after`. `waitForNextTick` owns the list. */
-  private readonly nextTickWaiters: Array<{ after: number; resolve: () => void }> = [];
+  /** Wire send order of `refresh()` `get_status` frames (captures `scheduleSend` and rate-limit retries). */
+  private refreshWireSerial = 0;
+  /** Highest `refreshWireSerial` that has applied `cache.seed`; older replies cannot roll it back. */
+  private appliedRefreshWireSerial = 0;
+  /** Resolved when `currentTick` moves past `after`, or woken early when superseded/logged out. */
+  private readonly nextTickWaiters: Array<{ after: number | undefined; resolve: () => void }> = [];
   private subscribedObservationPoiId: string | undefined;
   private readonly reconnectedListeners = new Set<() => void>();
   private readonly reconnectingListeners = new Set<(attempt: number) => void>();
@@ -629,10 +638,15 @@ export class Account {
     });
   }
 
+  private bumpExternalRevision(): number {
+    this.externalRevision++;
+    return ++this.stateRevision;
+  }
+
   private patchFromPush<S extends StateSection>(section: S, patch: Partial<GameState[S]>): void {
     const changed = this.cache.patchSection(section, patch);
     if (!changed.length) return;
-    this.stateRevision++;
+    this.bumpExternalRevision();
     this.emitStateChange(changed);
   }
 
@@ -735,14 +749,22 @@ export class Account {
   }
 
   private observeTick(tick: unknown): void {
-    if (typeof tick !== 'number' || tick <= this._currentTick) return;
+    if (typeof tick !== 'number' || !Number.isFinite(tick) || tick < this._currentTick) return;
+    this.tickObservationSeq++;
+    if (tick === this._currentTick) return;
     this._currentTick = tick;
     if (this.nextTickWaiters.length === 0) return;
     const pending = this.nextTickWaiters.splice(0, this.nextTickWaiters.length);
     for (const waiter of pending) {
-      if (tick > waiter.after) waiter.resolve();
+      if (waiter.after !== undefined && tick > waiter.after) waiter.resolve();
       else this.nextTickWaiters.push(waiter);
     }
+  }
+
+  private wakeNextTickWaiters(): void {
+    if (this.nextTickWaiters.length === 0) return;
+    const pending = this.nextTickWaiters.splice(0, this.nextTickWaiters.length);
+    for (const waiter of pending) waiter.resolve();
   }
 
   get authenticated(): boolean {
@@ -750,10 +772,10 @@ export class Account {
   }
 
   /**
-   * False until `refresh()` has applied `cache.seed` of a player-bearing
-   * snapshot since the last auth loss. False after `failPendingWork` and
-   * `logout`. A discarded snapshot does not set it, and neither does a delta
-   * or `reconcileFleetState`. `onStateChange` for the seed that grants it
+   * False until `refresh()` has applied a player-bearing snapshot since the
+   * last auth loss (initial connect, disconnect, reconnect, `close()`, or
+   * `logout()`). A discarded snapshot does not set it, and neither does a
+   * delta or fleet reconcile. `onStateChange` for the seed that grants it
    * already sees true. An equal re-seed grants it without an event: read the
    * flag when `refresh()`, login, or `onReconnected` resolves. Readers must
    * not serve `state` while this is false: untouched sections can still be
@@ -942,11 +964,11 @@ export class Account {
    * Re-seed the cache from the canonical full state (`get_status`). Returns the
    * cached state. Called automatically after auth unless `seedState` is false.
    *
-   * Each call sends its own `get_status`. A later call supersedes one already
-   * in flight: the older snapshot is not applied, so a refresh after an event
-   * that sent no delta cannot observe a snapshot taken before the call. A
-   * second call in the same tick can fail with `read_repeat_limited`; that
-   * error is not retried.
+   * Each call sends its own `get_status`. Overlapping calls apply in wire
+   * order without discarding each other, and an older snapshot never
+   * overwrites one sent later; if a later call fails (for example with
+   * `read_repeat_limited`, which is not retried), an earlier valid snapshot
+   * still lands.
    *
    * A snapshot that loses the race with a newer delta or push is discarded and
    * does not grant trust. While the cache is still untrusted, and no later
@@ -956,62 +978,83 @@ export class Account {
   async refresh(): Promise<Readonly<GameState>> {
     const epoch = this.refreshEpoch;
     const serial = ++this.refreshSerial;
-    const discarded = await this.trySeed(epoch, serial);
+    // An earlier refresh() parked in waitForNextTick is now superseded and
+    // would skip retrying anyway; wake it so it does not stall on its timer.
+    this.wakeNextTickWaiters();
+    const outcome = await this.trySeed(epoch);
     // A later refresh() owns the next snapshot. Retrying this one would send
-    // a get_status from before that call and could discard the later seed.
+    // an extra get_status after the later call has already taken over.
     if (
-      discarded &&
+      outcome.discarded &&
       !this._snapshotTrusted &&
       this._authenticated &&
       epoch === this.refreshEpoch &&
       serial === this.refreshSerial
     ) {
-      // The read's own tick has already been observed. A second get_status in
-      // that same tick can fail with read_repeat_limited, so wait for a later one.
-      await this.waitForNextTick(this._currentTick);
-      if (this._authenticated && epoch === this.refreshEpoch && serial === this.refreshSerial) {
-        await this.trySeed(epoch, serial);
+      // Wait for a later game tick so the retry does not hit read_repeat_limited.
+      // Only wake early on a tick frame when a tick was observed during the read;
+      // a tickless push (gift/refuel/repair/movement) leaves `_currentTick`
+      // behind, so the next tick frame could still be the read's own tick.
+      await this.waitForNextTick(outcome.observedTick ? this._currentTick : undefined);
+      if (
+        !this._snapshotTrusted &&
+        this._authenticated &&
+        epoch === this.refreshEpoch &&
+        serial === this.refreshSerial
+      ) {
+        await this.trySeed(epoch);
       }
     }
     return this.cache.snapshot();
   }
 
   /**
-   * Apply one `get_status` snapshot. Returns true when it was discarded because
-   * a newer delta or push landed while the read was in flight. A newer
-   * `refresh()` is not such a discard: its snapshot is the one that must land.
-   * Trust is set before listeners run. An equal snapshot does not emit.
+   * Apply one `get_status` snapshot. Reports when the snapshot was discarded
+   * because a non-refresh cache update (delta, push, or fleet reconcile) landed
+   * after the request was sent. Overlapping `refresh()` calls are ordered by
+   * `appliedRefreshWireSerial` instead of `externalRevision`, so an earlier
+   * valid snapshot still lands if a later call fails and never causes a later
+   * snapshot to be discarded. Trust is set before listeners run. An equal
+   * snapshot does not emit.
    */
-  private async trySeed(epoch: number, serial: number): Promise<boolean> {
-    const revision = this.stateRevision;
-    const result = await this.commands.spacemolt.get_status();
+  private async trySeed(epoch: number): Promise<{ discarded: boolean; observedTick: boolean }> {
+    let revision = this.externalRevision;
+    let tickSeqAtSend = this.tickObservationSeq;
+    let wireSerial = 0;
+    const result = await this.queryWithHook('spacemolt', 'get_status', undefined, undefined, () => {
+      revision = this.externalRevision;
+      tickSeqAtSend = this.tickObservationSeq;
+      wireSerial = ++this.refreshWireSerial;
+    });
     // logout / failPendingWork bumped the epoch. Do not apply this snapshot.
-    if (epoch !== this.refreshEpoch) return false;
-    const snapshot = requireStructuredContent(result, 'spacemolt/get_status');
-    if (epoch !== this.refreshEpoch) return false;
-    // This get_status was sent before a later refresh(). Applying it would
-    // publish state from before that call, and bumping stateRevision here
-    // would make the later snapshot look like a stale read.
-    if (serial !== this.refreshSerial) return false;
+    if (epoch !== this.refreshEpoch) return { discarded: false, observedTick: false };
+    const snapshot = requireStructuredContent(result as QueryResult<V2GameState>, 'spacemolt/get_status');
+    // A snapshot sent later on the wire has already seeded the cache.
+    if (wireSerial <= this.appliedRefreshWireSerial) return { discarded: false, observedTick: false };
     // The server takes the snapshot before writing it, and a tick can push a
     // newer delta in between. If one landed, this snapshot may be the older
     // state — keep the cache rather than roll it back. A discard is not a seed.
-    if (revision !== this.stateRevision) return true;
+    if (revision !== this.externalRevision) {
+      return { discarded: true, observedTick: this.tickObservationSeq !== tickSeqAtSend };
+    }
+    this.appliedRefreshWireSerial = wireSerial;
     const changed = this.cache.seed(snapshot);
     if (changed.length) this.stateRevision++;
-    if (this._authenticated && this.cache.player !== undefined) this._snapshotTrusted = true;
+    this._snapshotTrusted = this._authenticated && this.cache.player !== undefined;
     if (changed.includes('location')) this.checkSubscriptionsAgainstLocation();
     if (changed.length) this.emitStateChange(changed);
-    return false;
+    return { discarded: false, observedTick: false };
   }
 
   /**
-   * Resolves when a frame reports a tick past `afterTick`, or after one
-   * `welcome.tick_rate` when no such frame arrives. There is no per-tick push,
-   * so the timer is what lets a quiet ship try the seed again.
+   * Resolves when a frame reports a tick past `afterTick` (if provided), or
+   * after one `welcome.tick_rate` when no such frame arrives. Also wakes early
+   * on supersession or `logout()`, and rejects when the transport aborts.
+   * There is no per-tick push, so the timer is what lets a quiet ship try the
+   * seed again.
    */
-  private waitForNextTick(afterTick: number): Promise<void> {
-    if (this._currentTick > afterTick) return Promise.resolve();
+  private waitForNextTick(afterTick: number | undefined): Promise<void> {
+    if (afterTick !== undefined && this._currentTick > afterTick) return Promise.resolve();
     const rate = this._welcome?.tick_rate;
     const ms = typeof rate === 'number' && rate > 0 ? rate * 1000 : 10_000;
     const signal = this.transportAbort.signal;
@@ -1061,6 +1104,7 @@ export class Account {
     this._snapshotTrusted = false;
     // A get_status already in flight must not seed or grant trust after this.
     this.refreshEpoch++;
+    this.wakeNextTickWaiters();
   }
 
   /**
@@ -1071,6 +1115,16 @@ export class Account {
    * drops it rather than erroring) fails cleanly instead of hanging forever.
    */
   query(tool: string, action: string, payload?: Record<string, unknown>, requestId?: string): Promise<QueryResult> {
+    return this.queryWithHook(tool, action, payload, requestId);
+  }
+
+  private queryWithHook(
+    tool: string,
+    action: string,
+    payload?: Record<string, unknown>,
+    requestId?: string,
+    beforeSend?: () => void,
+  ): Promise<QueryResult> {
     return this.withRateLimitRetry(`${tool}.${action}`, async () => {
       const id = this.claimRequestId(requestId);
       const promise = this.correlator.awaitQuery(id);
@@ -1078,7 +1132,7 @@ export class Account {
       try {
         // Inside the try: a closed socket throws here, and an uncancelled entry
         // would block the id and later reject into nothing.
-        await this.sendFrame(tool, action, payload, id);
+        await this.sendFrame(tool, action, payload, id, beforeSend);
         return await withTimeout(
           promise,
           this.queryTimeoutMs,
@@ -1369,7 +1423,7 @@ export class Account {
       offline_collapsed: view.offlineCollapsed,
       unknown_signature: view.unknownSignature,
     });
-    if (changed.length) this.stateRevision++;
+    if (changed.length) this.bumpExternalRevision();
     if (changed.length) this.emitStateChange(changed);
   }
 
@@ -1513,7 +1567,7 @@ export class Account {
         return;
     }
 
-    const revision = ++this.stateRevision;
+    const revision = this.bumpExternalRevision();
     if (changed.includes('location')) this.checkSubscriptionsAgainstLocation();
     if (changed.length) this.emitStateChange(changed);
     if (reconcile) void this.reconcileFleetState(revision, payload.action);
@@ -1537,7 +1591,7 @@ export class Account {
       const snapshot = requireStructuredContent(result, 'spacemolt/get_status');
       if (revision !== this.stateRevision) return;
       const changed = this.cache.seed(snapshot);
-      if (changed.length) this.stateRevision++;
+      if (changed.length) this.bumpExternalRevision();
       if (changed.includes('location')) this.checkSubscriptionsAgainstLocation();
       if (changed.length) this.emitStateChange(changed);
     } catch (err) {
@@ -1788,7 +1842,7 @@ export class Account {
         const delta = frame.payload.result;
         if (delta) {
           const changed = this.cache.applyDelta(delta);
-          if (changed.length) this.stateRevision++;
+          if (changed.length) this.bumpExternalRevision();
           if (changed.includes('location')) this.checkSubscriptionsAgainstLocation();
           // A throwing consumer must never block mutation correlation below —
           // that would strand the awaiting mutate()/query() call until its
