@@ -91,7 +91,7 @@ Do not poll `get_status` (or `get_ship`, `get_cargo`, storage reads) to watch
 state: the cache already holds it. Game state changes once per 10-second tick.
 A second read of one of these in a tick, repeated for unchanged data, fails
 with `read_repeat_limited`. It is not retried for you: read the cache, or try
-again next tick.
+again next tick. After `failPendingWork` or `logout`, do not serve `account.state` until `snapshotTrusted` is true, and `refresh()` is still never called in a loop.
 
 Push payloads are typed. Most come from the server's published schema; the `ok`
 and `fleet` families are hand-written unions, because the server publishes those

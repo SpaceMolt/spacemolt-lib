@@ -542,6 +542,7 @@ export class Account {
 
   private _welcome: WelcomeFrame['payload'] | null = null;
   private _authenticated = false;
+  private _snapshotTrusted = false;
   // True only for `reconnectOnce`'s socket-swap-to-re-auth window — see there.
   /** How many `reconnectOnce` calls are mid-swap; a count, so overlapping calls can't lift each other's guard. */
   private reconnectsPending = 0;
@@ -565,6 +566,7 @@ export class Account {
   private observationActiveScanState = false;
   /** Invalidates an in-flight reconciliation whenever a newer cache update arrives. */
   private stateRevision = 0;
+  private refreshFlight: Promise<Readonly<GameState>> | undefined;
   private subscribedObservationPoiId: string | undefined;
   private readonly reconnectedListeners = new Set<() => void>();
   private readonly reconnectingListeners = new Set<(attempt: number) => void>();
@@ -733,6 +735,16 @@ export class Account {
 
   get authenticated(): boolean {
     return this._authenticated;
+  }
+
+  /**
+   * False until `refresh()` has applied `cache.seed` since the last auth loss.
+   * False after `failPendingWork` and `logout`. A CacheSeed discard does not
+   * set it. Deltas do not set it. Readers must not serve `state` while this
+   * is false: untouched sections can still be from before the gap.
+   */
+  get snapshotTrusted(): boolean {
+    return this._snapshotTrusted;
   }
 
   /**
@@ -915,6 +927,27 @@ export class Account {
    * cached state. Called automatically after auth unless `seedState` is false.
    */
   async refresh(): Promise<Readonly<GameState>> {
+    const existing = this.refreshFlight;
+    if (existing) return existing;
+    const flight = this.refreshUncoalesced();
+    this.refreshFlight = flight;
+    try {
+      return await flight;
+    } finally {
+      if (this.refreshFlight === flight) this.refreshFlight = undefined;
+    }
+  }
+
+  /**
+   * The refresh() already in flight, or undefined. Does not start a get_status.
+   * An `onStateChange` listener must not await this flight: the listener runs
+   * inside the producer, so the await deadlocks.
+   */
+  joinRefresh(): Promise<Readonly<GameState>> | undefined {
+    return this.refreshFlight;
+  }
+
+  private async refreshUncoalesced(): Promise<Readonly<GameState>> {
     const revision = this.stateRevision;
     const result = await this.commands.spacemolt.get_status();
     const snapshot = requireStructuredContent(result, 'spacemolt/get_status');
@@ -924,8 +957,12 @@ export class Account {
     if (revision !== this.stateRevision) return this.cache.snapshot();
     const changed = this.cache.seed(snapshot);
     if (changed.length) this.stateRevision++;
+    const seededRevision = this.stateRevision;
     if (changed.includes('location')) this.checkSubscriptionsAgainstLocation();
     if (changed.length) this.emitStateChange(changed);
+    if (this._authenticated && this.cache.player !== undefined && this.stateRevision === seededRevision) {
+      this._snapshotTrusted = true;
+    }
     return this.cache.snapshot();
   }
 
@@ -948,6 +985,8 @@ export class Account {
   async logout(): Promise<void> {
     await this.query('spacemolt_auth', 'logout');
     this._authenticated = false;
+    this._snapshotTrusted = false;
+    this.refreshFlight = undefined;
   }
 
   /**
@@ -1519,7 +1558,9 @@ export class Account {
       await this.refresh();
     } catch {
       // The connection is authenticated; a failed seed just leaves the cache
-      // to fill from the first mutation delta. Don't fail auth over it.
+      // to fill from the first mutation delta. Don't fail auth over it. That
+      // cache, including `player`, stays untrusted, and a later delta does not
+      // make it trusted.
     }
   }
 
@@ -1748,6 +1789,8 @@ export class Account {
   private failPendingWork(err: ConnectionClosedError): void {
     this.transportAbort.abort(err);
     this._authenticated = false;
+    this._snapshotTrusted = false;
+    this.refreshFlight = undefined;
     this.correlator.rejectAll(err);
     if (this.welcomeWaiter) {
       const waiter = this.welcomeWaiter;

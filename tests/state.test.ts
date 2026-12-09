@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
 import { Account } from '../src/account.ts';
+import { ConnectionClosedError } from '../src/errors.ts';
 import { StateCache } from '../src/state/cache.ts';
 import type { V2GameState } from '../src/generated/openapi/types.gen.ts';
 import type { StateSection, WelcomeFrame } from '../src/protocol.ts';
-import { mockFactory, type MockSocket } from './mock-socket.ts';
+import { mockFactory, MockSocket } from './mock-socket.ts';
 import { requireValue } from './require-value.ts';
 import { cargoItem, gameState, location, nearbyPlayer, player, queue, resource, ship, skill } from './fixtures.ts';
 
@@ -825,8 +826,181 @@ test('refresh does not roll the cache back when a newer delta lands before its s
       });
     }
   };
+  expect(account.snapshotTrusted).toBe(true);
   await account.refresh();
   expect(account.cargo?.[0]?.quantity).toBe(160);
+  expect(account.snapshotTrusted).toBe(true);
+});
+
+test('a discarded refresh does not grant snapshot trust', async () => {
+  const { factory, sockets } = mockFactory();
+  const account = new Account({ url: 'ws://m/ws/v2', webSocketFactory: factory, seedState: false });
+  const connectP = account.connect();
+  const socket = requireValue(sockets[0], 'expected socket to be created synchronously');
+  socket.serverSend({ type: 'welcome', payload: welcomePayload() });
+  await connectP;
+  socket.onClientSend = (frame, s) => {
+    if (frame.action === 'login') {
+      s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+    }
+  };
+  await account.login({ username: 'Nova', password: 'pw' });
+  expect(account.snapshotTrusted).toBe(false);
+
+  socket.onClientSend = (frame, s) => {
+    if (frame.action === 'get_status') {
+      s.serverSend({
+        type: 'action_result',
+        request_id: 'r-from-before-reconnect',
+        payload: {
+          command: 'mine',
+          tick: 1523,
+          result: { cargo: [cargoItem({ item_id: 'iron_ore', quantity: 160 })] },
+        },
+      });
+      s.serverSend({
+        type: 'result',
+        request_id: frame.request_id,
+        payload: { result: 'ok', structuredContent: SNAPSHOT },
+      });
+    }
+  };
+  await account.refresh();
+  expect(account.cargo?.[0]?.quantity).toBe(160);
+  expect(account.snapshotTrusted).toBe(false);
+});
+
+test('a swallowed reconnect seed leaves the snapshot untrusted', async () => {
+  const sockets: MockSocket[] = [];
+  const account = new Account({
+    url: 'ws://m/ws/v2',
+    webSocketFactory: (url) => {
+      const socket = new MockSocket(url, sockets.length === 0 ? { deferClose: true } : {});
+      sockets.push(socket);
+      return socket;
+    },
+    credentials: () => ({ kind: 'login', username: 'Nova', password: 'pw' }),
+  });
+  const serve = (socket: MockSocket, failStatus: boolean): void => {
+    socket.serverSend({ type: 'welcome', payload: welcomePayload() });
+    socket.onClientSend = (frame, s) => {
+      if (frame.action === 'login') {
+        s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+      } else if (frame.action === 'get_status') {
+        if (failStatus) {
+          s.serverSend({
+            type: 'error',
+            request_id: frame.request_id,
+            payload: { code: 'command_error', message: 'unavailable' },
+          });
+          return;
+        }
+        s.serverSend({
+          type: 'result',
+          request_id: frame.request_id,
+          payload: { result: 'ok', structuredContent: SNAPSHOT },
+        });
+      }
+    };
+  };
+  const connectP = account.connect();
+  serve(requireValue(sockets[0], 'expected socket to be created synchronously'), false);
+  await connectP;
+  await account.login({ username: 'Nova', password: 'pw' });
+  expect(account.authenticated).toBe(true);
+  expect(account.snapshotTrusted).toBe(true);
+  const cargo = account.cargo;
+  expect(cargo?.[0]?.quantity).toBe(10);
+
+  const reconnectP = account.reconnectOnce();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  serve(requireValue(sockets[1], 'expected reconnect socket'), true);
+  await reconnectP;
+
+  expect(account.authenticated).toBe(true);
+  expect(account.snapshotTrusted).toBe(false);
+  expect(account.cargo).toBe(cargo);
+});
+
+test('close leaves the snapshot untrusted and does not reuse the rejected refresh', async () => {
+  const { account, socket } = await seededAccount();
+  expect(account.snapshotTrusted).toBe(true);
+  const cargo = account.cargo;
+  expect(cargo?.[0]?.quantity).toBe(10);
+
+  socket.onClientSend = () => {};
+  const flight = account.refresh();
+  const inflight = requireValue(account.joinRefresh(), 'expected a refresh in flight');
+  flight.catch(() => {});
+  inflight.catch(() => {});
+
+  account.close();
+  expect(account.snapshotTrusted).toBe(false);
+  expect(account.cargo).toBe(cargo);
+  expect(account.joinRefresh()).toBeUndefined();
+
+  const again = account.refresh();
+  const restarted = requireValue(account.joinRefresh(), 'expected a new refresh');
+  again.catch(() => {});
+  restarted.catch(() => {});
+  expect(again).not.toBe(inflight);
+  expect(restarted).not.toBe(inflight);
+
+  await expect(flight).rejects.toThrow(ConnectionClosedError);
+  await expect(again).rejects.toThrow(ConnectionClosedError);
+  expect(account.joinRefresh()).toBeUndefined();
+});
+
+test('logout clears snapshot trust without dropping the cache', async () => {
+  const { account, socket } = await seededAccount();
+  expect(account.snapshotTrusted).toBe(true);
+  const cargo = account.cargo;
+  socket.onClientSend = (frame, s) => {
+    if (frame.action === 'logout') {
+      s.serverSend({ type: 'result', request_id: frame.request_id, payload: { result: 'ok' } });
+    }
+  };
+  await account.logout();
+  expect(account.authenticated).toBe(false);
+  expect(account.snapshotTrusted).toBe(false);
+  expect(account.cargo).toBe(cargo);
+  expect(account.joinRefresh()).toBeUndefined();
+});
+
+test('overlapping refresh calls send one get_status and share the trust result', async () => {
+  const { account, socket } = await seededAccount();
+  let statusCalls = 0;
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  socket.onClientSend = (frame, s) => {
+    if (frame.action !== 'get_status') return;
+    statusCalls++;
+    void gate.then(() => {
+      s.serverSend({
+        type: 'result',
+        request_id: frame.request_id,
+        payload: { result: 'ok', structuredContent: SNAPSHOT },
+      });
+    });
+  };
+
+  const first = account.refresh();
+  const second = account.refresh();
+  expect(account.joinRefresh()).toBeDefined();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(statusCalls).toBe(1);
+
+  release();
+  const [firstTrusted, secondTrusted] = await Promise.all([
+    first.then(() => account.snapshotTrusted),
+    second.then(() => account.snapshotTrusted),
+  ]);
+  expect(firstTrusted).toBe(true);
+  expect(secondTrusted).toBe(firstTrusted);
+  expect(statusCalls).toBe(1);
+  expect(account.joinRefresh()).toBeUndefined();
 });
 
 test('gift_received, refueled_by and repaired_by pushes update the cache', async () => {
