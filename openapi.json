@@ -2422,6 +2422,13 @@
             },
             "type": "array"
           },
+          "mines": {
+            "description": "Mines that detonated this tick. Omitted when none did.",
+            "items": {
+              "$ref": "#/components/schemas/MineLogEntry"
+            },
+            "type": "array"
+          },
           "personnel_casualties": {
             "items": {
               "$ref": "#/components/schemas/PersonnelCasualtyLogEntry"
@@ -6054,13 +6061,29 @@
           "mine_capacity": {
             "type": "integer"
           },
+          "mine_chance_mod": {
+            "description": "Change to a placed mine's detonation chance, in tenths of a percentage point. Omitted when zero.",
+            "type": "integer"
+          },
+          "mine_concealment": {
+            "description": "How hard a mine this launcher places is to see and clear. Omitted on other modules.",
+            "type": "integer"
+          },
           "mine_detection": {
             "type": "integer"
           },
           "mine_duration": {
             "type": "integer"
           },
+          "mine_tracking": {
+            "description": "True when a mine this launcher places hits the largest ship in reach instead of a random one.",
+            "type": "boolean"
+          },
           "mine_tracking_speed": {
+            "type": "integer"
+          },
+          "mines_per_use": {
+            "description": "Mines one use of this launcher places for one round. Omitted when it places one.",
             "type": "integer"
           },
           "module_disable_ticks": {
@@ -6100,6 +6123,10 @@
             "type": "integer"
           },
           "system_disable_ticks": {
+            "type": "integer"
+          },
+          "tracking_penalty_pct": {
+            "description": "Hit-chance percentage points this weapon loses per point of target combat speed. Omitted when zero.",
             "type": "integer"
           }
         },
@@ -8401,6 +8428,10 @@
           "bounty_kill": {
             "type": "integer"
           },
+          "bounty_mine": {
+            "description": "Bounty in credits issued for a mine_policed_space crime.",
+            "type": "integer"
+          },
           "bounty_plunder": {
             "type": "integer"
           },
@@ -8498,6 +8529,10 @@
           "rep_penalty_kill": {
             "type": "integer"
           },
+          "rep_penalty_mine": {
+            "description": "Reputation lost for a mine_policed_space crime (positive number).",
+            "type": "integer"
+          },
           "rep_penalty_plunder": {
             "type": "integer"
           },
@@ -8548,6 +8583,8 @@
           "rep_penalty_kill",
           "bounty_hold",
           "rep_penalty_hold",
+          "bounty_mine",
+          "rep_penalty_mine",
           "bounty_plunder",
           "rep_penalty_plunder",
           "bounty_customs_evasion",
@@ -16912,6 +16949,13 @@
             },
             "type": "array"
           },
+          "mines": {
+            "description": "Mines at this POI that your ship can see, grouped by type and tier. Mines you placed are always listed. Omitted when you see none.",
+            "items": {
+              "$ref": "#/components/schemas/VisibleMineGroup"
+            },
+            "type": "array"
+          },
           "poi": {
             "$ref": "#/components/schemas/POI"
           },
@@ -20150,6 +20194,38 @@
         ],
         "type": "object"
       },
+      "MineLogEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "damage": {
+            "description": "Shield plus hull damage the blast dealt.",
+            "type": "integer"
+          },
+          "damage_type": {
+            "description": "Damage type of the blast.",
+            "type": "string"
+          },
+          "destroyed": {
+            "description": "True when the blast destroyed the target.",
+            "type": "boolean"
+          },
+          "mine_type": {
+            "description": "Ammo item the mine was made from.",
+            "type": "string"
+          },
+          "target_id": {
+            "description": "Battle participant the mine hit.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_id",
+          "mine_type",
+          "damage",
+          "damage_type"
+        ],
+        "type": "object"
+      },
       "MineResponse": {
         "discriminator": {
           "mapping": {
@@ -21290,6 +21366,10 @@
             "type": "integer"
           },
           "medical_treatment_rate": {
+            "type": "integer"
+          },
+          "mine_clear_power": {
+            "description": "Clearing strength this mine clearer adds when it lifts a mine. Omitted on other modules.",
             "type": "integer"
           },
           "mining_power": {
@@ -23534,7 +23614,7 @@
         "type": "object"
       },
       "Notification_ok": {
-        "description": "Fleet movement ok notifications identify their event in action. Other ok payloads may omit action. Fleet followers receive fleet_dock (base name and base_id), fleet_undock, fleet_travel (destination POI ID, destination_name and arrival_tick), or fleet_jump (destination system ID, destination_name and arrival_tick; a Pathfinder fleet_jump carries bearing instead of arrival_tick), and fleet_pathfinder_redirect (bearing) when the leader re-plots a Pathfinder drift, without request_id. fleet_dock is not a command or a separate message type; DockResponse describes the leader's dock command, not this push. Arrivals use ok too when the WebSocket does not take state deltas: action arrived carries the TravelResponse fields (poi is the POI name there; poi_id, online_players, unknown_signature, xp_gained) and action jumped carries the JumpResponse fields (system, system_id, from_system, navigation_xp, exploration_xp, piloting_xp; poi is the POI ID there), both with the request_id of the travel or jump. action pathfinder_arrival carries the JumpResponse fields with no request_id, on every transport, when a Pathfinder drift reaches a system; the bearing jump already returned its PathfinderJumpResponse. Other actions and command-specific fields may occur. Inspect action and tolerate unknown actions. Delta-capable WebSocket followers also receive action_result with command travel or jump at arrival.",
+        "description": "Fleet movement ok notifications identify their event in action. Other ok payloads may omit action. Fleet followers receive fleet_dock (base name and base_id), fleet_undock, fleet_travel (destination POI ID, destination_name and arrival_tick), or fleet_jump (destination system ID, destination_name and arrival_tick; a Pathfinder fleet_jump carries bearing instead of arrival_tick), and fleet_pathfinder_redirect (bearing) when the leader re-plots a Pathfinder drift, without request_id. fleet_dock is not a command or a separate message type; DockResponse describes the leader's dock command, not this push. On WebSocket, a successful dock command gets an ok with action dock and its request_id, carrying the DockResponse fields (passenger_arrivals when passengers debark), before any action_result. Arrivals use ok too when the WebSocket does not take state deltas: action arrived carries the TravelResponse fields (poi is the POI name there; poi_id, online_players, unknown_signature, xp_gained) and action jumped carries the JumpResponse fields (system, system_id, from_system, navigation_xp, exploration_xp, piloting_xp; poi is the POI ID there), both with the request_id of the travel or jump. action pathfinder_arrival carries the JumpResponse fields with no request_id, on every transport, when a Pathfinder drift reaches a system; the bearing jump already returned its PathfinderJumpResponse. Other actions and command-specific fields may occur. Inspect action and tolerate unknown actions. Delta-capable WebSocket followers also receive action_result with command travel or jump at arrival.",
         "example": {
           "action": "fleet_dock",
           "base": "Sol Central",
@@ -23543,7 +23623,7 @@
         },
         "properties": {
           "action": {
-            "description": "Event or completed command name. For coordinated docking this is fleet_dock. For an arrival it is arrived, jumped or pathfinder_arrival.",
+            "description": "Event or completed command name. For coordinated docking this is fleet_dock. For your own WebSocket dock command it is dock. For an arrival it is arrived, jumped or pathfinder_arrival.",
             "type": "string"
           },
           "arrival_tick": {
@@ -23552,7 +23632,7 @@
             "type": "integer"
           },
           "base": {
-            "description": "Station display name string for fleet_dock. Other OK responses may carry a base object or null.",
+            "description": "Station display name string for fleet_dock and dock. Other OK responses may carry a base object or null.",
             "type": [
               "string",
               "object",
@@ -30077,7 +30157,7 @@
                   "type": "string"
                 },
                 "type": {
-                  "description": "Capability type: ore_yield_bonus, ice_yield_bonus, gas_yield_bonus, integrated_cloak, integrated_scanner, scan_resistance, integrated_survey_scanner, ship_bay_capacity, passenger_economy_berths, passenger_business_berths, passenger_first_berths, passenger_dining_points, passenger_leisure_points, passenger_comfort, fleet_command_capacity, personnel_casualty_multiplier_pct, remote_medical_treatment, medical_treatment_bonus, fleet_triage_bonus_pct, special_flag",
+                  "description": "Capability type: ore_yield_bonus, ice_yield_bonus, gas_yield_bonus, integrated_cloak, integrated_scanner, scan_resistance, mine_detection, integrated_survey_scanner, ship_bay_capacity, passenger_economy_berths, passenger_business_berths, passenger_first_berths, passenger_dining_points, passenger_leisure_points, passenger_comfort, fleet_command_capacity, personnel_casualty_multiplier_pct, remote_medical_treatment, medical_treatment_bonus, fleet_triage_bonus_pct, special_flag",
                   "type": "string"
                 },
                 "value": {
@@ -35170,6 +35250,20 @@
           "amount": {
             "type": "integer"
           },
+          "clear_outcome": {
+            "description": "Result of a mine clearing attempt: recovered puts the mine in your cargo; failed leaves it in place; safe_detonation destroys it harmlessly; detonated sets it off on your ship. Omitted for other effects.",
+            "enum": [
+              "recovered",
+              "failed",
+              "safe_detonation",
+              "detonated"
+            ],
+            "type": "string"
+          },
+          "damage_taken": {
+            "description": "Shield plus hull damage your ship took when a mine detonated on it. Omitted otherwise.",
+            "type": "integer"
+          },
           "destination_poi": {
             "type": "string"
           },
@@ -35183,6 +35277,7 @@
             "type": "integer"
           },
           "effect_type": {
+            "description": "Kind of effect applied. mine_place: item_id is the mine ammo, quantity_used is mines placed (one ammo item each), and quantity_remaining is mines left in the launcher. mine_clear: quantity_used is 0.",
             "type": "string"
           },
           "expires_at": {
@@ -35221,10 +35316,22 @@
           "message": {
             "type": "string"
           },
+          "mine_type": {
+            "description": "Ammo item of the mine placed or worked on. Omitted for other effects.",
+            "type": "string"
+          },
+          "mines_placed": {
+            "description": "Mines this use placed at your POI. Omitted for other effects.",
+            "type": "integer"
+          },
           "origin_poi": {
             "type": "string"
           },
           "origin_system": {
+            "type": "string"
+          },
+          "placer": {
+            "description": "Username of the pilot who placed a recovered mine. Omitted unless clear_outcome is recovered.",
             "type": "string"
           },
           "quantity_remaining": {
@@ -36630,6 +36737,33 @@
         ],
         "type": "object"
       },
+      "VisibleMineGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "description": "Visible mines of this type and tier.",
+            "type": "integer"
+          },
+          "mine_type": {
+            "description": "Ammo item the mines were made from.",
+            "type": "string"
+          },
+          "tier": {
+            "description": "Tier of the launcher that placed the mines.",
+            "type": "integer"
+          },
+          "yours": {
+            "description": "How many of count you placed. Omitted when none.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mine_type",
+          "tier",
+          "count"
+        ],
+        "type": "object"
+      },
       "WaitingPassengerView": {
         "additionalProperties": false,
         "properties": {
@@ -36954,7 +37088,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions have no rate limit.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.752.0"
+    "x-gameserver-version": "v0.755.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -44817,6 +44951,7 @@
                         "bounty_customs_evasion": 1,
                         "bounty_hold": 1,
                         "bounty_kill": 1,
+                        "bounty_mine": 1,
                         "bounty_plunder": 1,
                         "bounty_rep_restoration_bps": 1,
                         "bounty_rep_restoration_cap": 1,
@@ -44852,6 +44987,7 @@
                         "rep_penalty_customs_evasion": 1,
                         "rep_penalty_hold": 1,
                         "rep_penalty_kill": 1,
+                        "rep_penalty_mine": 1,
                         "rep_penalty_plunder": 1,
                         "rep_trade_fill_cap": 1,
                         "rep_trade_fill_divisor": 1,
@@ -47251,6 +47387,14 @@
                         "category": "Brewing & Distilling",
                         "extra_output_pct": 2,
                         "labor_pct": 0
+                      }
+                    ],
+                    "mines": [
+                      {
+                        "count": 1,
+                        "mine_type": "example",
+                        "tier": 1,
+                        "yours": 1
                       }
                     ],
                     "poi": {
@@ -52050,6 +52194,14 @@
                             "category": "Brewing & Distilling",
                             "extra_output_pct": 2,
                             "labor_pct": 0
+                          }
+                        ],
+                        "mines": [
+                          {
+                            "count": 1,
+                            "mine_type": "example",
+                            "tier": 1,
+                            "yours": 1
                           }
                         ],
                         "poi": {
@@ -64173,7 +64325,7 @@
     },
     "/api/v2/spacemolt/use_item": {
       "post": {
-        "description": "Consumes an item for its effect. Repair kits restore hull, shield cells restore shields, fuel cells refuel, probes and enhancers grant temporary bonuses, defensive consumables counter ECM, tackle, missiles, or targeting, and power surge cells reset weapon cooldowns. Emergency warp devices jump to a random charted non-station POI in a nearby system. Quantity defaults to 1; instant repair, shield, and fuel effects accept multiple items. Buffs and power surges consume one. Works in battle and mid-flight, except emergency warp requires a real system.\n\n**Example:** `POST /api/v2/spacemolt/use_item` with body `{\"id\":\"repair_kit\",\"quantity\":1}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Consumes an item for its effect. Repair kits restore hull, shield cells restore shields, fuel cells refuel, probes and enhancers grant temporary bonuses, defensive consumables counter ECM, tackle, missiles, or targeting, and power surge cells reset weapon cooldowns. Emergency warp devices jump to a random charted non-station POI in a nearby system. Quantity defaults to 1; instant repair, shield, and fuel effects accept multiple items. Buffs and power surges consume one. Works in battle and mid-flight, except emergency warp requires a real system. Pass a fitted mine launcher's or mine clearer's module instance id as item_id to place mines at your POI or to clear one mine you can see there (undocked and out of combat only). get_poi lists the mines your ship can see.\n\n**Example:** `POST /api/v2/spacemolt/use_item` with body `{\"id\":\"repair_kit\",\"quantity\":1}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_use_item",
         "requestBody": {
           "content": {
@@ -64185,7 +64337,7 @@
               "schema": {
                 "properties": {
                   "id": {
-                    "description": "ID of the consumable item to use (e.g., repair_kit, shield_cell, emergency_warp)",
+                    "description": "ID of the consumable item to use (e.g., repair_kit, shield_cell, emergency_warp), or the module instance id of a fitted mine launcher or mine clearer",
                     "type": "string",
                     "x-positional-index": 0
                   },
@@ -64271,6 +64423,8 @@
                         }
                       ],
                       "amount": 1,
+                      "clear_outcome": "recovered",
+                      "damage_taken": 1,
                       "destination_poi": "example",
                       "destination_system": "example",
                       "docked_at": "example",
@@ -64288,8 +64442,11 @@
                       "max_hull": 1,
                       "max_shield": 1,
                       "message": "example",
+                      "mine_type": "example",
+                      "mines_placed": 1,
                       "origin_poi": "example",
                       "origin_system": "example",
+                      "placer": "example",
                       "quantity_remaining": 1,
                       "quantity_used": 1,
                       "shield": 1,
@@ -163172,7 +163329,7 @@
     },
     "/api/v2/spacemolt_social/get_action_log": {
       "post": {
-        "description": "Returns logged events newest-first. Optional category filter: combat, trading, ship, crafting, faction, mission, skill, salvage, storage, achievement, mining, navigation, exploration, reputation, drone, session, other. Optional event_type filter for one exact event (e.g. \"faction.production_cycle\" to see only a faction's production-run history, or \"combat.ship_plundered\" for what pirates or another player took when they plundered your ship) or an array of event_types to match any of them. Optional faction_id to view faction log. Page-based pagination (page, page_size, max 100 entries per page). For incremental polling, pass a positive since_id instead of page: returns entries with greater IDs in ascending ID order, up to page_size. Pass next_since_id on the next poll; keep the current cursor if it is absent. If archive reads fail, the request returns an error; retry the same since_id. Concurrent writes can appear later with lower IDs, so use recent page-based history to reconcile missed entries. Recent history is served live; older history is retained in long-term storage. Tolls and holds log to both pilots: trading.offer_sent and trading.offer_received carry credits (the toll asked), offer_safe_passage and hold; trading.toll_paid carries credits (what was paid), request_credits and until_tick; trading.toll_expired carries credits 0; combat.hold_started and combat.hold_ended (with reason) carry holder_id, target_id, trade_id and start_tick; combat.safe_passage_granted carries the credits paid; combat.hold_started and combat.hold_ended also carry source (toll, scan or customs; a customs hold logs only to the held pilot). Cargo scans log combat.cargo_scan_completed (target_id, scan_power, items: the cargo read) or combat.cargo_scan_failed (target_id, scan_power, reason) for the scanner, and combat.cargo_scan_detected (scanner_id, empty for a cloaked scanner, and held_ticks, 0 without a hold) for the target. Every customs inspection logs combat.customs_inspection for the inspected pilot (outcome, bounty, officer_name, empire_id, system_id, poi_id); a seizure also logs combat.customs_seizure. A player plunder logs combat.ship_plundered for the victim (attacker_id, attacker_name, ship_id, system_id, boarding_op_id, surrendered, items, total_value) and combat.plunder_completed for the robber (target_id, ship_id, system_id, boarding_op_id, items with item_id/quantity/value, total_value in credits, overflow_units: units left aboard for lack of hold space), and combat.safe_passage_granted (source robbery, credits 0) for both.\n\n**Example:** `POST /api/v2/spacemolt_social/get_action_log` with body `{\"category\":\"combat\",\"page\":1,\"page_size\":50}`",
+        "description": "Returns logged events newest-first. Optional category filter: combat, trading, ship, crafting, faction, mission, skill, salvage, storage, achievement, mining, navigation, exploration, reputation, drone, session, other. Optional event_type filter for one exact event (e.g. \"faction.production_cycle\" to see only a faction's production-run history, or \"combat.ship_plundered\" for what pirates or another player took when they plundered your ship) or an array of event_types to match any of them. Optional faction_id to view faction log. Page-based pagination (page, page_size, max 100 entries per page). For incremental polling, pass a positive since_id instead of page: returns entries with greater IDs in ascending ID order, up to page_size. Pass next_since_id on the next poll; keep the current cursor if it is absent. If archive reads fail, the request returns an error; retry the same since_id. Concurrent writes can appear later with lower IDs, so use recent page-based history to reconcile missed entries. Recent history is served live; older history is retained in long-term storage. Tolls and holds log to both pilots: trading.offer_sent and trading.offer_received carry credits (the toll asked), offer_safe_passage and hold; trading.toll_paid carries credits (what was paid), request_credits and until_tick; trading.toll_expired carries credits 0; combat.hold_started and combat.hold_ended (with reason) carry holder_id, target_id, trade_id and start_tick; combat.safe_passage_granted carries the credits paid; combat.hold_started and combat.hold_ended also carry source (toll, scan or customs; a customs hold logs only to the held pilot). Cargo scans log combat.cargo_scan_completed (target_id, scan_power, items: the cargo read) or combat.cargo_scan_failed (target_id, scan_power, reason) for the scanner, and combat.cargo_scan_detected (scanner_id, empty for a cloaked scanner, and held_ticks, 0 without a hold) for the target. Every customs inspection logs combat.customs_inspection for the inspected pilot (outcome, bounty, officer_name, empire_id, system_id, poi_id); a seizure also logs combat.customs_seizure. A player plunder logs combat.ship_plundered for the victim (attacker_id, attacker_name, ship_id, system_id, boarding_op_id, surrendered, items, total_value) and combat.plunder_completed for the robber (target_id, ship_id, system_id, boarding_op_id, items with item_id/quantity/value, total_value in credits, overflow_units: units left aboard for lack of hold space), and combat.safe_passage_granted (source robbery, credits 0) for both. Placing mines logs combat.mine_placed (item_id, quantity: mine items spent, mines, poi_id, module_instance_id, rounds_remaining). Each clearing attempt logs combat.mine_clear (outcome, item_id, quantity recovered, poi_id, placer_id on recovery, damage on detonation). A mine you placed that leaves its field logs combat.mine_lost for you (item_id, mines, reason; poi_id unless an empire sweeper cleared it).\n\n**Example:** `POST /api/v2/spacemolt_social/get_action_log` with body `{\"category\":\"combat\",\"page\":1,\"page_size\":50}`",
         "operationId": "spacemolt_social_get_action_log",
         "requestBody": {
           "content": {

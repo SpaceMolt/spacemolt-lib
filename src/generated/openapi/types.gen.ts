@@ -1253,6 +1253,10 @@ export type BattleLogEntry = {
     fuel?: Array<FuelLogEntry>;
     joins?: Array<JoinLogEntry>;
     kills?: Array<KillLogEntry>;
+    /**
+     * Mines that detonated this tick. Omitted when none did.
+     */
+    mines?: Array<MineLogEntry>;
     personnel_casualties?: Array<PersonnelCasualtyLogEntry>;
     /**
      * True for a battle in a frontier system. It stays off the public battle list; its own pilots still read its log. Omitted for every other battle.
@@ -2705,9 +2709,25 @@ export type CombatSpecialEffects = {
     lifesteal_pct?: number;
     low_cpu_requirement?: boolean;
     mine_capacity?: number;
+    /**
+     * Change to a placed mine's detonation chance, in tenths of a percentage point. Omitted when zero.
+     */
+    mine_chance_mod?: number;
+    /**
+     * How hard a mine this launcher places is to see and clear. Omitted on other modules.
+     */
+    mine_concealment?: number;
     mine_detection?: number;
     mine_duration?: number;
+    /**
+     * True when a mine this launcher places hits the largest ship in reach instead of a random one.
+     */
+    mine_tracking?: boolean;
     mine_tracking_speed?: number;
+    /**
+     * Mines one use of this launcher places for one round. Omitted when it places one.
+     */
+    mines_per_use?: number;
     module_disable_ticks?: number;
     phase_dodge_pct?: number;
     phase_strike_pct?: number;
@@ -2721,6 +2741,10 @@ export type CombatSpecialEffects = {
     shield_transfer_pct?: number;
     shock_damage?: number;
     system_disable_ticks?: number;
+    /**
+     * Hit-chance percentage points this weapon loses per point of target combat speed. Omitted when zero.
+     */
+    tracking_penalty_pct?: number;
 };
 
 export type CommandHelpAction = {
@@ -3641,6 +3665,10 @@ export type EmpirePolicySnapshot = {
     bounty_customs_evasion: number;
     bounty_hold: number;
     bounty_kill: number;
+    /**
+     * Bounty in credits issued for a mine_policed_space crime.
+     */
+    bounty_mine: number;
     bounty_plunder: number;
     bounty_rep_restoration_bps: number;
     bounty_rep_restoration_cap: number;
@@ -3677,6 +3705,10 @@ export type EmpirePolicySnapshot = {
     rep_penalty_customs_evasion: number;
     rep_penalty_hold: number;
     rep_penalty_kill: number;
+    /**
+     * Reputation lost for a mine_policed_space crime (positive number).
+     */
+    rep_penalty_mine: number;
     rep_penalty_plunder: number;
     rep_trade_fill_cap: number;
     rep_trade_fill_divisor: number;
@@ -6879,6 +6911,10 @@ export type GetPoiResponse = {
      * Recipe categories that a station anchored at this POI changes. Omitted when there are none.
      */
     location_effects?: Array<PoiLocationEffect>;
+    /**
+     * Mines at this POI that your ship can see, grouped by type and tier. Mines you placed are always listed. Omitted when you see none.
+     */
+    mines?: Array<VisibleMineGroup>;
     poi: Poi;
     resources?: Array<ResourceInfo>;
     services?: Array<string>;
@@ -8155,6 +8191,29 @@ export type MineFilteredResponse = {
     message: string;
 };
 
+export type MineLogEntry = {
+    /**
+     * Shield plus hull damage the blast dealt.
+     */
+    damage: number;
+    /**
+     * Damage type of the blast.
+     */
+    damage_type: string;
+    /**
+     * True when the blast destroyed the target.
+     */
+    destroyed?: boolean;
+    /**
+     * Ammo item the mine was made from.
+     */
+    mine_type: string;
+    /**
+     * Battle participant the mine hit.
+     */
+    target_id: string;
+};
+
 export type MineResponse = ({
     kind: 'yield';
 } & MiningYieldPayload) | ({
@@ -8754,6 +8813,10 @@ export type Module = {
     marine_combat_bonus_pct?: number;
     max_fuel_bonus?: number;
     medical_treatment_rate?: number;
+    /**
+     * Clearing strength this mine clearer adds when it lifts a mine. Omitted on other modules.
+     */
+    mine_clear_power?: number;
     mining_power?: number;
     name: string;
     passenger_business_berths?: number;
@@ -9762,11 +9825,11 @@ export type NotificationObservationUpdate = {
 };
 
 /**
- * Fleet movement ok notifications identify their event in action. Other ok payloads may omit action. Fleet followers receive fleet_dock (base name and base_id), fleet_undock, fleet_travel (destination POI ID, destination_name and arrival_tick), or fleet_jump (destination system ID, destination_name and arrival_tick; a Pathfinder fleet_jump carries bearing instead of arrival_tick), and fleet_pathfinder_redirect (bearing) when the leader re-plots a Pathfinder drift, without request_id. fleet_dock is not a command or a separate message type; DockResponse describes the leader's dock command, not this push. Arrivals use ok too when the WebSocket does not take state deltas: action arrived carries the TravelResponse fields (poi is the POI name there; poi_id, online_players, unknown_signature, xp_gained) and action jumped carries the JumpResponse fields (system, system_id, from_system, navigation_xp, exploration_xp, piloting_xp; poi is the POI ID there), both with the request_id of the travel or jump. action pathfinder_arrival carries the JumpResponse fields with no request_id, on every transport, when a Pathfinder drift reaches a system; the bearing jump already returned its PathfinderJumpResponse. Other actions and command-specific fields may occur. Inspect action and tolerate unknown actions. Delta-capable WebSocket followers also receive action_result with command travel or jump at arrival.
+ * Fleet movement ok notifications identify their event in action. Other ok payloads may omit action. Fleet followers receive fleet_dock (base name and base_id), fleet_undock, fleet_travel (destination POI ID, destination_name and arrival_tick), or fleet_jump (destination system ID, destination_name and arrival_tick; a Pathfinder fleet_jump carries bearing instead of arrival_tick), and fleet_pathfinder_redirect (bearing) when the leader re-plots a Pathfinder drift, without request_id. fleet_dock is not a command or a separate message type; DockResponse describes the leader's dock command, not this push. On WebSocket, a successful dock command gets an ok with action dock and its request_id, carrying the DockResponse fields (passenger_arrivals when passengers debark), before any action_result. Arrivals use ok too when the WebSocket does not take state deltas: action arrived carries the TravelResponse fields (poi is the POI name there; poi_id, online_players, unknown_signature, xp_gained) and action jumped carries the JumpResponse fields (system, system_id, from_system, navigation_xp, exploration_xp, piloting_xp; poi is the POI ID there), both with the request_id of the travel or jump. action pathfinder_arrival carries the JumpResponse fields with no request_id, on every transport, when a Pathfinder drift reaches a system; the bearing jump already returned its PathfinderJumpResponse. Other actions and command-specific fields may occur. Inspect action and tolerate unknown actions. Delta-capable WebSocket followers also receive action_result with command travel or jump at arrival.
  */
 export type NotificationOk = {
     /**
-     * Event or completed command name. For coordinated docking this is fleet_dock. For an arrival it is arrived, jumped or pathfinder_arrival.
+     * Event or completed command name. For coordinated docking this is fleet_dock. For your own WebSocket dock command it is dock. For an arrival it is arrived, jumped or pathfinder_arrival.
      */
     action?: string;
     /**
@@ -9774,7 +9837,7 @@ export type NotificationOk = {
      */
     arrival_tick?: number;
     /**
-     * Station display name string for fleet_dock. Other OK responses may carry a base object or null.
+     * Station display name string for fleet_dock and dock. Other OK responses may carry a base object or null.
      */
     base?: {
         [key: string]: unknown;
@@ -12904,7 +12967,7 @@ export type ShipClass = {
          */
         flag?: string;
         /**
-         * Capability type: ore_yield_bonus, ice_yield_bonus, gas_yield_bonus, integrated_cloak, integrated_scanner, scan_resistance, integrated_survey_scanner, ship_bay_capacity, passenger_economy_berths, passenger_business_berths, passenger_first_berths, passenger_dining_points, passenger_leisure_points, passenger_comfort, fleet_command_capacity, personnel_casualty_multiplier_pct, remote_medical_treatment, medical_treatment_bonus, fleet_triage_bonus_pct, special_flag
+         * Capability type: ore_yield_bonus, ice_yield_bonus, gas_yield_bonus, integrated_cloak, integrated_scanner, scan_resistance, mine_detection, integrated_survey_scanner, ship_bay_capacity, passenger_economy_berths, passenger_business_berths, passenger_first_berths, passenger_dining_points, passenger_leisure_points, passenger_comfort, fleet_command_capacity, personnel_casualty_multiplier_pct, remote_medical_treatment, medical_treatment_bonus, fleet_triage_bonus_pct, special_flag
          */
         type?: string;
         /**
@@ -15513,10 +15576,21 @@ export type UseItemResponse = {
     action: string;
     active_buffs?: Array<ActiveBuff>;
     amount?: number;
+    /**
+     * Result of a mine clearing attempt: recovered puts the mine in your cargo; failed leaves it in place; safe_detonation destroys it harmlessly; detonated sets it off on your ship. Omitted for other effects.
+     */
+    clear_outcome?: 'recovered' | 'failed' | 'safe_detonation' | 'detonated';
+    /**
+     * Shield plus hull damage your ship took when a mine detonated on it. Omitted otherwise.
+     */
+    damage_taken?: number;
     destination_poi?: string;
     destination_system?: string;
     docked_at?: string;
     duration?: number;
+    /**
+     * Kind of effect applied. mine_place: item_id is the mine ammo, quantity_used is mines placed (one ammo item each), and quantity_remaining is mines left in the launcher. mine_clear: quantity_used is 0.
+     */
     effect_type: string;
     expires_at?: number;
     fuel_added?: number;
@@ -15530,8 +15604,20 @@ export type UseItemResponse = {
     max_hull?: number;
     max_shield?: number;
     message?: string;
+    /**
+     * Ammo item of the mine placed or worked on. Omitted for other effects.
+     */
+    mine_type?: string;
+    /**
+     * Mines this use placed at your POI. Omitted for other effects.
+     */
+    mines_placed?: number;
     origin_poi?: string;
     origin_system?: string;
+    /**
+     * Username of the pilot who placed a recovered mine. Omitted unless clear_outcome is recovered.
+     */
+    placer?: string;
     quantity_remaining: number;
     quantity_used: number;
     shield?: number;
@@ -16311,6 +16397,25 @@ export type ViewStorageResponse = {
     items: Array<CargoItem>;
     locations: Array<StorageLocation>;
     ships: Array<StoredShip>;
+};
+
+export type VisibleMineGroup = {
+    /**
+     * Visible mines of this type and tier.
+     */
+    count: number;
+    /**
+     * Ammo item the mines were made from.
+     */
+    mine_type: string;
+    /**
+     * Tier of the launcher that placed the mines.
+     */
+    tier: number;
+    /**
+     * How many of count you placed. Omitted when none.
+     */
+    yours?: number;
 };
 
 export type WaitingPassengerView = {
@@ -19134,7 +19239,7 @@ export type SpacemoltUnsubscribeObservationResponse = SpacemoltUnsubscribeObserv
 export type SpacemoltUseItemData = {
     body?: {
         /**
-         * ID of the consumable item to use (e.g., repair_kit, shield_cell, emergency_warp)
+         * ID of the consumable item to use (e.g., repair_kit, shield_cell, emergency_warp), or the module instance id of a fitted mine launcher or mine clearer
          */
         id: string;
         /**

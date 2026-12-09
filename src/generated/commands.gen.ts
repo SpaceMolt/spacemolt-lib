@@ -2155,7 +2155,7 @@ export interface SpacemoltUnloadPassengerParams {
 }
 
 export interface SpacemoltUseItemParams {
-  /** ID of the consumable item to use (e.g., repair_kit, shield_cell, emergency_warp) */
+  /** ID of the consumable item to use (e.g., repair_kit, shield_cell, emergency_warp), or the module instance id of a fitted mine launcher or mine clearer */
   id: string;
   /** Number to consume (default 1). For repair/shield items, using more restores more. For buffs, only 1 is consumed. */
   quantity?: number;
