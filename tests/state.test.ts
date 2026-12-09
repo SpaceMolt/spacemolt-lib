@@ -1541,7 +1541,7 @@ test('a tickless push discard waits out tick_rate instead of waking on a frame f
   const account = new Account({ url: 'ws://m/ws/v2', webSocketFactory: factory, seedState: false });
   const connectP = account.connect();
   const socket = requireValue(sockets[0], 'expected socket to be created synchronously');
-  socket.serverSend({ type: 'welcome', payload: { ...welcomePayload(), tick_rate: 0.04 } });
+  socket.serverSend({ type: 'welcome', payload: { ...welcomePayload(), tick_rate: 0.12 } });
   await connectP;
   socket.onClientSend = (frame, s) => {
     if (frame.action === 'login') {
@@ -1589,12 +1589,217 @@ test('a tickless push discard waits out tick_rate instead of waking on a frame f
   expect(calls).toBe(1);
   // A tick frame that could belong to the read's own tick (101 > stale 100) must not wake the retry early.
   socket.serverSend({ type: 'chat_message', payload: { tick: 101, text: 'same tick as read' } });
-  await new Promise((resolve) => setTimeout(resolve, 5));
+  await new Promise((resolve) => setTimeout(resolve, 0));
   expect(calls).toBe(1);
 
   await flight;
   expect(calls).toBe(2);
   expect(account.credits).toBe(5250);
+  expect(account.snapshotTrusted).toBe(true);
+});
+
+test('an earlier refresh granting trust wakes a later refresh waiting for the next tick', async () => {
+  const { factory, sockets } = mockFactory();
+  let releaseFirstSend: () => void = () => {};
+  const firstSendGate = new Promise<void>((resolve) => {
+    releaseFirstSend = resolve;
+  });
+  let statusAdmissions = 0;
+  const account = new Account({
+    url: 'ws://m/ws/v2',
+    webSocketFactory: factory,
+    seedState: false,
+    scheduleSend: async (request, send) => {
+      if (request.action === 'get_status' && ++statusAdmissions === 1) await firstSendGate;
+      send();
+    },
+  });
+  const connectP = account.connect();
+  const socket = requireValue(sockets[0], 'expected socket to be created synchronously');
+  socket.serverSend({ type: 'welcome', payload: { ...welcomePayload(), tick_rate: 60 } });
+  await connectP;
+  socket.onClientSend = (frame, s) => {
+    if (frame.action === 'login') {
+      s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+    }
+  };
+  await account.login({ username: 'Nova', password: 'pw' });
+
+  let calls = 0;
+  socket.onClientSend = (frame, s) => {
+    if (frame.action !== 'get_status') return;
+    calls++;
+    if (calls === 1) {
+      // Second refresh() hits the wire first and gets discarded by a delta, parking in waitForNextTick.
+      s.serverSend({
+        type: 'action_result',
+        request_id: 'r-from-before-reconnect',
+        payload: {
+          command: 'mine',
+          tick: 1523,
+          result: { cargo: [cargoItem({ item_id: 'iron_ore', quantity: 160 })] },
+        },
+      });
+      s.serverSend({
+        type: 'result',
+        request_id: frame.request_id,
+        payload: { result: 'ok', structuredContent: SNAPSHOT },
+      });
+      return;
+    }
+    s.serverSend({
+      type: 'result',
+      request_id: frame.request_id,
+      payload: {
+        result: 'ok',
+        structuredContent: {
+          ...structuredClone(SNAPSHOT),
+          cargo: [cargoItem({ item_id: 'iron_ore', quantity: 160 })],
+        },
+      },
+    });
+  };
+
+  const first = account.refresh();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const second = account.refresh();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(calls).toBe(1);
+  expect(account.snapshotTrusted).toBe(false);
+
+  // Releasing the first refresh() grants trust and must immediately wake the second out of its 60s wait.
+  releaseFirstSend();
+  await Promise.all([first, second]);
+  expect(calls).toBe(2);
+  expect(account.snapshotTrusted).toBe(true);
+});
+
+test('a reordered scheduleSend lets the later wire snapshot win over the earlier one', async () => {
+  const { factory, sockets } = mockFactory();
+  let releaseFirstSend: () => void = () => {};
+  const firstSendGate = new Promise<void>((resolve) => {
+    releaseFirstSend = resolve;
+  });
+  let statusAdmissions = 0;
+  const account = new Account({
+    url: 'ws://m/ws/v2',
+    webSocketFactory: factory,
+    seedState: false,
+    scheduleSend: async (request, send) => {
+      if (request.action === 'get_status' && ++statusAdmissions === 1) await firstSendGate;
+      send();
+    },
+  });
+  const connectP = account.connect();
+  const socket = requireValue(sockets[0], 'expected socket to be created synchronously');
+  socket.serverSend({ type: 'welcome', payload: welcomePayload() });
+  await connectP;
+  socket.onClientSend = (frame, s) => {
+    if (frame.action === 'login') {
+      s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+    }
+  };
+  await account.login({ username: 'Nova', password: 'pw' });
+
+  let calls = 0;
+  const releases: Array<() => void> = [];
+  socket.onClientSend = (frame, s) => {
+    if (frame.action !== 'get_status') return;
+    const n = calls++;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    releases.push(release);
+    void gate.then(() => {
+      s.serverSend({
+        type: 'result',
+        request_id: frame.request_id,
+        payload: {
+          result: 'ok',
+          structuredContent: {
+            ...structuredClone(SNAPSHOT),
+            // n === 0 was sent on the wire first (older); n === 1 was sent second (newer).
+            cargo: [cargoItem({ item_id: 'iron_ore', quantity: n === 0 ? 40 : 90 })],
+          },
+        },
+      });
+    });
+  };
+
+  const first = account.refresh();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const second = account.refresh();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(calls).toBe(1);
+
+  releaseFirstSend();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(calls).toBe(2);
+
+  // Newer wire snapshot (first call, sent second) replies first; older wire snapshot must not roll it back.
+  requireValue(releases[1], 'expected second wire send')();
+  await first;
+  expect(account.cargo?.[0]?.quantity).toBe(90);
+
+  requireValue(releases[0], 'expected first wire send')();
+  await second;
+  expect(account.cargo?.[0]?.quantity).toBe(90);
+  expect(account.snapshotTrusted).toBe(true);
+});
+
+test('a rate-limited refresh retry captures a fresh revision before resending', async () => {
+  const { factory, sockets } = mockFactory();
+  const account = new Account({ url: 'ws://m/ws/v2', webSocketFactory: factory, seedState: false });
+  const connectP = account.connect();
+  const socket = requireValue(sockets[0], 'expected socket to be created synchronously');
+  socket.serverSend({ type: 'welcome', payload: { ...welcomePayload(), tick_rate: 60 } });
+  await connectP;
+  socket.onClientSend = (frame, s) => {
+    if (frame.action === 'login') {
+      s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+    }
+  };
+  await account.login({ username: 'Nova', password: 'pw' });
+
+  let calls = 0;
+  socket.onClientSend = (frame, s) => {
+    if (frame.action !== 'get_status') return;
+    calls++;
+    if (calls === 1) {
+      s.serverSend({
+        type: 'error',
+        request_id: frame.request_id,
+        payload: { code: 'rate_limited', message: 'slow down', details: { retry_after: 0.01 } },
+      });
+      // A delta lands while the rate-limited get_status is sleeping before retry.
+      s.serverSend({
+        type: 'action_result',
+        request_id: 'r-during-backoff',
+        payload: {
+          command: 'mine',
+          tick: 1523,
+          result: { cargo: [cargoItem({ item_id: 'iron_ore', quantity: 160 })] },
+        },
+      });
+      return;
+    }
+    s.serverSend({
+      type: 'result',
+      request_id: frame.request_id,
+      payload: {
+        result: 'ok',
+        structuredContent: {
+          ...structuredClone(SNAPSHOT),
+          cargo: [cargoItem({ item_id: 'iron_ore', quantity: 160 })],
+        },
+      },
+    });
+  };
+
+  await account.refresh();
+  expect(calls).toBe(2);
+  expect(account.cargo?.[0]?.quantity).toBe(160);
   expect(account.snapshotTrusted).toBe(true);
 });
 

@@ -1041,6 +1041,7 @@ export class Account {
     const changed = this.cache.seed(snapshot);
     if (changed.length) this.stateRevision++;
     this._snapshotTrusted = this._authenticated && this.cache.player !== undefined;
+    if (this._snapshotTrusted) this.wakeNextTickWaiters();
     if (changed.includes('location')) this.checkSubscriptionsAgainstLocation();
     if (changed.length) this.emitStateChange(changed);
     return { discarded: false, observedTick: false };
@@ -1056,7 +1057,8 @@ export class Account {
   private waitForNextTick(afterTick: number | undefined): Promise<void> {
     if (afterTick !== undefined && this._currentTick > afterTick) return Promise.resolve();
     const rate = this._welcome?.tick_rate;
-    const ms = typeof rate === 'number' && rate > 0 ? rate * 1000 : 10_000;
+    const ms =
+      typeof rate === 'number' && Number.isFinite(rate) && rate > 0 ? Math.min(rate * 1000, 2_147_483_647) : 10_000;
     const signal = this.transportAbort.signal;
     return new Promise((resolve, reject) => {
       if (signal.aborted) {
@@ -1915,11 +1917,11 @@ export class Account {
    * `reconnectOnce`, which both strand work on a socket that's going away.
    */
   private failPendingWork(err: ConnectionClosedError): void {
-    this.transportAbort.abort(err);
     this._authenticated = false;
     this._snapshotTrusted = false;
     // A get_status already in flight must not seed or grant trust after this.
     this.refreshEpoch++;
+    this.transportAbort.abort(err);
     this.correlator.rejectAll(err);
     if (this.welcomeWaiter) {
       const waiter = this.welcomeWaiter;
