@@ -6073,6 +6073,10 @@ export type FittedModuleSnapshot = {
     loaded_ammo?: string;
     magazine_size?: number;
     name: string;
+    /**
+     * Station gun batteries only: the gun's state at the start of this tick. ready is loaded and working (it still waits out its cooldown); out_of_reach is ready but cannot reach the station's target as of the tick start; no_ammo has an empty rack; unmaintained missed its upkeep; damaged needs repair; offline is switched off or suspended for rent. Omitted for ship modules.
+     */
+    status?: 'ready' | 'out_of_reach' | 'no_ammo' | 'unmaintained' | 'damaged' | 'offline';
 };
 
 export type FixerAccountInfo = {
