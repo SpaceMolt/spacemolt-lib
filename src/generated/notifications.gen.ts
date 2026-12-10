@@ -45,6 +45,7 @@ import type {
   NotificationGiftReceived,
   NotificationHazardWarning,
   NotificationHoldUpdate,
+  NotificationLocationUpdate,
   NotificationMarketUpdate,
   NotificationMiningYield,
   NotificationObservationUpdate,
@@ -115,6 +116,7 @@ export type TypedNotificationType =
   | "gift_received"
   | "hazard_warning"
   | "hold_update"
+  | "location_update"
   | "market_update"
   | "mining_yield"
   | "observation_update"
@@ -184,6 +186,7 @@ export interface NotificationPayloads {
   "gift_received": NotificationGiftReceived;
   "hazard_warning": NotificationHazardWarning;
   "hold_update": NotificationHoldUpdate;
+  "location_update": NotificationLocationUpdate;
   "market_update": NotificationMarketUpdate;
   "mining_yield": NotificationMiningYield;
   "observation_update": NotificationObservationUpdate;
@@ -254,6 +257,7 @@ export const TYPED_NOTIFICATION_TYPES = [
   "gift_received",
   "hazard_warning",
   "hold_update",
+  "location_update",
   "market_update",
   "mining_yield",
   "observation_update",
