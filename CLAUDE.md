@@ -132,7 +132,8 @@ The bump level is computed programmatically — `scripts/classify-bump.ts` print
   surface at the last release tag against the current spec.
   - `major` — command/tool removed, param removed, a param made required, an
     enum value removed, a non-enum param type change, a query↔mutation kind flip
-    (changes `await` semantics), a notification type removed.
+    (changes `await` semantics), a notification type removed, a response or
+    payload field removed or changed to another top-level type.
   - `minor` — command/tool added, new optional param, new enum value, new
     notification type.
   - `patch` — any other schema change, for example a new response field. The
