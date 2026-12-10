@@ -78,6 +78,10 @@ export type ActionLogEntry = {
 export type ActiveBattleInfo = {
     battle_id: string;
     participants: Array<ActiveBattleParticipantInfo>;
+    /**
+     * POI where the battle runs. Every battle is at one POI, and only ships at that POI can join it. Omitted when that POI is hidden.
+     */
+    poi_id?: string;
     sides: Array<BattleSideInfo>;
 };
 
@@ -837,6 +841,41 @@ export type ArenaXpLedger = {
     day: string;
 };
 
+export type ArtilleryLogEntry = {
+    /**
+     * Display name of the battery that fired.
+     */
+    battery: string;
+    /**
+     * Shield plus hull damage the shell dealt. Omitted on a miss.
+     */
+    damage?: number;
+    /**
+     * Damage type of the shell.
+     */
+    damage_type: string;
+    /**
+     * True when the shell destroyed the target.
+     */
+    destroyed?: boolean;
+    /**
+     * True when the shell hit. Omitted on a miss.
+     */
+    hit?: boolean;
+    /**
+     * Base ID of the station that fired.
+     */
+    station_id: string;
+    /**
+     * Display name of the station that fired.
+     */
+    station_name: string;
+    /**
+     * Battle participant the shell was aimed at.
+     */
+    target_id: string;
+};
+
 export type AttackLogEntry = {
     after_def_buff?: number;
     after_stance?: number;
@@ -1217,6 +1256,10 @@ export type BattleEndLogEntry = {
     outcome: 'victory' | 'stalemate' | 'mutual_destruction' | 'interrupted';
     participant_names?: Array<string>;
     participants: Array<ParticipantSummary>;
+    /**
+     * POI where the battle ran. Omitted when that POI is hidden.
+     */
+    poi_id?: string;
     ships_captured?: number;
     ships_destroyed: number;
     total_damage: number;
@@ -1241,6 +1284,10 @@ export type BattleEndedParticipantInfo = {
 export type BattleLogEntry = {
     arena?: boolean;
     arena_restore?: ArenaRestoreState;
+    /**
+     * Artillery shells fired into this battle from stations at other POIs this tick. Omitted when none were.
+     */
+    artillery?: Array<ArtilleryLogEntry>;
     attacks?: Array<AttackLogEntry>;
     autopilot?: Array<AutoPilotLogEntry>;
     battle_ended?: BattleEndLogEntry;
@@ -1422,7 +1469,7 @@ export type BattleSummaryResponse = {
     ended_at?: string;
     has_station: boolean;
     /**
-     * POI ID where an active battle started. Absent for completed battles and when the origin POI is hidden: public surfaces never name an uncharted POI.
+     * POI ID where the battle runs or ran. Absent when that POI is hidden, and for battles that ended before battles were held at one POI.
      */
     origin_poi?: string;
     /**
@@ -3919,6 +3966,10 @@ export type FacilityDefinition = {
     allows_contraband?: boolean;
     always_on: boolean;
     ammo_item?: string;
+    /**
+     * Base hit chance in percent of an artillery battery. Artillery shells battles at other POIs of its system. Omitted for every other facility.
+     */
+    artillery_hit_chance?: number;
     battery_capacity?: number;
     build_cost: number;
     build_materials?: Array<RecipeInput>;
@@ -6911,6 +6962,9 @@ export type GetPoiCommandResponse = ({
 } & GetPoiTransitResponse);
 
 export type GetPoiResponse = {
+    /**
+     * The battle at this POI. Omitted when there is none.
+     */
     active_battle?: ActiveBattleInfo;
     base?: TrimmedBase;
     faction_fuel_capacity?: number;
@@ -6986,7 +7040,10 @@ export type GetSystemCommandResponse = ({
 
 export type GetSystemResponse = {
     action: 'get_system';
-    active_battle?: ActiveBattleInfo;
+    /**
+     * Every battle running in this system, one per POI, largest first. Omitted when there is none.
+     */
+    active_battle?: Array<ActiveBattleInfo>;
     kind: 'normal';
     poi?: ClientPoiInfo;
     security_status: string;
@@ -8051,7 +8108,10 @@ export type MapData = {
 };
 
 export type MapDataSystem = {
-    battle_id?: string;
+    /**
+     * IDs of every battle running in the system, one per POI, largest first. Omitted when there is none.
+     */
+    battle_id?: Array<string>;
     connections: Array<string>;
     empire?: string;
     empire_color?: string;
@@ -9161,6 +9221,10 @@ export type NotificationBattleAlert = {
     battle_id: string;
     message: string;
     participants: Array<BattleParticipantInfo>;
+    /**
+     * POI where the battle runs. Only ships at that POI can join it. Omitted when that POI is hidden.
+     */
+    poi_id?: string;
     sides: Array<BattleSideInfo>;
     system_id: string;
 };
@@ -9218,6 +9282,10 @@ export type NotificationBattleLeft = {
 export type NotificationBattleStarted = {
     battle_id: string;
     participants: Array<BattleParticipantInfo>;
+    /**
+     * POI where the battle runs. Only ships at that POI can join it. Omitted when that POI is hidden.
+     */
+    poi_id?: string;
     sides: Array<BattleSideInfo>;
     system_id: string;
 };

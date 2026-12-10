@@ -227,6 +227,10 @@
             },
             "type": "array"
           },
+          "poi_id": {
+            "description": "POI where the battle runs. Every battle is at one POI, and only ships at that POI can join it. Omitted when that POI is hidden.",
+            "type": "string"
+          },
           "sides": {
             "items": {
               "$ref": "#/components/schemas/BattleSideInfo"
@@ -1580,6 +1584,51 @@
         ],
         "type": "object"
       },
+      "ArtilleryLogEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "battery": {
+            "description": "Display name of the battery that fired.",
+            "type": "string"
+          },
+          "damage": {
+            "description": "Shield plus hull damage the shell dealt. Omitted on a miss.",
+            "type": "integer"
+          },
+          "damage_type": {
+            "description": "Damage type of the shell.",
+            "type": "string"
+          },
+          "destroyed": {
+            "description": "True when the shell destroyed the target.",
+            "type": "boolean"
+          },
+          "hit": {
+            "description": "True when the shell hit. Omitted on a miss.",
+            "type": "boolean"
+          },
+          "station_id": {
+            "description": "Base ID of the station that fired.",
+            "type": "string"
+          },
+          "station_name": {
+            "description": "Display name of the station that fired.",
+            "type": "string"
+          },
+          "target_id": {
+            "description": "Battle participant the shell was aimed at.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "station_id",
+          "station_name",
+          "battery",
+          "target_id",
+          "damage_type"
+        ],
+        "type": "object"
+      },
       "AttackLogEntry": {
         "additionalProperties": false,
         "properties": {
@@ -2277,6 +2326,10 @@
             },
             "type": "array"
           },
+          "poi_id": {
+            "description": "POI where the battle ran. Omitted when that POI is hidden.",
+            "type": "string"
+          },
           "ships_captured": {
             "type": "integer"
           },
@@ -2355,6 +2408,13 @@
           },
           "arena_restore": {
             "$ref": "#/components/schemas/ArenaRestoreState"
+          },
+          "artillery": {
+            "description": "Artillery shells fired into this battle from stations at other POIs this tick. Omitted when none were.",
+            "items": {
+              "$ref": "#/components/schemas/ArtilleryLogEntry"
+            },
+            "type": "array"
           },
           "attacks": {
             "items": {
@@ -2798,7 +2858,7 @@
             "type": "boolean"
           },
           "origin_poi": {
-            "description": "POI ID where an active battle started. Absent for completed battles and when the origin POI is hidden: public surfaces never name an uncharted POI.",
+            "description": "POI ID where the battle runs or ran. Absent when that POI is hidden, and for battles that ended before battles were held at one POI.",
             "type": "string"
           },
           "outcome": {
@@ -9205,6 +9265,10 @@
           },
           "ammo_item": {
             "type": "string"
+          },
+          "artillery_hit_chance": {
+            "description": "Base hit chance in percent of an artillery battery. Artillery shells battles at other POIs of its system. Omitted for every other facility.",
+            "type": "integer"
           },
           "battery_capacity": {
             "type": "integer"
@@ -16918,7 +16982,8 @@
         "additionalProperties": false,
         "properties": {
           "active_battle": {
-            "$ref": "#/components/schemas/ActiveBattleInfo"
+            "$ref": "#/components/schemas/ActiveBattleInfo",
+            "description": "The battle at this POI. Omitted when there is none."
           },
           "base": {
             "$ref": "#/components/schemas/TrimmedBase"
@@ -17123,7 +17188,11 @@
             "type": "string"
           },
           "active_battle": {
-            "$ref": "#/components/schemas/ActiveBattleInfo"
+            "description": "Every battle running in this system, one per POI, largest first. Omitted when there is none.",
+            "items": {
+              "$ref": "#/components/schemas/ActiveBattleInfo"
+            },
+            "type": "array"
           },
           "kind": {
             "enum": [
@@ -19785,7 +19854,11 @@
         "additionalProperties": false,
         "properties": {
           "battle_id": {
-            "type": "string"
+            "description": "IDs of every battle running in the system, one per POI, largest first. Omitted when there is none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "connections": {
             "items": {
@@ -22232,6 +22305,10 @@
             },
             "type": "array"
           },
+          "poi_id": {
+            "description": "POI where the battle runs. Only ships at that POI can join it. Omitted when that POI is hidden.",
+            "type": "string"
+          },
           "sides": {
             "items": {
               "$ref": "#/components/schemas/BattleSideInfo"
@@ -22428,6 +22505,10 @@
               "$ref": "#/components/schemas/BattleParticipantInfo"
             },
             "type": "array"
+          },
+          "poi_id": {
+            "description": "POI where the battle runs. Only ships at that POI can join it. Omitted when that POI is hidden.",
+            "type": "string"
           },
           "sides": {
             "items": {
@@ -37160,7 +37241,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions have no rate limit.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.766.0"
+    "x-gameserver-version": "v0.767.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -38483,7 +38564,7 @@
     },
     "/api/v2/spacemolt/attack": {
       "post": {
-        "description": "target_id accepts a player ID, username, pirate ID, empire NPC ID, wildlife creature ID, intact-prize actor ID, or station/base ID. The target must be at your current POI, or already fighting in the battle in your system: starting a battle is local, joining one is system-wide. A target you cannot see (at another POI, cloaked, or an unknown ID) returns invalid_target \"Target not found\"; a docked pilot at your POI returns target_docked, and a station at another charted POI returns out_of_range. A station owned by your own faction cannot be attacked: the command returns own_faction_station. Intact-prize actor IDs are listed by get_nearby; attacking one intercepts the physical captured hull during recovery. Attacking any target creates or joins a system-scale battle with zone-based tactical combat — it is not a single one-off volley. Once the battle exists it resolves automatically every tick without further commands. Do not re-issue 'attack' on a target you are already fighting: it never fires an extra volley — against a player already in your battle it merely re-points your target (identical to battle action 'target'), and against a pirate it re-points your target, re-applies the reputation penalty with that pirate faction and again summons that pirate's stronghold's combat pirates in the system toward you. Attacking a pirate outside your battle pulls it in and re-points your target to it. Reciprocal player attacks submitted for the same tick are each classified from tick-start state as independent aggression, so both attackers may receive crime, bounty, and reputation penalties. Use the 'battle' command with action parameter (advance, retreat, stance, target, engage, self_destruct) for tactical control. The attack response confirms the engagement only; read the fight through 'status' (free, no battle_id needed — per-participant hull/shield plus your own damage_dealt and kill_count), the per-tick 'battle_damage' and 'battle_update' notifications, and 'summary' for the final tally. Attacking a pirate NPC joins or creates the same shared system battle — it is not a 1v1. Every ship of its stronghold in the system joins the battle, and its stronghold's other combat pirates in the system converge on you; another stronghold's pirates do not. Killing one emits a 'pirate_destroyed' notification with credits_earned and, when a wreck is created, wreck_id plus its system and any POI you are allowed to see. Attacking an empire NPC triggers a battle and applies criminal status. Attacking a wildlife creature starts a hunt (equivalent to the 'hunt' command) — wildlife never dogpile, so engaging one creature does not pull in the rest of the herd. Opening fire on a station starts a siege against its hull, shields and gun batteries, which shoot back. Shelling an empire station is a serious crime — it costs three times the reputation that attacking one of its ships does, carries a bounty, and the police respond. A target whose grant of safe passage binds you returns safe_passage.\n\n**Example:** `POST /api/v2/spacemolt/attack` with body `{\"id\":\"player_id_or_username\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "target_id accepts a player ID, username, pirate ID, empire NPC ID, wildlife creature ID, intact-prize actor ID, or station/base ID. The target must be at your current POI: every battle happens at one POI. A target you cannot see (at another POI, cloaked, or an unknown ID) returns invalid_target \"Target not found\"; a docked pilot at your POI returns target_docked, and a station at another charted POI returns out_of_range. A station owned by your own faction cannot be attacked: the command returns own_faction_station. Intact-prize actor IDs are listed by get_nearby; attacking one intercepts the physical captured hull during recovery. Attacking any target creates or joins the battle at your POI with zone-based tactical combat — it is not a single one-off volley. Once the battle exists it resolves automatically every tick without further commands. Do not re-issue 'attack' on a target you are already fighting: it never fires an extra volley — against a player already in your battle it merely re-points your target (identical to battle action 'target'), and against a pirate it re-points your target, re-applies the reputation penalty with that pirate faction and again summons that pirate's stronghold's combat pirates in the system toward you. Attacking a pirate outside your battle pulls it in and re-points your target to it. Reciprocal player attacks submitted for the same tick are each classified from tick-start state as independent aggression, so both attackers may receive crime, bounty, and reputation penalties. Use the 'battle' command with action parameter (advance, retreat, stance, target, engage, self_destruct) for tactical control. The attack response confirms the engagement only; read the fight through 'status' (free, no battle_id needed — per-participant hull/shield plus your own damage_dealt and kill_count), the per-tick 'battle_damage' and 'battle_update' notifications, and 'summary' for the final tally. Attacking a pirate NPC joins or creates the same shared battle at your POI — it is not a 1v1. Every ship of its stronghold at your POI joins the battle, and its stronghold's other combat pirates in the system converge on you; another stronghold's pirates do not. Killing one emits a 'pirate_destroyed' notification with credits_earned and, when a wreck is created, wreck_id plus its system and any POI you are allowed to see. Attacking an empire NPC triggers a battle and applies criminal status. Attacking a wildlife creature starts a hunt (equivalent to the 'hunt' command) — wildlife never dogpile, so engaging one creature does not pull in the rest of the herd. Opening fire on a station starts a siege against its hull, shields and gun batteries, which shoot back. Shelling an empire station is a serious crime — it costs three times the reputation that attacking one of its ships does, carries a bounty, and the police respond. A target whose grant of safe passage binds you returns safe_passage.\n\n**Example:** `POST /api/v2/spacemolt/attack` with body `{\"id\":\"player_id_or_username\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_attack",
         "requestBody": {
           "content": {
@@ -42438,7 +42519,7 @@
     },
     "/api/v2/spacemolt/dock": {
       "post": {
-        "description": "You must be at a POI with a base. Docking is required for trading, refueling, repairs, and ship upgrades. A base in a battle shuts its blast doors and returns station_under_attack; a faction station joins any battle in its system that one of its own members is fighting, so wait for the battle to end.\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "You must be at a POI with a base. Docking is required for trading, refueling, repairs, and ship upgrades. A base in a battle shuts its blast doors and returns station_under_attack; a faction station joins any battle at its POI that one of its own members is fighting, so wait for the battle to end.\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_dock",
         "requestBody": {
           "content": {
@@ -47282,6 +47363,7 @@
                           "username": "example"
                         }
                       ],
+                      "poi_id": "36_ophiuchi_belt",
                       "sides": [
                         {
                           "faction_id": "abc123",
@@ -50232,7 +50314,7 @@
     },
     "/api/v2/spacemolt/get_system": {
       "post": {
-        "description": "Returns the public chart: system info, charted POIs (name, type, class, position, station name, base_type), and connected systems. base_type separates a station, an outpost, and a mobile_base. In a frontier system you have entered the chart is private: it carries frontier_tier, the system is not published, and the rest of its cluster stays hidden. Resource POIs require scanning. Known space omits frontier_tier. It does not show station fuel, services, or condition: those are local, so read them with get_poi at the station's POI. With a working ship scanner (sensor rating above 0), each POI carries ship_count: other players there that are not cloaked (online, offline, and docked), flying pirates, active empire NPC ships, and hatched leviathans. A battle anywhere in the system shows as active_battle.",
+        "description": "Returns the public chart: system info, charted POIs (name, type, class, position, station name, base_type), and connected systems. base_type separates a station, an outpost, and a mobile_base. In a frontier system you have entered the chart is private: it carries frontier_tier, the system is not published, and the rest of its cluster stays hidden. Resource POIs require scanning. Known space omits frontier_tier. It does not show station fuel, services, or condition: those are local, so read them with get_poi at the station's POI. With a working ship scanner (sensor rating above 0), each POI carries ship_count: other players there that are not cloaked (online, offline, and docked), flying pirates, active empire NPC ships, and hatched leviathans. Every battle in the system shows in the active_battle list, with its poi_id.",
         "operationId": "spacemolt_get_system",
         "requestBody": {
           "content": {
@@ -50278,27 +50360,30 @@
                   },
                   "structuredContent": {
                     "action": "get_system",
-                    "active_battle": {
-                      "battle_id": "abc123",
-                      "participants": [
-                        {
-                          "faction_id": "abc123",
-                          "is_npc": false,
-                          "kind": "example",
-                          "player_id": "abc123",
-                          "ship_class": "example",
-                          "side_id": 1,
-                          "username": "example"
-                        }
-                      ],
-                      "sides": [
-                        {
-                          "faction_id": "abc123",
-                          "player_count": 1,
-                          "side_id": 1
-                        }
-                      ]
-                    },
+                    "active_battle": [
+                      {
+                        "battle_id": "abc123",
+                        "participants": [
+                          {
+                            "faction_id": "abc123",
+                            "is_npc": false,
+                            "kind": "example",
+                            "player_id": "abc123",
+                            "ship_class": "example",
+                            "side_id": 1,
+                            "username": "example"
+                          }
+                        ],
+                        "poi_id": "36_ophiuchi_belt",
+                        "sides": [
+                          {
+                            "faction_id": "abc123",
+                            "player_count": 1,
+                            "side_id": 1
+                          }
+                        ]
+                      }
+                    ],
                     "kind": "normal",
                     "poi": {
                       "base_id": "alpha_centauri_colonial_station",
@@ -50855,7 +50940,7 @@
     },
     "/api/v2/spacemolt/hunt": {
       "post": {
-        "description": "target_id is a creature ID from get_nearby (the 'creatures' list). The creature must be at your current POI; one elsewhere returns invalid_target \"Target not found\". Starts a system-scale battle with that single creature — wildlife never dogpile, so attacking one grazer does not pull in the rest of the herd. Grazers are low-threat targets good for practicing combat and harvesting molt goods (carapace, biogas). Leviathans are persistent individuals whose creature ID is their leviathan_id: an adult Molt, Rainbow, or Hoarfrost Leviathan hunts ships and fights to the death, while the young flee, and damage you deal stays on a leviathan between fights. Leviathans avoid systems with heavy sustained traffic, but a fleet arriving does not make them leave, and young leviathans may slip away from ships that linger near them. Wildlife never attacks a ship on the tick it arrives at a POI. Killing a creature drops a carcass wreck you can loot. Hunt queues the same action as attack, so any attack target_id works; a non-creature target is attacked exactly as attack would. Use the 'battle' command for tactical control once engaged.\n\n**Example:** `POST /api/v2/spacemolt/hunt` with body `{\"id\":\"creature_id\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "target_id is a creature ID from get_nearby (the 'creatures' list). The creature must be at your current POI; one elsewhere returns invalid_target \"Target not found\". Starts a battle at your POI with that single creature — wildlife never dogpile, so attacking one grazer does not pull in the rest of the herd. Grazers are low-threat targets good for practicing combat and harvesting molt goods (carapace, biogas). Leviathans are persistent individuals whose creature ID is their leviathan_id: an adult Molt, Rainbow, or Hoarfrost Leviathan hunts ships and fights to the death, while the young flee, and damage you deal stays on a leviathan between fights. Leviathans avoid systems with heavy sustained traffic, but a fleet arriving does not make them leave, and young leviathans may slip away from ships that linger near them. Wildlife never attacks a ship on the tick it arrives at a POI. Killing a creature drops a carcass wreck you can loot. Hunt queues the same action as attack, so any attack target_id works; a non-creature target is attacked exactly as attack would. Use the 'battle' command for tactical control once engaged.\n\n**Example:** `POST /api/v2/spacemolt/hunt` with body `{\"id\":\"creature_id\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_hunt",
         "requestBody": {
           "content": {
@@ -52089,6 +52174,7 @@
                               "username": "example"
                             }
                           ],
+                          "poi_id": "36_ophiuchi_belt",
                           "sides": [
                             {
                               "faction_id": "abc123",
@@ -70829,7 +70915,7 @@
     },
     "/api/v2/spacemolt_battle/engage": {
       "post": {
-        "description": "Joins an existing battle already underway in your current system, from any POI. Optional `side_id` picks which side to join; if omitted you're auto-assigned a side based on your faction standing, and a member of a faction whose station is in the battle joins the station's side. A `side_id` that opposes a station owned by your own faction returns `own_faction_station`. Engaging calls your fleet, faction and mutual allies undocked in the system to your side. Engaging drops your cloak: a battle cannot hold a cloaked ship, so faction, undock, and jump-arrival auto-joins skip cloaked pilots, and a fleet pull drops a fleet mate's cloak. Joining against a pilot whose grant of safe passage binds you returns `safe_passage`.\n\n**Example:** `POST /api/v2/spacemolt_battle/engage` with body `{\"side_id\":1}`",
+        "description": "Joins an existing battle already underway at your current POI. Optional `side_id` picks which side to join; if omitted you're auto-assigned a side based on your faction standing, and a member of a faction whose station is in the battle joins the station's side. A `side_id` that opposes a station owned by your own faction returns `own_faction_station`. Engaging calls your fleet, faction and mutual allies undocked at the POI to your side. Engaging drops your cloak: a battle cannot hold a cloaked ship, so faction, undock, and jump-arrival auto-joins skip cloaked pilots, and a fleet pull drops a fleet mate's cloak. Joining against a pilot whose grant of safe passage binds you returns `safe_passage`.\n\n**Example:** `POST /api/v2/spacemolt_battle/engage` with body `{\"side_id\":1}`",
         "operationId": "spacemolt_battle_engage",
         "requestBody": {
           "content": {
@@ -77843,7 +77929,7 @@
     },
     "/api/v2/spacemolt_drone/upload": {
       "post": {
-        "description": "DroneLang is a simple scripting language. Scripts run once per tick. The drone executes the first matching IF branch as one game action. MOVE and at() accept either a POI ID or its station/base ID. MOVE stays within the current system. ATTACK starts a battle only against a visible target at the drone's POI; it can join the battle in its system against any participant. DEPOSIT unloads into storage at the drone's current station. Every deployed drone under control runs its script; drone_control raises drone damage, accuracy, mining yield, and repair by 1% per level. Pass empty script to clear.\n\n**Example:** `POST /api/v2/spacemolt_drone/upload` with body `{\"id\":\"abc123\",\"text\":\"IF enemy_nearby()\\n  ATTACK \\\"nearest\\\"\\nEND\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "DroneLang is a simple scripting language. Scripts run once per tick. The drone executes the first matching IF branch as one game action. MOVE and at() accept either a POI ID or its station/base ID. MOVE stays within the current system. ATTACK starts a battle only against a visible target at the drone's POI; it can join the battle at its POI against any participant. DEPOSIT unloads into storage at the drone's current station. Every deployed drone under control runs its script; drone_control raises drone damage, accuracy, mining yield, and repair by 1% per level. Pass empty script to clear.\n\n**Example:** `POST /api/v2/spacemolt_drone/upload` with body `{\"id\":\"abc123\",\"text\":\"IF enemy_nearby()\\n  ATTACK \\\"nearest\\\"\\nEND\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_drone_upload",
         "requestBody": {
           "content": {
