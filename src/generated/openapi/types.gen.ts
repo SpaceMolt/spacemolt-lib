@@ -1968,6 +1968,10 @@ export type BuyInsuranceResponse = {
     message: string;
     policy_id: string;
     premium: number;
+    /**
+     * Credits of unused premium refunded from the policy this purchase replaced. Omitted when the ship had no policy.
+     */
+    refunded?: number;
     remaining_credits: number;
     risk_score?: number;
 };
@@ -5738,6 +5742,10 @@ export type FactionWarInfo = {
     target_faction_name: string;
     target_faction_tag: string;
     their_kills: number;
+    /**
+     * Public web page for this war: its battles, losses on each side and innocents killed. Omitted only for a war with no record yet.
+     */
+    war_url?: string;
 };
 
 export type FactionWithdrawCreditsResponse = {
@@ -7311,6 +7319,10 @@ export type InsurancePolicy = {
     base_id?: string;
     coverage?: number;
     expires_at?: string;
+    /**
+     * Credits the policy pays if the ship is lost now: the lower of coverage and the ship's fitted value (hull plus modules at current market value).
+     */
+    payout_now: number;
     policy_id: string;
     premium?: number;
     risk_factors?: Array<RiskFactor>;
@@ -7325,6 +7337,10 @@ export type InsuranceQuoteData = {
     factors: Array<RiskFactor>;
     fitted_value: number;
     premium?: number;
+    /**
+     * Credits of unused premium that buy_insurance refunds when it replaces this ship's current policy. Omitted when the ship has no policy.
+     */
+    refund?: number;
     refused: boolean;
     risk_score: number;
 };

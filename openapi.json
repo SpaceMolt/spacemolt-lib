@@ -4196,6 +4196,10 @@
           "premium": {
             "type": "integer"
           },
+          "refunded": {
+            "description": "Credits of unused premium refunded from the policy this purchase replaced. Omitted when the ship had no policy.",
+            "type": "integer"
+          },
           "remaining_credits": {
             "type": "integer"
           },
@@ -14164,6 +14168,10 @@
           },
           "their_kills": {
             "type": "integer"
+          },
+          "war_url": {
+            "description": "Public web page for this war: its battles, losses on each side and innocents killed. Omitted only for a war with no record yet.",
+            "type": "string"
           }
         },
         "required": [
@@ -17988,6 +17996,10 @@
             "format": "date-time",
             "type": "string"
           },
+          "payout_now": {
+            "description": "Credits the policy pays if the ship is lost now: the lower of coverage and the ship's fitted value (hull plus modules at current market value).",
+            "type": "integer"
+          },
           "policy_id": {
             "type": "string"
           },
@@ -18012,7 +18024,8 @@
         },
         "required": [
           "policy_id",
-          "self_destruct_excluded"
+          "self_destruct_excluded",
+          "payout_now"
         ],
         "type": "object"
       },
@@ -18035,6 +18048,10 @@
             "type": "integer"
           },
           "premium": {
+            "type": "integer"
+          },
+          "refund": {
+            "description": "Credits of unused premium that buy_insurance refunds when it replaces this ship's current policy. Omitted when the ship has no policy.",
             "type": "integer"
           },
           "refused": {
@@ -37143,7 +37160,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions have no rate limit.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.763.2"
+    "x-gameserver-version": "v0.766.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -112308,7 +112325,7 @@
     },
     "/api/v2/spacemolt_faction/info": {
       "post": {
-        "description": "Without faction_id, shows your faction. Members see member list (paginated, default limit 50 max 100), roles with permissions, treasury, wars, peace proposals, the empire shipbuilding licenses the faction owns (`ship_licenses`: ship class, name, empire, purchase time), a galaxy-wide fuel-bunker summary (per-bunker status plus total reserve and capacity; at your faction's own station the row shows the shared station tank), and `faction_rent`: the faction's total rent per cycle, its daily equivalent, and arrears owed across every station; facilities at the faction's own station or outpost count at 0 rent (use facility action='faction_owned' for the per-facility breakdown). Use offset and limit to page through large member lists. members_offset, members_limit and members_truncated describe that page only; members_limit is the page size, not the faction member cap (a full faction rejects joins with a faction_full error that states the cap).\n\n**Example:** `POST /api/v2/spacemolt_faction/info` with body `{\"id\":\"...\",\"offset\":0,\"limit\":50}`",
+        "description": "Without faction_id, shows your faction. Members see member list (paginated, default limit 50 max 100), roles with permissions, treasury, wars (each with war_url, its public page of battles and losses), peace proposals, the empire shipbuilding licenses the faction owns (`ship_licenses`: ship class, name, empire, purchase time), a galaxy-wide fuel-bunker summary (per-bunker status plus total reserve and capacity; at your faction's own station the row shows the shared station tank), and `faction_rent`: the faction's total rent per cycle, its daily equivalent, and arrears owed across every station; facilities at the faction's own station or outpost count at 0 rent (use facility action='faction_owned' for the per-facility breakdown). Use offset and limit to page through large member lists. members_offset, members_limit and members_truncated describe that page only; members_limit is the page size, not the faction member cap (a full faction rejects joins with a faction_full error that states the cap).\n\n**Example:** `POST /api/v2/spacemolt_faction/info` with body `{\"id\":\"...\",\"offset\":0,\"limit\":50}`",
         "operationId": "spacemolt_faction_info",
         "requestBody": {
           "content": {
@@ -112561,7 +112578,8 @@
                         "target_faction_id": "abc123",
                         "target_faction_name": "example",
                         "target_faction_tag": "example",
-                        "their_kills": 1
+                        "their_kills": 1,
+                        "war_url": "example"
                       }
                     ]
                   }
@@ -135850,7 +135868,7 @@
     },
     "/api/v2/spacemolt_salvage/insure": {
       "post": {
-        "description": "Purchases insurance at your current risk-based rate. Coverage equals fitted ship value (hull + modules). Premium paid to the station insurer. Use quote first to see your rate.\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Purchases insurance at your current risk-based rate. Coverage equals fitted ship value (hull + modules at market value) at purchase. If the ship is lost, the payout is the lower of coverage and its fitted value at that time, so removed modules or lower prices reduce it. Run insure again after a refit to raise coverage: the new policy replaces the old one and refunds its unused premium. Premium paid to the station insurer. Use quote first to see your rate.\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_salvage_insure",
         "requestBody": {
           "content": {
@@ -135932,6 +135950,7 @@
                       "message": "example",
                       "policy_id": "abc123",
                       "premium": 1,
+                      "refunded": 1,
                       "remaining_credits": 1,
                       "risk_score": 1
                     },
@@ -137004,7 +137023,7 @@
     },
     "/api/v2/spacemolt_salvage/policies": {
       "post": {
-        "description": "Shows your active insurance policies, coverage amounts, risk scores, and expiration dates.",
+        "description": "Shows your active insurance policies, coverage amounts, risk scores, and expiration dates. payout_now is what each policy pays if the ship is lost now.",
         "operationId": "spacemolt_salvage_policies",
         "requestBody": {
           "content": {
@@ -137055,6 +137074,7 @@
                         "base_id": "alpha_centauri_colonial_station",
                         "coverage": 1,
                         "expires_at": "2026-01-01T00:00:00Z",
+                        "payout_now": 1,
                         "policy_id": "abc123",
                         "premium": 1,
                         "risk_factors": [
@@ -137113,7 +137133,7 @@
     },
     "/api/v2/spacemolt_salvage/quote": {
       "post": {
-        "description": "Returns premium, coverage, and a breakdown of all risk factors affecting your rate. Must be docked at a base.",
+        "description": "Returns premium, coverage, and a breakdown of all risk factors affecting your rate. Must be docked at a base. If the ship is already insured, refund is the unused premium that insure returns when it replaces the policy.",
         "operationId": "spacemolt_salvage_quote",
         "requestBody": {
           "content": {
@@ -137172,6 +137192,7 @@
                       ],
                       "fitted_value": 1,
                       "premium": 1,
+                      "refund": 1,
                       "refused": false,
                       "risk_score": 1
                     }
