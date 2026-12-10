@@ -3391,7 +3391,7 @@ export type DismantleOutpostResponse = {
     fee_refunded: number;
     hint: string;
     /**
-     * Items put in your cargo by the dismantle, by item ID and quantity: one outpost_kit for an outpost, or one lane_anchor for each fully built end of a jump gate. Empty when a gate had no built end.
+     * Items put in your cargo by the dismantle, by item ID and quantity: one outpost_kit for an outpost, one station_core for a founded station, or one lane_anchor for each fully built end of a jump gate. Empty when a gate had no built end.
      */
     items_returned: {
         [key: string]: number;
@@ -3962,6 +3962,10 @@ export type FacilityDefinition = {
     personal_service_type?: string;
     pirate_base_only?: boolean;
     player_station_buildable?: boolean;
+    /**
+     * True when this facility can only be built at player-founded stations. Empire and pirate stations refuse it. Omitted when false.
+     */
+    player_station_only?: boolean;
     power_draw?: number;
     power_supply?: number;
     ranch_capacity?: number;
@@ -6093,7 +6097,7 @@ export type FixerAccountInfo = {
      */
     debt: number;
     /**
-     * Debt plus the base value of provided cargo on active courier missions in credits; capped at the credit limit. Expired missions reserve exposure until cleanup. Moving or selling that cargo does not release exposure.
+     * Debt plus the market value of provided cargo on active courier missions in credits; capped at the credit limit. Expired missions reserve exposure until cleanup. Moving or selling that cargo does not release exposure.
      */
     exposure: number;
 };
@@ -8287,7 +8291,7 @@ export type MissionGiverInfo = {
 
 export type MissionInfo = {
     /**
-     * Base value in credits of courier cargo provided on acceptance. Reserves fixer allowance while active. Missing goods become debt on abandonment or expiry. Omitted when no liability applies.
+     * Market value in credits of courier cargo provided on acceptance. Reserves fixer allowance while active. Missing goods become debt on abandonment or expiry. Omitted when no liability applies.
      */
     cargo_liability?: number;
     chain_next?: string;
@@ -8851,6 +8855,14 @@ export type Module = {
     resistance_bonus?: {
         [key: string]: number;
     };
+    /**
+     * Rounds one ammo item loads into this weapon; filling the magazine takes as many items as it needs. Omitted when one item fills the whole magazine.
+     */
+    rounds_per_item?: number;
+    /**
+     * Rounds this weapon fires each time it fires; damage is for the whole burst. Omitted when it fires one round.
+     */
+    rounds_per_shot?: number;
     salvage_bonus?: number;
     scan_reduction?: number;
     scanner_power?: number;
@@ -11574,7 +11586,7 @@ export type PlayerStats = {
      */
     prayer_distance_traveled?: number;
     /**
-     * Base value of delivered prize hulls, installed modules, and cargo
+     * Value of delivered prize hulls and installed modules, plus the market value of their cargo
      */
     prize_value_recovered?: number;
     prizes_claimed?: number;
@@ -12406,7 +12418,7 @@ export type ScanResponse = {
      */
     poi_id?: string;
     /**
-     * Why a cargo scan failed. evaded: scan power was 0 against the target's stealth and scan evasion. target_left: the target left your POI, docked or boarded a carrier. target_lost: the target cloaked beyond your sensors. scanner_left: you left the POI, docked or boarded a carrier. Omitted when the scan succeeded and for other scans.
+     * Why a cargo scan failed. evaded: scan power was 0 against the target's stealth, scan evasion and cargo shielding. target_left: the target left your POI, docked or boarded a carrier. target_lost: the target cloaked beyond your sensors. scanner_left: you left the POI, docked or boarded a carrier. Omitted when the scan succeeded and for other scans.
      */
     reason?: 'evaded' | 'target_left' | 'target_lost' | 'scanner_left';
     /**
@@ -12415,7 +12427,7 @@ export type ScanResponse = {
     repeaters?: Array<RepeaterInfo>;
     revealed_info: Array<string>;
     /**
-     * Scan power of a remote POI scan: your sensor rating at your own POI, or your sensor rating minus 10 at another POI in your system. Each ship there is contested at this power minus its stealth rating. For a cargo scan: your sensor rating minus the target's stealth rating and scan evasion skill (Piracy, Smuggling, Stealth). Omitted for other scans and when the power is 0.
+     * Scan power of a remote POI scan: your sensor rating at your own POI, or your sensor rating minus 10 at another POI in your system. Each ship there is contested at this power minus its stealth rating. For a cargo scan: your sensor rating minus the target's stealth rating, scan evasion skill (Piracy, Smuggling, Stealth) and cargo shielding. Omitted for other scans and when the power is 0.
      */
     scan_power?: number;
     shield?: number;
@@ -12921,7 +12933,7 @@ export type ShipClass = {
      */
     build_time?: number;
     /**
-     * Capture disposition; omission means standard, while starter hulls resolve to reclaim_only
+     * Capture disposition; omission means standard, while starter hulls resolve to reclaim_only. reclaim_only hulls can be boarded with intent plunder but not captured; immune hulls cannot be boarded
      */
     capture_policy?: 'standard' | 'immune' | 'reclaim_only';
     /**
@@ -20280,7 +20292,7 @@ export type SpacemoltBattleStanceData = {
          */
         id: 'fire' | 'evade' | 'brace' | 'flee' | 'board';
         /**
-         * Boarding goal for stance=board: capture (default) takes the intact hull; plunder robs another player's ship of its cargo and leaves the hull with its pilot. Plunder targets only players, never NPCs, prizes or arena opponents.
+         * Boarding goal for stance=board: capture (default) takes the intact hull; plunder robs another player's ship of its cargo and leaves the hull with its pilot. Plunder targets only players, never NPCs, prizes or arena opponents. Starter ships can only be plundered.
          */
         intent?: 'capture' | 'plunder';
         /**

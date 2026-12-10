@@ -352,7 +352,7 @@ export interface SpacemoltBattleReloadParams {
 export interface SpacemoltBattleStanceParams {
   /** Stance: fire, evade, brace, flee or board. */
   id: "fire" | "evade" | "brace" | "flee" | "board";
-  /** Boarding goal for stance=board: capture (default) takes the intact hull; plunder robs another player's ship of its cargo and leaves the hull with its pilot. Plunder targets only players, never NPCs, prizes or arena opponents. */
+  /** Boarding goal for stance=board: capture (default) takes the intact hull; plunder robs another player's ship of its cargo and leaves the hull with its pilot. Plunder targets only players, never NPCs, prizes or arena opponents. Starter ships can only be plundered. */
   intent?: "capture" | "plunder";
   /** Positive fit-marine commitment required when setting stance=board. The battle tick caps it to the fit marines actually available. */
   marines?: number;
@@ -2406,7 +2406,7 @@ export interface Commands {
     deploy_outpost(params: SpacemoltFacilityDeployOutpostParams, requestId?: string): Promise<MutationResult<BuildBaseResponse>>;
     /** Manage facilities at stations (production, faction, personal, sales, and more) */
     dismantle(params: SpacemoltFacilityDismantleParams, requestId?: string): Promise<MutationResult<FacilityDismantleResponse>>;
-    /** Dismantle a faction outpost you're docked at, packing it back into an Outpost Kit, or tear down a jump gate */
+    /** Dismantle a faction outpost or founded station you're docked at, returning its Outpost Kit or Station Core, or tear down a jump gate */
     dismantle_outpost(requestId?: string): Promise<MutationResult<DismantleOutpostResponse>>;
     /** Manage facilities at stations (production, faction, personal, sales, and more) */
     facility_set_description(params: SpacemoltFacilityFacilitySetDescriptionParams, requestId?: string): Promise<QueryResult<SetFacilityDescriptionResponse>>;
