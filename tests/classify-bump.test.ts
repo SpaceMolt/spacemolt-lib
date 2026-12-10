@@ -140,3 +140,27 @@ test('a response schema change with an unchanged command surface is a patch', ()
   expect(level).toBe('patch');
   expect(reasons).toEqual(['patch: response or payload schemas changed']);
 });
+
+test('a response field removed or changed to another type is major; a nested change is a patch', () => {
+  const oldS = spec([{ tool: 'spacemolt', action: 'jump' }]);
+  oldS.components.schemas.System = {
+    type: 'object',
+    properties: {
+      active_battle: { $ref: '#/components/schemas/Battle' },
+      battle_id: { type: 'string' },
+      gate: { type: 'object', properties: { toll: { type: 'integer' } } },
+    },
+  };
+  const newS = structuredClone(oldS);
+  newS.components.schemas.System = {
+    type: 'object',
+    properties: {
+      active_battle: { type: 'array', items: { $ref: '#/components/schemas/Battle' } },
+      gate: { type: 'object', properties: { toll: { type: 'integer' }, allies_only: { type: 'boolean' } } },
+    },
+  };
+  expect(classifyCatalog(oldS, newS).reasons).toEqual([
+    'major: System: field type changed: active_battle',
+    'major: System: field removed: battle_id',
+  ]);
+});

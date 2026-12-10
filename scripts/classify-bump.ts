@@ -101,10 +101,26 @@ export function classifyCatalog(oldSpec: Spec, newSpec: Spec): Classification {
   for (const nm of oldN) if (!newN.has(nm)) bump('major', `notification type removed: ${strip(nm)}`);
   for (const nm of newN) if (!oldN.has(nm)) bump('minor', `notification type added: ${strip(nm)}`);
 
+  // A response or payload field that is removed, or whose top-level type
+  // changes (object -> array, string -> array), breaks code that reads it.
+  // ponytail: top-level type only; nested additions and constraints stay patch.
+  type Prop = { type?: unknown; $ref?: string; items?: { type?: unknown; $ref?: string } };
+  const shape = (p: Prop) => JSON.stringify([p.type, p.$ref, p.items?.type, p.items?.$ref]);
+  type Obj = { properties?: Record<string, Prop> };
+  const oldS = (oldSpec.components?.schemas ?? {}) as Record<string, Obj>;
+  const newS = (newSpec.components?.schemas ?? {}) as Record<string, Obj>;
+  for (const [nm, os] of Object.entries(oldS)) {
+    const ns = newS[nm];
+    if (!ns) continue;
+    for (const [field, op] of Object.entries(os.properties ?? {})) {
+      const np = ns.properties?.[field];
+      if (!np) bump('major', `${nm}: field removed: ${field}`);
+      else if (shape(op) !== shape(np)) bump('major', `${nm}: field type changed: ${field}`);
+    }
+  }
+
   // The generated types ship every schema, so a change the checks above cannot
   // see (a new response field) still needs a release to reach consumers.
-  // ponytail: flat patch for any schema change; diff response fields if a
-  // removed field must count as major.
   const schemas = (s: Spec) => JSON.stringify(s.components?.schemas ?? {});
   if (level === 'none' && schemas(oldSpec) !== schemas(newSpec)) bump('patch', 'response or payload schemas changed');
 
