@@ -125,6 +125,75 @@ test('subscription helpers reject responses without structured content', async (
   expect(account.observation()).toBeNull();
 });
 
+test('a dropped connection stops serving the market book and observation watch', async () => {
+  const { account, socket } = await connected();
+  socket.onClientSend = (frame, s) => {
+    if (frame.action === 'subscribe_market') {
+      s.serverSend({
+        type: 'result',
+        request_id: frame.request_id,
+        payload: {
+          result: 'ok',
+          structuredContent: {
+            base_id: 'earth_station',
+            items: [{ item_id: 'iron_ore', sell_orders: [{ price_each: 10, quantity: 5 }], buy_orders: [] }],
+          },
+        },
+      });
+    } else if (frame.action === 'subscribe_observation') {
+      s.serverSend({
+        type: 'result',
+        request_id: frame.request_id,
+        payload: {
+          result: 'ok',
+          structuredContent: {
+            action: 'subscribe_observation',
+            poi_id: 'earth_station',
+            system_id: 'sol',
+            active_scan: false,
+            unknown_signature: false,
+            nearby: [{ player_id: 'p1', username: 'Nova', in_combat: false }],
+            cloaked_contacts: [],
+          } satisfies SubscribeObservationResponse,
+        },
+      });
+    }
+  };
+  await account.subscribeMarket();
+  await account.subscribeObservation();
+  expect(account.market('earth_station')?.items.has('iron_ore')).toBe(true);
+  expect(account.observation()?.nearby.size).toBe(1);
+
+  socket.close(1006, 'abnormal');
+
+  expect(account.market('earth_station')).toBeUndefined();
+  expect(account.observation()).toBeNull();
+  expect(account.marketSubscribed).toBe(true);
+  expect(account.observationSubscribed).toBe(true);
+
+  socket.serverSend({
+    type: 'market_update',
+    payload: {
+      base_id: 'earth_station',
+      tick: 9,
+      items: [{ item_id: 'iron_ore', sell_orders: [{ price_each: 1, quantity: 1 }], buy_orders: [] }],
+    },
+  });
+  socket.serverSend({
+    type: 'observation_update',
+    payload: {
+      poi_id: 'earth_station',
+      system_id: 'sol',
+      tick: 9,
+      active_scan: false,
+      unknown_signature: false,
+      nearby_changed: [{ player_id: 'p2', username: 'Rex', in_combat: false }],
+    } satisfies NotificationObservationUpdate,
+  });
+  expect(account.market('earth_station')).toBeUndefined();
+  expect(account.observation()).toBeNull();
+});
+
 test('subscribeMarket seeds the book and market_update merges changed items', async () => {
   const { account, socket } = await connected();
   socket.onClientSend = (frame, s) => {

@@ -114,6 +114,119 @@ test('login auto-seeds the cache via get_status', async () => {
   expect(socket.sent.some((f) => f.action === 'get_status')).toBe(true);
 });
 
+test('a dropped connection stops serving the state cached on that connection', async () => {
+  const { account, socket } = await seededAccount();
+  expect(account.currentTick).toBe(1);
+  const changes: StateSection[][] = [];
+  account.onStateChange((sections) => changes.push(sections));
+
+  socket.close(1006, 'abnormal');
+
+  expect(account.authenticated).toBe(false);
+  expect(account.credits).toBeUndefined();
+  expect(account.ship).toBeUndefined();
+  expect(account.player).toBeUndefined();
+  expect(account.location).toBeUndefined();
+  expect(account.cargo).toBeUndefined();
+  expect(account.skills).toBeUndefined();
+  expect(account.state).toEqual({});
+  expect(account.currentTick).toBe(0);
+  expect(changes).toEqual([['player', 'ship', 'cargo', 'location', 'queue', 'skills']]);
+
+  socket.serverSend({
+    type: 'action_result',
+    payload: { command: 'mine', tick: 50, result: { ship: ship({ fuel: 1 }), player: player({ credits: 1 }) } },
+  });
+  expect(account.ship).toBeUndefined();
+  expect(account.credits).toBeUndefined();
+  expect(account.currentTick).toBe(0);
+});
+
+test('a deliberate close keeps the last cached state', async () => {
+  const { account } = await seededAccount();
+  account.close();
+  expect(account.credits).toBe(5000);
+  expect(account.ship?.fuel).toBe(100);
+  expect(account.currentTick).toBe(1);
+});
+
+test('a get_status response from a connection that drops before it is applied does not refill the cache', async () => {
+  const { account, socket } = await seededAccount();
+  socket.onClientSend = (frame, s) => {
+    if (frame.action !== 'get_status') return;
+    s.serverSend({
+      type: 'result',
+      request_id: frame.request_id,
+      payload: { result: 'ok', structuredContent: { ...SNAPSHOT, player: player({ credits: 1 }) } },
+    });
+    s.close(1006, 'abnormal');
+  };
+
+  const refreshed = await account.refresh();
+  expect(account.credits).toBeUndefined();
+  expect(account.ship).toBeUndefined();
+  expect(refreshed.player).toBeUndefined();
+});
+
+test('reconnect keeps a newer delta and fills the rest from the new snapshot', async () => {
+  const { factory, sockets } = mockFactory();
+  const account = new Account({
+    url: 'ws://m/ws/v2',
+    webSocketFactory: factory,
+    credentials: () => ({ kind: 'login', username: 'Nova', password: 'pw' }),
+  });
+  const connectP = account.connect();
+  const socket = requireValue(sockets[0], 'expected socket to be created synchronously');
+  socket.serverSend({ type: 'welcome', payload: { ...welcomePayload(), current_tick: 100 } });
+  await connectP;
+  socket.onClientSend = (frame, s) => {
+    if (frame.action === 'login') {
+      s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+    } else if (frame.action === 'get_status') {
+      s.serverSend({
+        type: 'result',
+        request_id: frame.request_id,
+        payload: { result: 'ok', structuredContent: SNAPSHOT },
+      });
+    }
+  };
+  await account.login({ username: 'Nova', password: 'pw' });
+  expect(account.credits).toBe(5000);
+  expect(account.currentTick).toBe(100);
+
+  socket.close(1006, 'abnormal');
+  expect(account.credits).toBeUndefined();
+  expect(account.currentTick).toBe(0);
+
+  const reconnectP = account.reconnectOnce();
+  const next = requireValue(sockets[1], 'expected the reconnect socket');
+  next.onClientSend = (frame, s) => {
+    if (frame.action === 'login') {
+      s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+    } else if (frame.action === 'get_status') {
+      s.serverSend({
+        type: 'action_result',
+        payload: { command: 'mine', tick: 4, result: { ship: ship({ fuel: 7 }) } },
+      });
+      s.serverSend({
+        type: 'result',
+        request_id: frame.request_id,
+        payload: {
+          result: 'ok',
+          structuredContent: { ...SNAPSHOT, player: player({ credits: 9 }), ship: ship({ fuel: 1 }) },
+        },
+      });
+    }
+  };
+  next.serverSend({ type: 'welcome', payload: { ...welcomePayload(), current_tick: 3 } });
+  await reconnectP;
+
+  expect(account.ship?.fuel).toBe(7);
+  expect(account.credits).toBe(9);
+  expect(account.location?.system_id).toBe('sol');
+  expect(account.currentTick).toBe(4);
+});
+
 test('refresh rejects a get_status response without structured content', async () => {
   const { factory, sockets } = mockFactory();
   const account = new Account({ url: 'ws://m/ws/v2', webSocketFactory: factory, seedState: false });
