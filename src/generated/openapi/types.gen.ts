@@ -1260,6 +1260,10 @@ export type BattleEndLogEntry = {
      * POI where the battle ran. Omitted when that POI is hidden.
      */
     poi_id?: string;
+    /**
+     * Type of the POI where the battle ran, given even when the POI is hidden. Omitted on battles logged before the end entry recorded the POI type.
+     */
+    poi_type?: string;
     ships_captured?: number;
     ships_destroyed: number;
     total_damage: number;
@@ -1472,6 +1476,14 @@ export type BattleSummaryResponse = {
      * POI ID where the battle runs or ran. Absent when that POI is hidden, and for battles that ended before battles were held at one POI.
      */
     origin_poi?: string;
+    /**
+     * Public name of the battle's POI: its name, or 'an uncharted location' when the POI is hidden. Absent when origin_poi_type is absent.
+     */
+    origin_poi_name?: string;
+    /**
+     * Type of the battle's POI, such as asteroid_belt or gas_cloud, given even when the POI is hidden. Absent on battles at a hidden POI that ended before the server recorded POI types, on battles a server crash cut short, and on battles from before battles were held at one POI.
+     */
+    origin_poi_type?: string;
     /**
      * How the battle ended. victory means one side survived and destroyed or captured an opponent. stalemate and mutual_destruction are both draws. interrupted means a server restart ended the battle before either side won. Graceful shutdown emits a battle_ended frame; crash-recovered REST summaries do not fabricate one. Null while status is active. The WebSocket battle_ended frame calls this same field reason.
      */
@@ -2760,20 +2772,8 @@ export type CombatSpecialEffects = {
     lifesteal_pct?: number;
     low_cpu_requirement?: boolean;
     mine_capacity?: number;
-    /**
-     * Change to a placed mine's detonation chance, in tenths of a percentage point. Omitted when zero.
-     */
-    mine_chance_mod?: number;
-    /**
-     * How hard a mine this launcher places is to see and clear. Omitted on other modules.
-     */
-    mine_concealment?: number;
     mine_detection?: number;
     mine_duration?: number;
-    /**
-     * True when a mine this launcher places hits the largest ship in reach instead of a random one.
-     */
-    mine_tracking?: boolean;
     mine_tracking_speed?: number;
     /**
      * Mines one use of this launcher places for one round. Omitted when it places one.
@@ -6986,7 +6986,7 @@ export type GetPoiResponse = {
      */
     location_effects?: Array<PoiLocationEffect>;
     /**
-     * Mines at this POI that your ship can see, grouped by type and tier. Mines you placed are always listed. Omitted when you see none.
+     * Mines at this POI that your ship can see, grouped by type. Mines you placed are always listed. Omitted when you see none.
      */
     mines?: Array<VisibleMineGroup>;
     poi: Poi;
@@ -7426,6 +7426,21 @@ export type IntelEntry = {
     system_id: string;
 };
 
+export type IntelMineGroup = {
+    /**
+     * Mines of this type the reading found.
+     */
+    count: number;
+    /**
+     * Ammo item the mines were made from.
+     */
+    mine_type: string;
+    /**
+     * How many of count your faction placed. Omitted when none.
+     */
+    ours?: number;
+};
+
 export type IntelPoi = {
     /**
      * Station base ID at this POI. Omitted when the POI has no station.
@@ -7455,6 +7470,14 @@ export type IntelPoi = {
      * POI ID. Always a real POI of this system: a submission drops any ID that is not on the submitter's charts.
      */
     id: string;
+    /**
+     * Mines at this POI as last read, by type. Omitted when the reading found none or no member has read this POI's mines.
+     */
+    mines?: Array<IntelMineGroup>;
+    /**
+     * Game tick at which a faction member's ship read this POI's mines. Omitted when no member's ship has: a hand-submitted mines list is unverified.
+     */
+    mines_read_at_tick?: number;
     /**
      * POI display name.
      */
@@ -7547,6 +7570,10 @@ export type ItemEffect = {
     ammo?: AmmoStats;
     amount?: number;
     duration?: number;
+    /**
+     * What a mine does once placed. Present only on mine items.
+     */
+    mine?: MineStats;
     /**
      * Magnitude of the consumable's additional effect. Read together with secondary_stat.
      */
@@ -7832,6 +7859,10 @@ export type JumpResponse = {
      * Display name of the system you left.
      */
     from_system: string;
+    /**
+     * Mines at the arrival POI that your ship can see, grouped by type, as get_poi lists them. Omitted when you see none.
+     */
+    mines?: Array<VisibleMineGroup>;
     /**
      * Navigation skill XP for the jump: 3 for every system-to-system jump.
      */
@@ -8307,6 +8338,45 @@ export type MineResponse = ({
 } & MiningYieldPayload) | ({
     kind: 'filtered';
 } & MineFilteredResponse);
+
+export type MineStats = {
+    /**
+     * Percent chance per battle tick that the mine goes off, before the target's scan power lowers it.
+     */
+    chance_pct: number;
+    /**
+     * Mine scan power a ship needs to see and clear the mine. 0 means every ship sees it.
+     */
+    concealment: number;
+    /**
+     * Blast damage before the damage type's modifier. A near miss deals 20% to 50% of it.
+     */
+    damage: number;
+    /**
+     * Damage type of the blast.
+     */
+    damage_type: string;
+    /**
+     * Most hull damage one blast deals. Omitted when hull damage is not capped.
+     */
+    hull_cap?: number;
+    /**
+     * Damage to each other ship hit by shrapnel. Omitted when the mine has no shrapnel.
+     */
+    shrapnel_damage?: number;
+    /**
+     * Most other ships in the target's battle zone that shrapnel hits. Omitted when the mine has no shrapnel.
+     */
+    shrapnel_targets?: number;
+    /**
+     * True when the mine hits the largest hull in the battle instead of a random ship.
+     */
+    tracking?: boolean;
+    /**
+     * Ticks the target's weapons stay offline after a hit. Omitted when the mine does not lock weapons.
+     */
+    weapon_lock_ticks?: number;
+};
 
 export type MiningConstants = {
     /**
@@ -15483,6 +15553,10 @@ export type TravelResponse = {
      */
     message?: string;
     /**
+     * Mines at the arrival POI that your ship can see, grouped by type, as get_poi lists them. Omitted when you see none.
+     */
+    mines?: Array<VisibleMineGroup>;
+    /**
      * Offline players at the arrival POI not listed individually because more than 10 players are there. 0 when every offline player is listed.
      */
     offline_collapsed: number;
@@ -16031,6 +16105,10 @@ export type V2Module = {
      */
     current_ammo?: number;
     /**
+     * True when the module is built into its hull: it cannot be uninstalled and never drops into a wreck. Omitted otherwise.
+     */
+    fixed?: boolean;
+    /**
      * Present only when ammo is loaded
      */
     loaded_ammo_id?: string;
@@ -16539,17 +16617,13 @@ export type ViewStorageResponse = {
 
 export type VisibleMineGroup = {
     /**
-     * Visible mines of this type and tier.
+     * Visible mines of this type.
      */
     count: number;
     /**
      * Ammo item the mines were made from.
      */
     mine_type: string;
-    /**
-     * Tier of the launcher that placed the mines.
-     */
-    tier: number;
     /**
      * How many of count you placed. Omitted when none.
      */
