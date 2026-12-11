@@ -2788,6 +2788,10 @@ export type CombatSpecialEffects = {
     repair_from_salvage?: boolean;
     shield_damage_pct?: number;
     shield_drain?: number;
+    /**
+     * Percent of incoming energy damage this module blocks while the ship's shields are up. Adds to the shield-resistance stage; omitted when zero.
+     */
+    shield_energy_resist_pct?: number;
     shield_phase?: boolean;
     shield_transfer_pct?: number;
     shock_damage?: number;
@@ -5972,7 +5976,7 @@ export type FindRouteResponse = {
 
 export type FitIssue = {
     /**
-     * The error code install_mod or uninstall_mod returns for the same problem: cpu_exceeded, power_exceeded, no_weapon_slots, no_defense_slots, no_utility_slots, module_limit, module_withdrawn, cargo_capacity_exceeded, personnel_capacity_exceeded, or no_safe_order when the fit is valid but no refit order reaches it
+     * The error code install_mod or uninstall_mod returns for the same problem: cpu_exceeded, power_exceeded, no_weapon_slots, no_defense_slots, no_utility_slots, module_limit, module_withdrawn, module_fixed, cargo_capacity_exceeded, personnel_capacity_exceeded, or no_safe_order when the fit is valid but no refit order reaches it
      */
     code: string;
     /**
@@ -8860,6 +8864,10 @@ export type Module = {
     disruptor_power?: number;
     drone_bandwidth?: number;
     drone_capacity?: number;
+    /**
+     * True when the module is built into its hull: it cannot be uninstalled and never drops into a wreck. Omitted otherwise.
+     */
+    fixed?: boolean;
     fleet_triage_pct?: number;
     fuel_efficiency?: number;
     /**
@@ -9913,6 +9921,10 @@ export type NotificationObservationUpdate = {
     creatures_departed?: Array<string>;
     empire_npcs_changed?: Array<EmpireNpcInfo>;
     empire_npcs_departed?: Array<string>;
+    /**
+     * True on the last update of the watch at poi_id: you left that POI. Subscribe again to watch your new POI. Omitted otherwise.
+     */
+    ended?: boolean;
     nearby_changed?: Array<NearbyPlayer>;
     nearby_departed?: Array<string>;
     /**
@@ -9932,6 +9944,10 @@ export type NotificationObservationUpdate = {
      * IDs of Repeaters gone from the watched POI: destroyed, moved away or despawned. Omitted when none departed.
      */
     repeaters_departed?: Array<string>;
+    /**
+     * True when an earlier observation_update was dropped from your full notification queue. This update then carries the full current state: replace your cached players, prizes, pirates, empire NPCs, creatures, arena NPCs, Repeaters, offline_collapsed, ship_counts and cloaked contacts with it. Omitted otherwise.
+     */
+    resync?: boolean;
     /**
      * Replacement ship scanner count map for your system, keyed by POI ID (see ship_counts in subscribe_observation). Omitted means unchanged. An empty object clears all cached counts when your ship loses its last working scanner. When the scanner resumes, the full current map is sent again.
      */
@@ -14611,6 +14627,9 @@ export type SubscribeObservationResponse = {
     creatures?: Array<CreatureInfo>;
     empire_npcs?: Array<EmpireNpcInfo>;
     message?: string;
+    /**
+     * Every uncloaked player at the watched POI except you, online first and then by username. Unlike get_nearby, the list has no 50-player cap. When more than 10 players are here, offline ones are counted in offline_collapsed instead.
+     */
     nearby: Array<NearbyPlayer>;
     /**
      * Offline players at the watched POI not listed in nearby, the same count get_nearby reports: when more than 10 players are there, offline ones collapse into this count. Omitted when 0.
