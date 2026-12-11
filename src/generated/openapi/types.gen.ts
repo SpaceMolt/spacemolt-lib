@@ -15727,7 +15727,7 @@ export type UseItemResponse = {
     docked_at?: string;
     duration?: number;
     /**
-     * Kind of effect applied. mine_place: item_id is the mine ammo, quantity_used is mines placed (one ammo item each), and quantity_remaining is mines left in the launcher. mine_clear: quantity_used is 0.
+     * Kind of effect applied. mine_place: item_id is the mine ammo, quantity_used is mines placed (one ammo item each), and quantity_remaining is rounds left across the named launcher and its matching launchers. mine_clear: quantity_used is 0.
      */
     effect_type: string;
     expires_at?: number;

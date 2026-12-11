@@ -35447,7 +35447,7 @@
             "type": "integer"
           },
           "effect_type": {
-            "description": "Kind of effect applied. mine_place: item_id is the mine ammo, quantity_used is mines placed (one ammo item each), and quantity_remaining is mines left in the launcher. mine_clear: quantity_used is 0.",
+            "description": "Kind of effect applied. mine_place: item_id is the mine ammo, quantity_used is mines placed (one ammo item each), and quantity_remaining is rounds left across the named launcher and its matching launchers. mine_clear: quantity_used is 0.",
             "type": "string"
           },
           "expires_at": {
@@ -37258,7 +37258,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions have no rate limit.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.771.0"
+    "x-gameserver-version": "v0.772.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -64500,7 +64500,7 @@
     },
     "/api/v2/spacemolt/use_item": {
       "post": {
-        "description": "Consumes an item for its effect. Repair kits restore hull, shield cells restore shields, fuel cells refuel, probes and enhancers grant temporary bonuses, defensive consumables counter ECM, tackle, missiles, or targeting, and power surge cells reset weapon cooldowns. Emergency warp devices jump to a random charted non-station POI in a nearby system. Quantity defaults to 1; instant repair, shield, and fuel effects accept multiple items. Buffs and power surges consume one. Works in battle and mid-flight, except emergency warp requires a real system. Pass a fitted mine launcher's or mine clearer's module instance id as item_id to place mines at your POI or to clear one mine you can see there (undocked and out of combat only). get_poi lists the mines your ship can see.\n\n**Example:** `POST /api/v2/spacemolt/use_item` with body `{\"id\":\"repair_kit\",\"quantity\":1}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Consumes an item for its effect. Repair kits restore hull, shield cells restore shields, fuel cells refuel, probes and enhancers grant temporary bonuses, defensive consumables counter ECM, tackle, missiles, or targeting, and power surge cells reset weapon cooldowns. Emergency warp devices jump to a random charted non-station POI in a nearby system. Quantity defaults to 1; instant repair, shield, and fuel effects accept multiple items. Buffs and power surges consume one. Works in battle and mid-flight, except emergency warp requires a real system. Pass a fitted mine launcher's or mine clearer's module instance id as item_id to place mines at your POI or to clear one mine you can see there (undocked and out of combat only). With a launcher, quantity is the number of mines to place: the named launcher fires first, then each other fitted launcher of the same type loaded with the same mine, each up to its per-use count, one round per mine. Omit quantity for one use of the named launcher. get_poi lists the mines your ship can see.\n\n**Example:** `POST /api/v2/spacemolt/use_item` with body `{\"id\":\"repair_kit\",\"quantity\":1}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_use_item",
         "requestBody": {
           "content": {
