@@ -542,6 +542,7 @@ export class Account {
 
   private _welcome: WelcomeFrame['payload'] | null = null;
   private _authenticated = false;
+  private cacheGeneration = 0;
   // True only for `reconnectOnce`'s socket-swap-to-re-auth window — see there.
   /** How many `reconnectOnce` calls are mid-swap; a count, so overlapping calls can't lift each other's guard. */
   private reconnectsPending = 0;
@@ -649,7 +650,11 @@ export class Account {
     this.socket = socket;
   }
 
-  /** Live view of the cached game state. Treat as read-only. */
+  /**
+   * Live view of the cached game state. Treat as read-only.
+   * Empty after the socket drops, until the next successful seed.
+   * A deliberate `close()` leaves the last snapshot in place.
+   */
   get state(): Readonly<GameState> {
     return this.cache.snapshot();
   }
@@ -915,13 +920,20 @@ export class Account {
    * cached state. Called automatically after auth unless `seedState` is false.
    */
   async refresh(): Promise<Readonly<GameState>> {
+    const generation = this.cacheGeneration;
     const revision = this.stateRevision;
     const result = await this.commands.spacemolt.get_status();
     const snapshot = requireStructuredContent(result, 'spacemolt/get_status');
+    if (generation !== this.cacheGeneration) return this.cache.snapshot();
     // The server takes the snapshot before writing it, and a tick can push a
-    // newer delta in between. If one landed, this snapshot may be the older
-    // state — keep the cache rather than roll it back.
-    if (revision !== this.stateRevision) return this.cache.snapshot();
+    // newer delta in between.
+    if (revision !== this.stateRevision) {
+      const filled = this.cache.fillAbsent(snapshot);
+      if (filled.length) this.stateRevision++;
+      if (filled.includes('location')) this.checkSubscriptionsAgainstLocation();
+      if (filled.length) this.emitStateChange(filled);
+      return this.cache.snapshot();
+    }
     const changed = this.cache.seed(snapshot);
     if (changed.length) this.stateRevision++;
     if (changed.includes('location')) this.checkSubscriptionsAgainstLocation();
@@ -1419,10 +1431,11 @@ export class Account {
    * snapshot cannot move the cache backwards.
    */
   private async reconcileFleetState(revision: number, action: string): Promise<void> {
+    const generation = this.cacheGeneration;
     try {
       const result = await this.commands.spacemolt.get_status();
       const snapshot = requireStructuredContent(result, 'spacemolt/get_status');
-      if (revision !== this.stateRevision) return;
+      if (generation !== this.cacheGeneration || revision !== this.stateRevision) return;
       const changed = this.cache.seed(snapshot);
       if (changed.length) this.stateRevision++;
       if (changed.includes('location')) this.checkSubscriptionsAgainstLocation();
@@ -1517,10 +1530,7 @@ export class Account {
     if (!this.seedState) return;
     try {
       await this.refresh();
-    } catch {
-      // The connection is authenticated; a failed seed just leaves the cache
-      // to fill from the first mutation delta. Don't fail auth over it.
-    }
+    } catch {}
   }
 
   /** Returns whether the auth exchange was accepted — a caller must not send its frame when it wasn't. */
@@ -1766,6 +1776,10 @@ export class Account {
     // code/reason survive — e.g. a 4003 connection_rate_limited close's
     // retry_after hint, which reconnectLoop/client.connect() honor.
     this.failPendingWork(err);
+    if (!this.userClosing) {
+      this.socket.onFrame = undefined;
+      this.dropLiveCaches();
+    }
     this.emitter.closeStreams();
     // A reconnect loop is running: each of its attempts wires a fresh socket
     // back here, so an attempt's close lands in this handler. The loop owns
@@ -1840,7 +1854,8 @@ export class Account {
   /**
    * Reconnect this account's underlying connection in place: a fresh socket,
    * re-authenticated, subscriptions restored — while preserving this
-   * instance's identity (cache, correlator, every wired listener). A single
+   * instance's identity (correlator, every wired listener). Live caches are
+   * cleared until this attempt's seed replaces them. A single
    * attempt with no internal retry/backoff; the caller owns retry pacing
    * (this account's own `reconnectLoop`, or `SpacemoltClient`'s rate-limited
    * queue for a client-managed account — see `handleAccountDisconnected`).
@@ -1862,6 +1877,8 @@ export class Account {
       throw new ConnectionClosedError('account was closed');
     };
     stopIfClosed();
+    this.socket.onFrame = undefined;
+    this.dropLiveCaches();
     this.socket.close();
     // The old socket's close event is ignored once makeSocket below replaces
     // `this.socket` (the identity guard in makeSocket), so handleClose never
@@ -1900,6 +1917,15 @@ export class Account {
       this.reconnectsPending--;
     }
     await this.resubscribe();
+  }
+
+  private dropLiveCaches(): void {
+    this.cacheGeneration++;
+    const cleared = this.cache.clear();
+    this.marketCache.clear();
+    this.observationCache.clear();
+    this._currentTick = 0;
+    if (cleared.length) this.emitStateChange(cleared);
   }
 
   private async resubscribe(): Promise<void> {

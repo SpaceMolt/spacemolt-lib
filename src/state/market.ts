@@ -64,4 +64,8 @@ export class MarketCache {
   drop(baseId: string): void {
     this.books.delete(baseId);
   }
+
+  clear(): void {
+    this.books.clear();
+  }
 }
