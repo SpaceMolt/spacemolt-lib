@@ -227,6 +227,145 @@ test('reconnect keeps a newer delta and fills the rest from the new snapshot', a
   expect(account.currentTick).toBe(4);
 });
 
+test('an arrived push racing the reseed ends at the arrival POI', async () => {
+  const { factory, sockets } = mockFactory();
+  const account = new Account({
+    url: 'ws://m/ws/v2',
+    webSocketFactory: factory,
+    credentials: () => ({ kind: 'login', username: 'Nova', password: 'pw' }),
+  });
+  const connectP = account.connect();
+  const socket = requireValue(sockets[0], 'expected socket to be created synchronously');
+  socket.serverSend({ type: 'welcome', payload: { ...welcomePayload(), current_tick: 100 } });
+  await connectP;
+  socket.onClientSend = (frame, s) => {
+    if (frame.action === 'login') {
+      s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+    } else if (frame.action === 'get_status') {
+      s.serverSend({
+        type: 'result',
+        request_id: frame.request_id,
+        payload: { result: 'ok', structuredContent: SNAPSHOT },
+      });
+    }
+  };
+  await account.login({ username: 'Nova', password: 'pw' });
+
+  socket.close(1006, 'abnormal');
+
+  const reconnectP = account.reconnectOnce();
+  const next = requireValue(sockets[1], 'expected the reconnect socket');
+  let reseedId: string | undefined;
+  let reconcileId: string | undefined;
+  next.onClientSend = (frame, s) => {
+    if (frame.action === 'login') {
+      s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+      return;
+    }
+    if (frame.action !== 'get_status') return;
+    if (reseedId === undefined) {
+      reseedId = frame.request_id;
+      s.serverSend({
+        type: 'ok',
+        payload: { action: 'arrived', poi: 'Sol Asteroid Belt', poi_id: 'sol_belt' },
+      });
+      s.serverSend({
+        type: 'result',
+        request_id: reseedId,
+        payload: { result: 'ok', structuredContent: SNAPSHOT },
+      });
+      return;
+    }
+    reconcileId = frame.request_id;
+  };
+  next.serverSend({ type: 'welcome', payload: { ...welcomePayload(), current_tick: 3 } });
+  await reconnectP;
+  next.serverSend({
+    type: 'result',
+    request_id: requireValue(reconcileId, 'expected the reconcile get_status'),
+    payload: {
+      result: 'ok',
+      structuredContent: {
+        ...SNAPSHOT,
+        location: { ...SNAPSHOT.location, poi_id: 'sol_belt' },
+      },
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(account.location?.poi_id).toBe('sol_belt');
+});
+
+test('a travel push racing the reseed ends in transit', async () => {
+  const { factory, sockets } = mockFactory();
+  const account = new Account({
+    url: 'ws://m/ws/v2',
+    webSocketFactory: factory,
+    credentials: () => ({ kind: 'login', username: 'Nova', password: 'pw' }),
+  });
+  const connectP = account.connect();
+  const socket = requireValue(sockets[0], 'expected socket to be created synchronously');
+  socket.serverSend({ type: 'welcome', payload: { ...welcomePayload(), current_tick: 100 } });
+  await connectP;
+  socket.onClientSend = (frame, s) => {
+    if (frame.action === 'login') {
+      s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+    } else if (frame.action === 'get_status') {
+      s.serverSend({
+        type: 'result',
+        request_id: frame.request_id,
+        payload: { result: 'ok', structuredContent: SNAPSHOT },
+      });
+    }
+  };
+  await account.login({ username: 'Nova', password: 'pw' });
+
+  socket.close(1006, 'abnormal');
+
+  const reconnectP = account.reconnectOnce();
+  const next = requireValue(sockets[1], 'expected the reconnect socket');
+  let reseedId: string | undefined;
+  let reconcileId: string | undefined;
+  next.onClientSend = (frame, s) => {
+    if (frame.action === 'login') {
+      s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+      return;
+    }
+    if (frame.action !== 'get_status') return;
+    if (reseedId === undefined) {
+      reseedId = frame.request_id;
+      s.serverSend({
+        type: 'ok',
+        payload: { action: 'travel', destination: 'earth_orbital_yard', arrival_tick: 42 },
+      });
+      s.serverSend({
+        type: 'result',
+        request_id: reseedId,
+        payload: { result: 'ok', structuredContent: SNAPSHOT },
+      });
+      return;
+    }
+    reconcileId = frame.request_id;
+  };
+  next.serverSend({ type: 'welcome', payload: { ...welcomePayload(), current_tick: 3 } });
+  await reconnectP;
+  next.serverSend({
+    type: 'result',
+    request_id: requireValue(reconcileId, 'expected the reconcile get_status'),
+    payload: {
+      result: 'ok',
+      structuredContent: {
+        ...SNAPSHOT,
+        location: { ...SNAPSHOT.location, in_transit: true },
+      },
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(account.location?.in_transit).toBe(true);
+  expect(next.sent.filter((frame) => frame.action === 'get_status')).toHaveLength(2);
+});
+
 test('refresh rejects a get_status response without structured content', async () => {
   const { factory, sockets } = mockFactory();
   const account = new Account({ url: 'ws://m/ws/v2', webSocketFactory: factory, seedState: false });
@@ -494,6 +633,24 @@ test('fleet travel can establish its system when initial state seeding is disabl
 
   expect(account.location?.system_id).toBe('sol');
   expect(account.location?.poi_id).toBe('sol_belt');
+});
+
+test('a travel push does not reconcile when initial state seeding is disabled', async () => {
+  const { factory, sockets } = mockFactory();
+  const account = new Account({ url: 'ws://m/ws/v2', webSocketFactory: factory, seedState: false });
+  const connectP = account.connect();
+  const socket = requireValue(sockets[0], 'expected socket to be created synchronously');
+  socket.serverSend({ type: 'welcome', payload: welcomePayload() });
+  await connectP;
+
+  socket.serverSend({
+    type: 'ok',
+    payload: { action: 'travel', destination: 'earth_orbital_yard', arrival_tick: 42 },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(socket.sent.some((frame) => frame.action === 'get_status')).toBe(false);
+  expect(account.location).toBeUndefined();
 });
 
 test('malformed fleet movement pushes do not erase a valid location', async () => {

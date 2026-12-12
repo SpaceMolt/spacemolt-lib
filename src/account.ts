@@ -725,7 +725,9 @@ export class Account {
    * Highest game tick observed on this connection — from `welcome`
    * (`current_tick`) and every subsequent tick-bearing frame (`action_result`,
    * `action_error`, and push notifications that carry a numeric `tick`).
-   * 0 until the welcome arrives. There is no per-tick server push; between
+   * 0 until the welcome arrives. After an unexpected drop this is 0 again
+   * while `welcome` still holds the previous handshake, until the next
+   * `open()`. There is no per-tick server push; between
    * observations, extrapolate with `welcome.tick_rate` if needed.
    */
   get currentTick(): number {
@@ -929,7 +931,6 @@ export class Account {
     // newer delta in between.
     if (revision !== this.stateRevision) {
       const filled = this.cache.fillAbsent(snapshot);
-      if (filled.length) this.stateRevision++;
       if (filled.includes('location')) this.checkSubscriptionsAgainstLocation();
       if (filled.length) this.emitStateChange(filled);
       return this.cache.snapshot();
@@ -1317,11 +1318,15 @@ export class Account {
    * server holds one `action_result` back for the arrival so it can settle the
    * mutation on the same `request_id`, and sends this push in the meantime.
    * Everything the departure changed is either on the push or implied by it,
-   * so these patch and stop — the one field they cannot carry is `ship.fuel`,
-   * which the arrival delta corrects a transit later. **Fleet follower
+   * so these patch and stop when `patchSection` writes `location` — the one
+   * field they cannot carry is `ship.fuel`, which the arrival delta corrects
+   * a transit later. The exception is an empty `location`: `patchSection`
+   * returns nothing, and when `seedState` is on, that path starts one
+   * `get_status` rather than leaving the section absent. **Fleet follower
    * arrival** is the other kind: a follower never submitted the mutation, so
    * on a server that cannot tell their connection speaks v2 there is no delta
-   * at all, and only then is a reconcile worth its round trip.
+   * at all, and that arrival reconciles. The empty-location `get_status`
+   * above is a separate case, not one this sentence excludes.
    *
    * These pushes carry only the few fields the movement itself changed, so
    * they go through `patchSection` — unlike a server delta, which always
@@ -1412,6 +1417,7 @@ export class Account {
         return;
     }
 
+    if (!changed.length && this.seedState) reconcile = true;
     const revision = ++this.stateRevision;
     if (changed.includes('location')) this.checkSubscriptionsAgainstLocation();
     if (changed.length) this.emitStateChange(changed);
@@ -1424,8 +1430,10 @@ export class Account {
    * An arrival push carries the destination's name and little else, so the
    * system-, POI- and presence-scoped fields it invalidates have nothing to
    * refill them and no formula to derive them. This is the one movement gap a
-   * round trip is the only answer to, and only on a server that does not send
-   * followers a delta — a current one does, and these branches never run.
+   * round trip is the only answer to on a server that does not send followers
+   * a delta — a current one does. That does not cover an empty `location`:
+   * when a movement push finds the section missing and `seedState` is on,
+   * the patch wrote nothing, and this snapshot is what fills it.
    *
    * A newer movement push invalidates an older in-flight query so a delayed
    * snapshot cannot move the cache backwards.
@@ -1530,7 +1538,10 @@ export class Account {
     if (!this.seedState) return;
     try {
       await this.refresh();
-    } catch {}
+    } catch {
+      // The connection is authenticated; a failed seed just leaves the cache
+      // to fill from the first mutation delta. Don't fail auth over it.
+    }
   }
 
   /** Returns whether the auth exchange was accepted — a caller must not send its frame when it wasn't. */
