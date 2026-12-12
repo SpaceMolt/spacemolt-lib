@@ -45,6 +45,29 @@ export class StateCache {
   }
 
   /**
+   * Copy sections this cache does not have. A delta that landed during
+   * `get_status` keeps the sections it already replaced.
+   */
+  fillAbsent(snapshot: V2GameState): StateSection[] {
+    const filled: StateSection[] = [];
+    for (const section of STATE_SECTIONS) {
+      if (this.state[section] !== undefined) continue;
+      if (copySection(this.state, snapshot, section)) filled.push(section);
+    }
+    return filled;
+  }
+
+  /** Drop every section. Returns the sections that were present, in `STATE_SECTIONS` order. */
+  clear(): StateSection[] {
+    const cleared: StateSection[] = [];
+    for (const section of STATE_SECTIONS) {
+      if (this.state[section] !== undefined) cleared.push(section);
+    }
+    this.state = {};
+    return cleared;
+  }
+
+  /**
    * Apply a delta, replacing each present section. Returns the sections that
    * changed (in `STATE_SECTIONS` order).
    */

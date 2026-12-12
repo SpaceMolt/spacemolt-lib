@@ -135,7 +135,9 @@ reuse after its request timed out can settle on the wrong response.
 
 Seeded from `get_status` after auth and updated from the delta on every
 mutation outcome. The `gift_received`, `refueled_by` and `repaired_by` pushes
-also update credits, fuel and hull. Read it locally:
+also update credits, fuel and hull. An unexpected disconnect clears the state,
+market, and observation caches and resets `currentTick`. Reads stay empty until
+the next seed. `close()` keeps the last snapshot. Read it locally:
 
 ```ts
 // the 9 sections: player, ship, modules, cargo, location, missions, queue, skills, prize_recoveries

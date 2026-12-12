@@ -80,7 +80,9 @@ const route = await account.commands.spacemolt.find_route({ id: 'sol' }); // que
 ## Read state locally; react to events
 
 State is cached locally (seeded after auth, updated from every mutation delta
-and server push) — read it without a round-trip:
+and server push). Read it without a round-trip. After the socket drops, those
+reads are empty until the next seed. A deliberate `close()` returns the last
+snapshot.
 
 ```ts
 account.credits, account.ship, account.location, account.cargo, account.skills;
