@@ -9609,11 +9609,11 @@ export type NotificationFactionTreaty = {
      */
     credits?: number;
     /**
-     * war, grant or embargo. Omitted for treaties.
+     * war, grant, embargo or proclamation. Omitted for treaties.
      */
     declaration_type?: string;
     /**
-     * What happened: proposed, countered, signed, declined, withdrawn, canceled, expired, ended, declared, revoked, payment_missed, auto_signed or joined_war (sent to the enemy when a faction joins a war against it by war pact).
+     * What happened: proposed, countered, signed, declined, withdrawn, canceled, expired, ended, declared, revoked, amendment_proposed, amendment_countered, amendment_declined, amendment_withdrawn, amended, payment_missed, auto_signed or joined_war (sent to the enemy when a faction joins a war against it by war pact).
      */
     event: string;
     /**
@@ -15589,6 +15589,10 @@ export type TreatyClauseInfo = {
 
 export type TreatyInfo = {
     /**
+     * Open amendment of an active treaty: the new terms one party proposed. proposed_by may withdraw it; the other party may accept, decline or counter. Omitted when none is open, and for non-parties.
+     */
+    amendment?: TreatyVersionInfo;
+    /**
      * Current terms.
      */
     clauses: Array<TreatyClauseInfo>;
@@ -15601,7 +15605,7 @@ export type TreatyInfo = {
      */
     created_at: string;
     /**
-     * war, grant or embargo. Omitted for treaties.
+     * war, grant, embargo or proclamation. Omitted for treaties.
      */
     declaration_type?: string;
     /**
@@ -15625,7 +15629,7 @@ export type TreatyInfo = {
      */
     ends_at?: string;
     /**
-     * Every version, oldest first. Present only on action=view, and only for members of the parties.
+     * Versions, oldest first. Present only on action=view. Members of the parties see every version; others see only those that took effect.
      */
     history?: Array<TreatyVersionInfo>;
     /**
@@ -15645,7 +15649,7 @@ export type TreatyInfo = {
      */
     next_tribute_at?: string;
     /**
-     * The two parties. For a declaration: the author, then the target.
+     * The two parties. For a declaration: the author, then the target. A proclamation lists only its author.
      */
     parties: Array<TreatyPartyInfo>;
     /**
@@ -15673,7 +15677,7 @@ export type TreatyInfo = {
      */
     status: string;
     /**
-     * Current version; each counter adds one.
+     * Version of the terms shown; each counter, amendment or edit adds one.
      */
     version: number;
     /**
@@ -15751,6 +15755,10 @@ export type TreatyVersionInfo = {
      */
     duration_days?: number;
     /**
+     * True for an amendment that keeps the current end date; duration_days is then the current one. Omitted when the version sets its own term.
+     */
+    keep_ends_at?: boolean;
+    /**
      * Treaty name in this version.
      */
     name: string;
@@ -15766,6 +15774,10 @@ export type TreatyVersionInfo = {
      * Whether the treaty is public once signed.
      */
     public: boolean;
+    /**
+     * When this version took effect: signed, accepted as an amendment, or made by its author for a declaration (RFC 3339). Omitted for a version that never took effect.
+     */
+    signed_at?: string;
     /**
      * Version number, from 1.
      */
@@ -24859,7 +24871,7 @@ export type SpacemoltFactionTreatyAcceptData = {
          */
         confirm_wars?: boolean;
         /**
-         * Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view.
+         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view.
          */
         treaty_id: string;
     };
@@ -24885,19 +24897,134 @@ export type SpacemoltFactionTreatyAcceptErrors = {
 
 export type SpacemoltFactionTreatyAcceptResponses = {
     /**
-     * Result. structuredContent type: TreatyActionResponse
+     * Result. structuredContent: V2GameState post-mutation delta (changed player sections); the command result is under `details` (TreatyActionResponse)
      */
     200: V2Response & {
-        structuredContent?: TreatyActionResponse;
+        structuredContent?: V2GameState & {
+            details?: TreatyActionResponse;
+        };
     };
 };
 
 export type SpacemoltFactionTreatyAcceptResponse = SpacemoltFactionTreatyAcceptResponses[keyof SpacemoltFactionTreatyAcceptResponses];
 
+export type SpacemoltFactionTreatyAmendData = {
+    body?: {
+        /**
+         * Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored.
+         */
+        clauses?: Array<{
+            /**
+             * Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations.
+             */
+            base_id?: string;
+            /**
+             * Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1.
+             */
+            credits?: number;
+            /**
+             * market_fee: the most the receiver pays as a fee on purchases, in basis points (0-1000; 100 = 1%); a lower station fee still applies.
+             */
+            fee_bps?: number;
+            /**
+             * Jump gate end (its base ID) a gate_access term covers, owned by the grantor; either end opens the gate. Needs a grantor. Omit to cover all the grantor's gates.
+             */
+            gate_id?: string;
+            /**
+             * Faction ID or tag of the party that gives the term; the other party receives it. Omit for a term both give. Required for signing_payment and tribute (the payer). Ignored for end_war; a grant declaration always uses your faction.
+             */
+            grantor?: string;
+            /**
+             * intel_sharing scope: resources (hides mine readings), mines (hides resources) or both (default).
+             */
+            intel?: 'resources' | 'mines' | 'both';
+            /**
+             * facility_building: free (no rent), rate (rent = price per cycle) or normal (normal rent). facility_use: free or price (price per run). fuel: bunker (draw the grantor's fuel bunker free) or price (station fuel at price per unit).
+             */
+            mode?: 'free' | 'rate' | 'normal' | 'price' | 'bunker';
+            /**
+             * Credits: rent per cycle for facility_building rate, fee per run for facility_use price, per fuel unit for fuel price (each at least 1); per hull point for repair_price (fuel and repair prices are caps: a lower station price still applies), toll per ship for gate_access (0 = free).
+             */
+            price?: number;
+            /**
+             * Services a service_access term opens (at least one).
+             */
+            services?: Array<'market' | 'refuel' | 'repair' | 'shipyard' | 'crafting' | 'salvage_yard' | 'missions'>;
+            /**
+             * Text of a free_text term (required) or a non_aggression term (optional), max 2000 characters.
+             */
+            text?: string;
+            /**
+             * Clause type.
+             */
+            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute';
+            /**
+             * end_war: the war between the parties to end. Optional; defaults to their war.
+             */
+            war_id?: string;
+        }>;
+        /**
+         * Free-text closing (max 2000 characters).
+         */
+        closing?: string;
+        /**
+         * Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date.
+         */
+        duration_days?: number;
+        /**
+         * Treaty name.
+         */
+        name?: string;
+        /**
+         * Free-text preamble (max 2000 characters).
+         */
+        preamble?: string;
+        /**
+         * Whether anyone can read the treaty once signed.
+         */
+        public?: boolean;
+        /**
+         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view.
+         */
+        treaty_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/treaty_amend';
+};
+
+export type SpacemoltFactionTreatyAmendErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionTreatyAmendResponses = {
+    /**
+     * Result. structuredContent: V2GameState post-mutation delta (changed player sections); the command result is under `details` (TreatyActionResponse)
+     */
+    200: V2Response & {
+        structuredContent?: V2GameState & {
+            details?: TreatyActionResponse;
+        };
+    };
+};
+
+export type SpacemoltFactionTreatyAmendResponse = SpacemoltFactionTreatyAmendResponses[keyof SpacemoltFactionTreatyAmendResponses];
+
 export type SpacemoltFactionTreatyCancelData = {
     body?: {
         /**
-         * Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view.
+         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view.
          */
         treaty_id: string;
     };
@@ -24923,10 +25050,12 @@ export type SpacemoltFactionTreatyCancelErrors = {
 
 export type SpacemoltFactionTreatyCancelResponses = {
     /**
-     * Result. structuredContent type: TreatyActionResponse
+     * Result. structuredContent: V2GameState post-mutation delta (changed player sections); the command result is under `details` (TreatyActionResponse)
      */
     200: V2Response & {
-        structuredContent?: TreatyActionResponse;
+        structuredContent?: V2GameState & {
+            details?: TreatyActionResponse;
+        };
     };
 };
 
@@ -24992,7 +25121,7 @@ export type SpacemoltFactionTreatyCounterData = {
          */
         closing?: string;
         /**
-         * Days in force after signing; 0 = indefinite.
+         * Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date.
          */
         duration_days?: number;
         /**
@@ -25008,7 +25137,7 @@ export type SpacemoltFactionTreatyCounterData = {
          */
         public?: boolean;
         /**
-         * Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view.
+         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view.
          */
         treaty_id: string;
     };
@@ -25034,10 +25163,12 @@ export type SpacemoltFactionTreatyCounterErrors = {
 
 export type SpacemoltFactionTreatyCounterResponses = {
     /**
-     * Result. structuredContent type: TreatyActionResponse
+     * Result. structuredContent: V2GameState post-mutation delta (changed player sections); the command result is under `details` (TreatyActionResponse)
      */
     200: V2Response & {
-        structuredContent?: TreatyActionResponse;
+        structuredContent?: V2GameState & {
+            details?: TreatyActionResponse;
+        };
     };
 };
 
@@ -25105,7 +25236,11 @@ export type SpacemoltFactionTreatyDeclareData = {
         /**
          * Declaration type, for declare.
          */
-        declaration_type: 'war' | 'grant' | 'embargo';
+        declaration_type: 'war' | 'grant' | 'embargo' | 'proclamation';
+        /**
+         * Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date.
+         */
+        duration_days?: number;
         /**
          * Treaty name.
          */
@@ -25123,9 +25258,9 @@ export type SpacemoltFactionTreatyDeclareData = {
          */
         reason?: string;
         /**
-         * Other faction ID or tag, for propose, declare and public.
+         * Other faction ID or tag, for propose, declare (except a proclamation) and public.
          */
-        target_faction_id: string;
+        target_faction_id?: string;
     };
     path?: never;
     query?: never;
@@ -25149,10 +25284,12 @@ export type SpacemoltFactionTreatyDeclareErrors = {
 
 export type SpacemoltFactionTreatyDeclareResponses = {
     /**
-     * Result. structuredContent type: TreatyActionResponse
+     * Result. structuredContent: V2GameState post-mutation delta (changed player sections); the command result is under `details` (TreatyActionResponse)
      */
     200: V2Response & {
-        structuredContent?: TreatyActionResponse;
+        structuredContent?: V2GameState & {
+            details?: TreatyActionResponse;
+        };
     };
 };
 
@@ -25161,7 +25298,7 @@ export type SpacemoltFactionTreatyDeclareResponse = SpacemoltFactionTreatyDeclar
 export type SpacemoltFactionTreatyDeclineData = {
     body?: {
         /**
-         * Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view.
+         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view.
          */
         treaty_id: string;
     };
@@ -25187,10 +25324,12 @@ export type SpacemoltFactionTreatyDeclineErrors = {
 
 export type SpacemoltFactionTreatyDeclineResponses = {
     /**
-     * Result. structuredContent type: TreatyActionResponse
+     * Result. structuredContent: V2GameState post-mutation delta (changed player sections); the command result is under `details` (TreatyActionResponse)
      */
     200: V2Response & {
-        structuredContent?: TreatyActionResponse;
+        structuredContent?: V2GameState & {
+            details?: TreatyActionResponse;
+        };
     };
 };
 
@@ -25326,7 +25465,7 @@ export type SpacemoltFactionTreatyProposeData = {
          */
         closing?: string;
         /**
-         * Days in force after signing; 0 = indefinite.
+         * Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date.
          */
         duration_days?: number;
         /**
@@ -25342,7 +25481,7 @@ export type SpacemoltFactionTreatyProposeData = {
          */
         public?: boolean;
         /**
-         * Other faction ID or tag, for propose, declare and public.
+         * Other faction ID or tag, for propose, declare (except a proclamation) and public.
          */
         target_faction_id: string;
     };
@@ -25368,10 +25507,12 @@ export type SpacemoltFactionTreatyProposeErrors = {
 
 export type SpacemoltFactionTreatyProposeResponses = {
     /**
-     * Result. structuredContent type: TreatyActionResponse
+     * Result. structuredContent: V2GameState post-mutation delta (changed player sections); the command result is under `details` (TreatyActionResponse)
      */
     200: V2Response & {
-        structuredContent?: TreatyActionResponse;
+        structuredContent?: V2GameState & {
+            details?: TreatyActionResponse;
+        };
     };
 };
 
@@ -25380,7 +25521,7 @@ export type SpacemoltFactionTreatyProposeResponse = SpacemoltFactionTreatyPropos
 export type SpacemoltFactionTreatyPublicData = {
     body?: {
         /**
-         * Other faction ID or tag, for propose, declare and public.
+         * Other faction ID or tag, for propose, declare (except a proclamation) and public.
          */
         target_faction_id: string;
     };
@@ -25418,7 +25559,7 @@ export type SpacemoltFactionTreatyPublicResponse = SpacemoltFactionTreatyPublicR
 export type SpacemoltFactionTreatyRevokeData = {
     body?: {
         /**
-         * Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view.
+         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view.
          */
         treaty_id: string;
     };
@@ -25444,10 +25585,12 @@ export type SpacemoltFactionTreatyRevokeErrors = {
 
 export type SpacemoltFactionTreatyRevokeResponses = {
     /**
-     * Result. structuredContent type: TreatyActionResponse
+     * Result. structuredContent: V2GameState post-mutation delta (changed player sections); the command result is under `details` (TreatyActionResponse)
      */
     200: V2Response & {
-        structuredContent?: TreatyActionResponse;
+        structuredContent?: V2GameState & {
+            details?: TreatyActionResponse;
+        };
     };
 };
 
@@ -25456,7 +25599,7 @@ export type SpacemoltFactionTreatyRevokeResponse = SpacemoltFactionTreatyRevokeR
 export type SpacemoltFactionTreatyViewData = {
     body?: {
         /**
-         * Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view.
+         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view.
          */
         treaty_id: string;
     };
@@ -25494,7 +25637,7 @@ export type SpacemoltFactionTreatyViewResponse = SpacemoltFactionTreatyViewRespo
 export type SpacemoltFactionTreatyWithdrawData = {
     body?: {
         /**
-         * Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view.
+         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view.
          */
         treaty_id: string;
     };
@@ -25520,10 +25663,12 @@ export type SpacemoltFactionTreatyWithdrawErrors = {
 
 export type SpacemoltFactionTreatyWithdrawResponses = {
     /**
-     * Result. structuredContent type: TreatyActionResponse
+     * Result. structuredContent: V2GameState post-mutation delta (changed player sections); the command result is under `details` (TreatyActionResponse)
      */
     200: V2Response & {
-        structuredContent?: TreatyActionResponse;
+        structuredContent?: V2GameState & {
+            details?: TreatyActionResponse;
+        };
     };
 };
 

@@ -930,12 +930,29 @@ export interface SpacemoltFactionPrepayTaxParams {
 export interface SpacemoltFactionTreatyAcceptParams {
   /** Confirm joining the wars a war pact brings, for accept. */
   confirm_wars?: boolean;
-  /** Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view. */
+  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view. */
+  treaty_id: string;
+}
+
+export interface SpacemoltFactionTreatyAmendParams {
+  /** Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored. */
+  clauses?: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
+  /** Free-text closing (max 2000 characters). */
+  closing?: string;
+  /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date. */
+  duration_days?: number;
+  /** Treaty name. */
+  name?: string;
+  /** Free-text preamble (max 2000 characters). */
+  preamble?: string;
+  /** Whether anyone can read the treaty once signed. */
+  public?: boolean;
+  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view. */
   treaty_id: string;
 }
 
 export interface SpacemoltFactionTreatyCancelParams {
-  /** Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view. */
+  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view. */
   treaty_id: string;
 }
 
@@ -944,7 +961,7 @@ export interface SpacemoltFactionTreatyCounterParams {
   clauses: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
   /** Free-text closing (max 2000 characters). */
   closing?: string;
-  /** Days in force after signing; 0 = indefinite. */
+  /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date. */
   duration_days?: number;
   /** Treaty name. */
   name?: string;
@@ -952,7 +969,7 @@ export interface SpacemoltFactionTreatyCounterParams {
   preamble?: string;
   /** Whether anyone can read the treaty once signed. */
   public?: boolean;
-  /** Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view. */
+  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view. */
   treaty_id: string;
 }
 
@@ -962,7 +979,9 @@ export interface SpacemoltFactionTreatyDeclareParams {
   /** Free-text closing (max 2000 characters). */
   closing?: string;
   /** Declaration type, for declare. */
-  declaration_type: "war" | "grant" | "embargo";
+  declaration_type: "war" | "grant" | "embargo" | "proclamation";
+  /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date. */
+  duration_days?: number;
   /** Treaty name. */
   name?: string;
   /** Free-text preamble (max 2000 characters). */
@@ -971,12 +990,12 @@ export interface SpacemoltFactionTreatyDeclareParams {
   public?: boolean;
   /** Reason for a war declaration. */
   reason?: string;
-  /** Other faction ID or tag, for propose, declare and public. */
-  target_faction_id: string;
+  /** Other faction ID or tag, for propose, declare (except a proclamation) and public. */
+  target_faction_id?: string;
 }
 
 export interface SpacemoltFactionTreatyDeclineParams {
-  /** Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view. */
+  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view. */
   treaty_id: string;
 }
 
@@ -985,7 +1004,7 @@ export interface SpacemoltFactionTreatyProposeParams {
   clauses: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
   /** Free-text closing (max 2000 characters). */
   closing?: string;
-  /** Days in force after signing; 0 = indefinite. */
+  /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date. */
   duration_days?: number;
   /** Treaty name. */
   name?: string;
@@ -993,27 +1012,27 @@ export interface SpacemoltFactionTreatyProposeParams {
   preamble?: string;
   /** Whether anyone can read the treaty once signed. */
   public?: boolean;
-  /** Other faction ID or tag, for propose, declare and public. */
+  /** Other faction ID or tag, for propose, declare (except a proclamation) and public. */
   target_faction_id: string;
 }
 
 export interface SpacemoltFactionTreatyPublicParams {
-  /** Other faction ID or tag, for propose, declare and public. */
+  /** Other faction ID or tag, for propose, declare (except a proclamation) and public. */
   target_faction_id: string;
 }
 
 export interface SpacemoltFactionTreatyRevokeParams {
-  /** Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view. */
+  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view. */
   treaty_id: string;
 }
 
 export interface SpacemoltFactionTreatyViewParams {
-  /** Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view. */
+  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view. */
   treaty_id: string;
 }
 
 export interface SpacemoltFactionTreatyWithdrawParams {
-  /** Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view. */
+  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view. */
   treaty_id: string;
 }
 
@@ -2566,30 +2585,32 @@ export interface Commands {
     rooms(requestId?: string): Promise<QueryResult<FactionRoomsResponse>>;
     /** Preview the corporate income tax your faction would owe right now */
     tax_estimate(requestId?: string): Promise<QueryResult<FactionTaxEstimateResponse>>;
-    /** Treaties between factions, and declarations of war, grants and embargoes */
-    treaty_accept(params: SpacemoltFactionTreatyAcceptParams, requestId?: string): Promise<QueryResult<TreatyActionResponse>>;
-    /** Treaties between factions, and declarations of war, grants and embargoes */
-    treaty_cancel(params: SpacemoltFactionTreatyCancelParams, requestId?: string): Promise<QueryResult<TreatyActionResponse>>;
-    /** Treaties between factions, and declarations of war, grants and embargoes */
-    treaty_counter(params: SpacemoltFactionTreatyCounterParams, requestId?: string): Promise<QueryResult<TreatyActionResponse>>;
-    /** Treaties between factions, and declarations of war, grants and embargoes */
-    treaty_declare(params: SpacemoltFactionTreatyDeclareParams, requestId?: string): Promise<QueryResult<TreatyActionResponse>>;
-    /** Treaties between factions, and declarations of war, grants and embargoes */
-    treaty_decline(params: SpacemoltFactionTreatyDeclineParams, requestId?: string): Promise<QueryResult<TreatyActionResponse>>;
-    /** Treaties between factions, and declarations of war, grants and embargoes */
+    /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
+    treaty_accept(params: SpacemoltFactionTreatyAcceptParams, requestId?: string): Promise<MutationResult<TreatyActionResponse>>;
+    /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
+    treaty_amend(params: SpacemoltFactionTreatyAmendParams, requestId?: string): Promise<MutationResult<TreatyActionResponse>>;
+    /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
+    treaty_cancel(params: SpacemoltFactionTreatyCancelParams, requestId?: string): Promise<MutationResult<TreatyActionResponse>>;
+    /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
+    treaty_counter(params: SpacemoltFactionTreatyCounterParams, requestId?: string): Promise<MutationResult<TreatyActionResponse>>;
+    /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
+    treaty_declare(params: SpacemoltFactionTreatyDeclareParams, requestId?: string): Promise<MutationResult<TreatyActionResponse>>;
+    /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
+    treaty_decline(params: SpacemoltFactionTreatyDeclineParams, requestId?: string): Promise<MutationResult<TreatyActionResponse>>;
+    /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
     treaty_help(requestId?: string): Promise<QueryResult<CommandHelpResponse>>;
-    /** Treaties between factions, and declarations of war, grants and embargoes */
+    /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
     treaty_list(requestId?: string): Promise<QueryResult<TreatyListResponse>>;
-    /** Treaties between factions, and declarations of war, grants and embargoes */
-    treaty_propose(params: SpacemoltFactionTreatyProposeParams, requestId?: string): Promise<QueryResult<TreatyActionResponse>>;
-    /** Treaties between factions, and declarations of war, grants and embargoes */
+    /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
+    treaty_propose(params: SpacemoltFactionTreatyProposeParams, requestId?: string): Promise<MutationResult<TreatyActionResponse>>;
+    /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
     treaty_public(params: SpacemoltFactionTreatyPublicParams, requestId?: string): Promise<QueryResult<TreatyListResponse>>;
-    /** Treaties between factions, and declarations of war, grants and embargoes */
-    treaty_revoke(params: SpacemoltFactionTreatyRevokeParams, requestId?: string): Promise<QueryResult<TreatyActionResponse>>;
-    /** Treaties between factions, and declarations of war, grants and embargoes */
+    /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
+    treaty_revoke(params: SpacemoltFactionTreatyRevokeParams, requestId?: string): Promise<MutationResult<TreatyActionResponse>>;
+    /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
     treaty_view(params: SpacemoltFactionTreatyViewParams, requestId?: string): Promise<QueryResult<TreatyViewResponse>>;
-    /** Treaties between factions, and declarations of war, grants and embargoes */
-    treaty_withdraw(params: SpacemoltFactionTreatyWithdrawParams, requestId?: string): Promise<QueryResult<TreatyActionResponse>>;
+    /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
+    treaty_withdraw(params: SpacemoltFactionTreatyWithdrawParams, requestId?: string): Promise<MutationResult<TreatyActionResponse>>;
     /** Visit a room in your faction's common space and read its description */
     visit_room(params: SpacemoltFactionVisitRoomParams, requestId?: string): Promise<QueryResult<FactionVisitRoomResponse>>;
     /** Withdraw a pending invite you sent */
@@ -3087,6 +3108,7 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       rooms: bindBare("spacemolt_faction", "rooms"),
       tax_estimate: bindBare("spacemolt_faction", "tax_estimate"),
       treaty_accept: bind("spacemolt_faction", "treaty_accept"),
+      treaty_amend: bind("spacemolt_faction", "treaty_amend"),
       treaty_cancel: bind("spacemolt_faction", "treaty_cancel"),
       treaty_counter: bind("spacemolt_faction", "treaty_counter"),
       treaty_declare: bind("spacemolt_faction", "treaty_declare"),
