@@ -935,13 +935,15 @@ export interface SpacemoltFactionTreatyAcceptParams {
 }
 
 export interface SpacemoltFactionTreatyAmendParams {
+  /** Factions (IDs or tags) an amend invites to join as parties (an accession). They, and every party, must sign it. On a proclamation with unchanged words only they need to sign. */
+  add_faction_ids?: string[];
   /** Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored. */
-  clauses?: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
+  clauses?: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; recipients?: string[]; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
   /** Free-text closing (max 2000 characters). */
   closing?: string;
   /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date. */
   duration_days?: number;
-  /** Treaty name. */
+  /** Treaty name. For a war declaration: the war's name, required, max 250 characters. */
   name?: string;
   /** Free-text preamble (max 2000 characters). */
   preamble?: string;
@@ -958,12 +960,14 @@ export interface SpacemoltFactionTreatyCancelParams {
 
 export interface SpacemoltFactionTreatyCounterParams {
   /** Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored. */
-  clauses: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
+  clauses: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; recipients?: string[]; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
   /** Free-text closing (max 2000 characters). */
   closing?: string;
+  /** Parties (IDs or tags) a counter removes from a proposal, for counter. A counter cannot add a party. */
+  drop_faction_ids?: string[];
   /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date. */
   duration_days?: number;
-  /** Treaty name. */
+  /** Treaty name. For a war declaration: the war's name, required, max 250 characters. */
   name?: string;
   /** Free-text preamble (max 2000 characters). */
   preamble?: string;
@@ -975,14 +979,16 @@ export interface SpacemoltFactionTreatyCounterParams {
 
 export interface SpacemoltFactionTreatyDeclareParams {
   /** Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored. */
-  clauses?: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
+  clauses?: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; recipients?: string[]; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
   /** Free-text closing (max 2000 characters). */
   closing?: string;
+  /** Factions (IDs or tags) to co-sign a proclamation, for declare. It takes effect, and is posted, when every co-signer has signed it. */
+  co_signer_ids?: string[];
   /** Declaration type, for declare. */
   declaration_type: "war" | "grant" | "embargo" | "proclamation";
   /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date. */
   duration_days?: number;
-  /** Treaty name. */
+  /** Treaty name. For a war declaration: the war's name, required, max 250 characters. */
   name?: string;
   /** Free-text preamble (max 2000 characters). */
   preamble?: string;
@@ -1001,12 +1007,12 @@ export interface SpacemoltFactionTreatyDeclineParams {
 
 export interface SpacemoltFactionTreatyProposeParams {
   /** Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored. */
-  clauses: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
+  clauses: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; recipients?: string[]; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
   /** Free-text closing (max 2000 characters). */
   closing?: string;
   /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date. */
   duration_days?: number;
-  /** Treaty name. */
+  /** Treaty name. For a war declaration: the war's name, required, max 250 characters. */
   name?: string;
   /** Free-text preamble (max 2000 characters). */
   preamble?: string;
@@ -1014,6 +1020,8 @@ export interface SpacemoltFactionTreatyProposeParams {
   public?: boolean;
   /** Other faction ID or tag, for propose, declare (except a proclamation) and public. */
   target_faction_id: string;
+  /** More factions (IDs or tags) to propose to alongside target_faction_id, for propose: every one must sign. */
+  target_faction_ids?: string[];
 }
 
 export interface SpacemoltFactionTreatyPublicParams {

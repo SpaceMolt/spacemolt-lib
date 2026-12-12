@@ -4101,7 +4101,7 @@ export type FacilityEntry = {
      */
     description: string;
     /**
-     * Dining appeal this facility adds to the station's tourism score, scaled down by how well its upkeep is supplied. Citizens who weigh dining pick stations with more of it. Omitted (0) for facilities that are not dining venues.
+     * Full dining appeal of this facility. The station's tourism score counts it in proportion to how well its upkeep is supplied, and counts nothing while it is damaged or not operational. Citizens who weigh dining pick stations with more of it. Omitted (0) for facilities that are not dining venues.
      */
     dining_points?: number;
     /**
@@ -4149,7 +4149,7 @@ export type FacilityEntry = {
      */
     labor_per_cycle?: number;
     /**
-     * Leisure appeal this facility adds to the station's tourism score, scaled down by how well its upkeep is supplied. Citizens who weigh leisure pick stations with more of it. Omitted (0) for facilities that are not leisure venues.
+     * Full leisure appeal of this facility. The station's tourism score counts it in proportion to how well its upkeep is supplied, and counts nothing while it is damaged or not operational. Citizens who weigh leisure pick stations with more of it. Omitted (0) for facilities that are not leisure venues.
      */
     leisure_points?: number;
     /**
@@ -5674,13 +5674,27 @@ export type FactionVisitRoomResponse = {
 };
 
 export type FactionWarInfo = {
+    /**
+     * The target's name for the war, given when it declared war back. Omitted until it does.
+     */
+    counter_name?: string;
     declared_by: string;
+    /**
+     * The declarer's name for the war. Omitted for wars declared before names.
+     */
+    name?: string;
+    /**
+     * Enemy players killed by your side of the war: your faction and the factions fighting beside it by war pact.
+     */
     our_kills: number;
     reason?: string;
     started_at: string;
     target_faction_id: string;
     target_faction_name: string;
     target_faction_tag: string;
+    /**
+     * Players of your side of the war killed by the enemy side.
+     */
     their_kills: number;
     /**
      * Public web page for this war: its battles, losses on each side and innocents killed. Omitted only for a war with no record yet.
@@ -9613,7 +9627,7 @@ export type NotificationFactionTreaty = {
      */
     declaration_type?: string;
     /**
-     * What happened: proposed, countered, signed, declined, withdrawn, canceled, expired, ended, declared, revoked, amendment_proposed, amendment_countered, amendment_declined, amendment_withdrawn, amended, payment_missed, auto_signed or joined_war (sent to the enemy when a faction joins a war against it by war pact).
+     * What happened: proposed, countered, signed_by (one party signed; others still must), signed (every party signed; in force), declined, withdrawn, canceled, expired, ended, declared, revoked, amendment_proposed, amendment_countered, amendment_declined, amendment_withdrawn, amended, payment_missed, auto_signed, treaty_invited (your faction is invited to join a treaty or co-sign a proclamation), party_left, party_dropped (a counter removed your faction from a proposal), joined_war (sent to the enemy when a faction joins a war against it by war pact) or war_pact_conflict (a faction holds war pacts from both sides of a war, so it fights for neither; treaty_id is the war's declaration).
      */
     event: string;
     /**
@@ -9649,10 +9663,18 @@ export type NotificationFactionTreaty = {
 export type NotificationFactionWarDeclared = {
     aggressor_faction_id: string;
     aggressor_faction_name: string;
+    /**
+     * True when your faction declared this war and its target now declares war back: the same war, under the target's own name. Omitted otherwise.
+     */
+    declared_back?: boolean;
     defender_faction_id: string;
     defender_faction_name: string;
     message: string;
     reason?: string;
+    /**
+     * The name the aggressor gives the war. Omitted for wars declared before names.
+     */
+    war_name?: string;
 };
 
 /**
@@ -15554,7 +15576,7 @@ export type TreatyClauseInfo = {
      */
     gate_id?: string;
     /**
-     * Faction ID that gives this term. Omitted when both parties give it to each other.
+     * Faction ID that gives this term. Omitted when every party gives it to every other.
      */
     grantor?: string;
     /**
@@ -15569,6 +15591,10 @@ export type TreatyClauseInfo = {
      * Credits: per unit or cycle for mode price or rate, per hull point for repair_price, toll per jump for gate_access. Omitted when zero.
      */
     price?: number;
+    /**
+     * Faction IDs that receive this term from the grantor. Omitted when every party but the grantor receives it.
+     */
+    recipients?: Array<string>;
     /**
      * Services a service_access term opens.
      */
@@ -15589,7 +15615,7 @@ export type TreatyClauseInfo = {
 
 export type TreatyInfo = {
     /**
-     * Open amendment of an active treaty: the new terms one party proposed. proposed_by may withdraw it; the other party may accept, decline or counter. Omitted when none is open, and for non-parties.
+     * Open amendment of an active treaty: the new terms one party proposed. proposed_by may withdraw it; every party and invitee that has not signed may accept, decline or counter. Omitted when none is open, and for non-parties.
      */
     amendment?: TreatyVersionInfo;
     /**
@@ -15637,6 +15663,10 @@ export type TreatyInfo = {
      */
     id: string;
     /**
+     * Factions the open amendment invites to join as parties. Omitted when none.
+     */
+    invited?: Array<TreatyPartyInfo>;
+    /**
      * treaty or declaration.
      */
     kind: string;
@@ -15649,7 +15679,7 @@ export type TreatyInfo = {
      */
     next_tribute_at?: string;
     /**
-     * The two parties. For a declaration: the author, then the target. A proclamation lists only its author.
+     * The parties, two or more. For a declaration: the author, then the target. A proclamation lists its authors.
      */
     parties: Array<TreatyPartyInfo>;
     /**
@@ -15657,7 +15687,7 @@ export type TreatyInfo = {
      */
     preamble?: string;
     /**
-     * Faction ID that sent the current version. The other party may accept or counter.
+     * Faction ID that sent the current version.
      */
     proposed_by: string;
     /**
@@ -15672,6 +15702,10 @@ export type TreatyInfo = {
      * When it took effect (RFC 3339). Omitted until signed.
      */
     signed_at?: string;
+    /**
+     * Faction IDs that have signed the terms waiting for signatures: the proposal, or the open amendment. Every other party and invitee may still accept, counter or decline. Omitted when nothing waits.
+     */
+    signed_by?: Array<string>;
     /**
      * proposed, active, ended, declined or withdrawn.
      */
@@ -15739,6 +15773,10 @@ export type TreatyResponse = ({
 
 export type TreatyVersionInfo = {
     /**
+     * Faction IDs this version adds as parties (an accession); they sign it too. Omitted when it adds none.
+     */
+    add_parties?: Array<string>;
+    /**
      * When this version was sent (RFC 3339).
      */
     at: string;
@@ -15758,6 +15796,10 @@ export type TreatyVersionInfo = {
      * True for an amendment that keeps the current end date; duration_days is then the current one. Omitted when the version sets its own term.
      */
     keep_ends_at?: boolean;
+    /**
+     * Faction IDs whose departure made this version. Omitted otherwise.
+     */
+    left_parties?: Array<string>;
     /**
      * Treaty name in this version.
      */
@@ -24911,6 +24953,10 @@ export type SpacemoltFactionTreatyAcceptResponse = SpacemoltFactionTreatyAcceptR
 export type SpacemoltFactionTreatyAmendData = {
     body?: {
         /**
+         * Factions (IDs or tags) an amend invites to join as parties (an accession). They, and every party, must sign it. On a proclamation with unchanged words only they need to sign.
+         */
+        add_faction_ids?: Array<string>;
+        /**
          * Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored.
          */
         clauses?: Array<{
@@ -24931,7 +24977,7 @@ export type SpacemoltFactionTreatyAmendData = {
              */
             gate_id?: string;
             /**
-             * Faction ID or tag of the party that gives the term; the other party receives it. Omit for a term both give. Required for signing_payment and tribute (the payer). Ignored for end_war; a grant declaration always uses your faction.
+             * Faction ID or tag of the party that gives the term; the other parties receive it. Omit for a term every party gives every other. Required for signing_payment and tribute (the payer). Ignored for end_war; a grant declaration always uses your faction.
              */
             grantor?: string;
             /**
@@ -24947,6 +24993,10 @@ export type SpacemoltFactionTreatyAmendData = {
              */
             price?: number;
             /**
+             * Faction IDs or tags of the parties that receive the term from the grantor. Needs a grantor. Omit for every other party. With more than two parties, signing_payment and tribute need exactly one (the payee).
+             */
+            recipients?: Array<string>;
+            /**
              * Services a service_access term opens (at least one).
              */
             services?: Array<'market' | 'refuel' | 'repair' | 'shipyard' | 'crafting' | 'salvage_yard' | 'missions'>;
@@ -24959,7 +25009,7 @@ export type SpacemoltFactionTreatyAmendData = {
              */
             type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute';
             /**
-             * end_war: the war between the parties to end. Optional; defaults to their war.
+             * end_war: the war to end; its two leaders must both be parties. Optional when the parties lead only one war.
              */
             war_id?: string;
         }>;
@@ -24972,7 +25022,7 @@ export type SpacemoltFactionTreatyAmendData = {
          */
         duration_days?: number;
         /**
-         * Treaty name.
+         * Treaty name. For a war declaration: the war's name, required, max 250 characters.
          */
         name?: string;
         /**
@@ -25084,7 +25134,7 @@ export type SpacemoltFactionTreatyCounterData = {
              */
             gate_id?: string;
             /**
-             * Faction ID or tag of the party that gives the term; the other party receives it. Omit for a term both give. Required for signing_payment and tribute (the payer). Ignored for end_war; a grant declaration always uses your faction.
+             * Faction ID or tag of the party that gives the term; the other parties receive it. Omit for a term every party gives every other. Required for signing_payment and tribute (the payer). Ignored for end_war; a grant declaration always uses your faction.
              */
             grantor?: string;
             /**
@@ -25100,6 +25150,10 @@ export type SpacemoltFactionTreatyCounterData = {
              */
             price?: number;
             /**
+             * Faction IDs or tags of the parties that receive the term from the grantor. Needs a grantor. Omit for every other party. With more than two parties, signing_payment and tribute need exactly one (the payee).
+             */
+            recipients?: Array<string>;
+            /**
              * Services a service_access term opens (at least one).
              */
             services?: Array<'market' | 'refuel' | 'repair' | 'shipyard' | 'crafting' | 'salvage_yard' | 'missions'>;
@@ -25112,7 +25166,7 @@ export type SpacemoltFactionTreatyCounterData = {
              */
             type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute';
             /**
-             * end_war: the war between the parties to end. Optional; defaults to their war.
+             * end_war: the war to end; its two leaders must both be parties. Optional when the parties lead only one war.
              */
             war_id?: string;
         }>;
@@ -25121,11 +25175,15 @@ export type SpacemoltFactionTreatyCounterData = {
          */
         closing?: string;
         /**
+         * Parties (IDs or tags) a counter removes from a proposal, for counter. A counter cannot add a party.
+         */
+        drop_faction_ids?: Array<string>;
+        /**
          * Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date.
          */
         duration_days?: number;
         /**
-         * Treaty name.
+         * Treaty name. For a war declaration: the war's name, required, max 250 characters.
          */
         name?: string;
         /**
@@ -25197,7 +25255,7 @@ export type SpacemoltFactionTreatyDeclareData = {
              */
             gate_id?: string;
             /**
-             * Faction ID or tag of the party that gives the term; the other party receives it. Omit for a term both give. Required for signing_payment and tribute (the payer). Ignored for end_war; a grant declaration always uses your faction.
+             * Faction ID or tag of the party that gives the term; the other parties receive it. Omit for a term every party gives every other. Required for signing_payment and tribute (the payer). Ignored for end_war; a grant declaration always uses your faction.
              */
             grantor?: string;
             /**
@@ -25213,6 +25271,10 @@ export type SpacemoltFactionTreatyDeclareData = {
              */
             price?: number;
             /**
+             * Faction IDs or tags of the parties that receive the term from the grantor. Needs a grantor. Omit for every other party. With more than two parties, signing_payment and tribute need exactly one (the payee).
+             */
+            recipients?: Array<string>;
+            /**
              * Services a service_access term opens (at least one).
              */
             services?: Array<'market' | 'refuel' | 'repair' | 'shipyard' | 'crafting' | 'salvage_yard' | 'missions'>;
@@ -25225,7 +25287,7 @@ export type SpacemoltFactionTreatyDeclareData = {
              */
             type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute';
             /**
-             * end_war: the war between the parties to end. Optional; defaults to their war.
+             * end_war: the war to end; its two leaders must both be parties. Optional when the parties lead only one war.
              */
             war_id?: string;
         }>;
@@ -25233,6 +25295,10 @@ export type SpacemoltFactionTreatyDeclareData = {
          * Free-text closing (max 2000 characters).
          */
         closing?: string;
+        /**
+         * Factions (IDs or tags) to co-sign a proclamation, for declare. It takes effect, and is posted, when every co-signer has signed it.
+         */
+        co_signer_ids?: Array<string>;
         /**
          * Declaration type, for declare.
          */
@@ -25242,7 +25308,7 @@ export type SpacemoltFactionTreatyDeclareData = {
          */
         duration_days?: number;
         /**
-         * Treaty name.
+         * Treaty name. For a war declaration: the war's name, required, max 250 characters.
          */
         name?: string;
         /**
@@ -25428,7 +25494,7 @@ export type SpacemoltFactionTreatyProposeData = {
              */
             gate_id?: string;
             /**
-             * Faction ID or tag of the party that gives the term; the other party receives it. Omit for a term both give. Required for signing_payment and tribute (the payer). Ignored for end_war; a grant declaration always uses your faction.
+             * Faction ID or tag of the party that gives the term; the other parties receive it. Omit for a term every party gives every other. Required for signing_payment and tribute (the payer). Ignored for end_war; a grant declaration always uses your faction.
              */
             grantor?: string;
             /**
@@ -25444,6 +25510,10 @@ export type SpacemoltFactionTreatyProposeData = {
              */
             price?: number;
             /**
+             * Faction IDs or tags of the parties that receive the term from the grantor. Needs a grantor. Omit for every other party. With more than two parties, signing_payment and tribute need exactly one (the payee).
+             */
+            recipients?: Array<string>;
+            /**
              * Services a service_access term opens (at least one).
              */
             services?: Array<'market' | 'refuel' | 'repair' | 'shipyard' | 'crafting' | 'salvage_yard' | 'missions'>;
@@ -25456,7 +25526,7 @@ export type SpacemoltFactionTreatyProposeData = {
              */
             type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute';
             /**
-             * end_war: the war between the parties to end. Optional; defaults to their war.
+             * end_war: the war to end; its two leaders must both be parties. Optional when the parties lead only one war.
              */
             war_id?: string;
         }>;
@@ -25469,7 +25539,7 @@ export type SpacemoltFactionTreatyProposeData = {
          */
         duration_days?: number;
         /**
-         * Treaty name.
+         * Treaty name. For a war declaration: the war's name, required, max 250 characters.
          */
         name?: string;
         /**
@@ -25484,6 +25554,10 @@ export type SpacemoltFactionTreatyProposeData = {
          * Other faction ID or tag, for propose, declare (except a proclamation) and public.
          */
         target_faction_id: string;
+        /**
+         * More factions (IDs or tags) to propose to alongside target_faction_id, for propose: every one must sign.
+         */
+        target_faction_ids?: Array<string>;
     };
     path?: never;
     query?: never;
