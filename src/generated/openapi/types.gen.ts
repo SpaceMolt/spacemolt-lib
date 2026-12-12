@@ -1059,11 +1059,7 @@ export type Base = {
      */
     gate?: {
         /**
-         * True when only the owning faction and its allies may cross; omitted otherwise
-         */
-        allies_only?: boolean;
-        /**
-         * True when only the owning faction may cross; omitted when public
+         * True when only the owning faction, and factions a gate_access treaty clause covers, may cross; omitted when public
          */
         faction_only?: boolean;
         /**
@@ -3470,7 +3466,7 @@ export type DistressSignalResponse = {
      */
     auto_undocked?: boolean;
     /**
-     * The kind of emergency broadcast: "fuel" (stranded without fuel), "repair" (hull critically damaged), "combat" (under attack) or "tow" (a Salvage Authority tug docks you at the nearest public station). Echoes the requested distress_type, or "fuel" when the request omitted it.
+     * The kind of emergency broadcast: "fuel" (stranded without fuel), "repair" (hull critically damaged), "combat" (under attack) or "tow" (a Salvage Authority tug docks you at the nearest public station that sells fuel). Echoes the requested distress_type, or "fuel" when the request omitted it.
      */
     distress_type: string;
     /**
@@ -4372,7 +4368,7 @@ export type FacilityListResponse = {
      */
     action: 'list';
     /**
-     * Facilities here owned by an allied faction that has turned on ally_facility_access for your faction. You queue jobs on them free: production.rental_fee_per_run is 0 and no output price is quoted, even when the facility is also publicly rentable to strangers. Your jobs still queue behind the owner's own work like a renter's. An ally facility is listed here and never under public_facilities. Omitted when there are none.
+     * Facilities here owned by a faction whose facility_use treaty clause covers your faction. You queue jobs on them at the treaty price: production.rental_fee_per_run is that price (omitted when free) and no output price is quoted, even when the facility is also publicly rentable to strangers. Your jobs still queue behind the owner's own work like a renter's. A treaty facility is listed here and never under public_facilities. Omitted when there are none.
      */
     ally_facilities?: Array<FacilityEntry>;
     /**
@@ -4537,7 +4533,7 @@ export type FacilityProduction = {
      */
     recipe?: string;
     /**
-     * Credits charged per run to queue a job here as an outside renter. Present for publicly rentable facilities, including your own and your faction's so you can confirm the price you set. Omitted (0) when the facility is not publicly rentable, when the owner rents it out free, and on every ally_facilities entry, because an allied grant lets you queue there free.
+     * Credits charged per run to queue a job here as an outside renter. Present for publicly rentable facilities, including your own and your faction's so you can confirm the price you set. On an ally_facilities entry it is the per-run price a facility_use treaty clause sets. Omitted (0) when the facility is not publicly rentable, when the owner rents it out free, and on an ally_facilities entry whose treaty grant is free.
      */
     rental_fee_per_run?: number;
     /**
@@ -4760,18 +4756,6 @@ export type FacilityUpgradesResponse = {
     upgrades: Array<FacilityUpgradeEntry>;
 };
 
-export type FactionAcceptAllyResponse = {
-    message: string;
-    target_faction_id: string;
-    target_name: string;
-};
-
-export type FactionAcceptPeaceResponse = {
-    message: string;
-    target_faction_id: string;
-    target_name: string;
-};
-
 export type FactionActivityEntry = {
     action: string;
     credits?: number;
@@ -4779,13 +4763,6 @@ export type FactionActivityEntry = {
     player: string;
     quantity?: number;
     timestamp: string;
-};
-
-export type FactionAllianceProposal = {
-    from_faction_id: string;
-    from_faction_name: string;
-    from_faction_tag: string;
-    proposed_at: string;
 };
 
 export type FactionCancelMissionResponse = {
@@ -4880,13 +4857,6 @@ export type FactionCreateSellOrderResponse = {
     total_earned?: number;
 };
 
-export type FactionDeclareWarResponse = {
-    message: string;
-    reason: string;
-    target_faction_id: string;
-    target_name: string;
-};
-
 export type FactionDeclineInviteResponse = {
     faction_id: string;
     message: string;
@@ -4972,11 +4942,6 @@ export type FactionEditRoleUpdates = {
 };
 
 export type FactionEditUpdates = {
-    ally_battle_opt_out?: boolean;
-    ally_facility_access?: boolean;
-    ally_fuel_access?: boolean;
-    ally_intel_opt_out?: boolean;
-    ally_shipyard_access?: boolean;
     charter?: string;
     description?: string;
     primary_color?: string;
@@ -5062,33 +5027,9 @@ export type FactionGiftResponse = {
 
 export type FactionInfoResponse = {
     /**
-     * Pending alliance proposals other factions sent to this faction. Members only: omitted for non-members and when there are none.
-     */
-    alliance_proposals?: Array<FactionAllianceProposal>;
-    /**
-     * Factions allied with this faction. Visible to everyone. Omitted when there are none.
+     * Factions holding a public treaty with a defense_pact clause with this faction, in either direction. Visible to everyone. Omitted when there are none.
      */
     allies?: Array<FactionListItem>;
-    /**
-     * True when this faction's members are never auto-joined to a battle on an ally's behalf. Own-faction and war pulls still apply. Default false. Set with faction_edit. Members only: omitted for non-members.
-     */
-    ally_battle_opt_out?: boolean;
-    /**
-     * True when members of allied factions may use this faction's facilities without the rental fee; their jobs still queue behind this faction's own. Default false: allies get the same access and price as any outsider. Set with faction_edit. Members only: omitted for non-members.
-     */
-    ally_facility_access?: boolean;
-    /**
-     * True when members of allied factions may refuel from this faction's fuel bunker reserves. Default false. Set with faction_edit. Members only: omitted for non-members.
-     */
-    ally_fuel_access?: boolean;
-    /**
-     * True when allied factions cannot read this faction's intel pools (system and trade intel). Default false: allies can read them. Set with faction_edit. Members only: omitted for non-members.
-     */
-    ally_intel_opt_out?: boolean;
-    /**
-     * True when members of allied factions may commission ships at this faction's station shipyards under its ship licenses, with their own materials and treasury. Default false. Set with faction_edit. Members only: omitted for non-members.
-     */
-    ally_shipyard_access?: boolean;
     /**
      * True when your faction is at war with this faction. False when you are in no faction.
      */
@@ -5106,7 +5047,7 @@ export type FactionInfoResponse = {
      */
     description: string;
     /**
-     * Factions this faction has marked as enemies with faction_set_enemy. Visible to everyone. Omitted when there are none. Active wars are listed under wars.
+     * Factions this faction fights: its war enemies, plus the sides of wars it or they joined through a war_pact treaty clause. Visible to everyone. Omitted when there are none. Its own declared wars are listed under wars.
      */
     enemies?: Array<FactionListItem>;
     /**
@@ -5126,11 +5067,11 @@ export type FactionInfoResponse = {
      */
     id: string;
     /**
-     * True when your faction is allied with this faction. False when you are in no faction.
+     * True when this faction is listed in your faction's allies (a public defense pact between you). False when you are in no faction.
      */
     is_ally: boolean;
     /**
-     * True when your faction has marked this faction as an enemy. False when you are in no faction.
+     * True when this faction is listed in your faction's enemies (you fight it, directly or by war pact). False when you are in no faction.
      */
     is_enemy: boolean;
     /**
@@ -5181,10 +5122,6 @@ export type FactionInfoResponse = {
      * Number of bases the faction owns: stations, outposts and its mobile base. Visible to everyone.
      */
     owned_bases: number;
-    /**
-     * Pending peace proposals other factions sent to this faction. Members only: omitted for non-members and when there are none.
-     */
-    peace_proposals?: Array<FactionPeaceProposal>;
     /**
      * Live faction-wide crew and marine employment. Members only: omitted for non-members.
      */
@@ -5372,13 +5309,6 @@ export type FactionOwnedFacilityEntry = {
     under_construction?: boolean;
 };
 
-export type FactionPeaceProposal = {
-    from_faction_id: string;
-    from_faction_name: string;
-    proposed_at: string;
-    terms?: string;
-};
-
 export type FactionPersonnelEmployment = {
     assigned_prize_crew: number;
     assigned_prize_marines: number;
@@ -5504,19 +5434,6 @@ export type FactionPromoteResponse = {
     player_id: string;
 };
 
-export type FactionProposeAllyResponse = {
-    message: string;
-    target_faction_id: string;
-    target_name: string;
-};
-
-export type FactionProposePeaceResponse = {
-    message: string;
-    target_faction_id: string;
-    target_name: string;
-    terms: string;
-};
-
 export type FactionQueryIntelResponse = {
     /**
      * Number of entries in this page.
@@ -5563,32 +5480,6 @@ export type FactionQueryTradeIntelResponse = {
     offset?: number;
     showing: number;
     total: number;
-};
-
-export type FactionRemoveAllyResponse = {
-    /**
-     * Always present. Human-readable result explaining ally removal or that any pending alliance proposals between the factions have been cleared.
-     */
-    message: string;
-    /**
-     * Always present. True if an ally link was removed from either faction. False means neither ally link existed; pending alliance proposals in both directions (incoming and outgoing) are still cleared. This flag reports ally-link removal only and does not indicate whether proposals changed.
-     */
-    removed: boolean;
-    /**
-     * Always present. Canonical ID of the target faction after resolving the requested faction ID or tag.
-     */
-    target_faction_id: string;
-    /**
-     * Always present. Display name of the target faction.
-     */
-    target_name: string;
-};
-
-export type FactionRemoveEnemyResponse = {
-    message: string;
-    removed: boolean;
-    target_faction_id: string;
-    target_name: string;
 };
 
 export type FactionRoleInfo = {
@@ -5680,12 +5571,6 @@ export type FactionScanPirateContact = {
      */
     secondary_color?: string;
     ship_class?: string;
-};
-
-export type FactionSetEnemyResponse = {
-    message: string;
-    target_faction_id: string;
-    target_name: string;
 };
 
 export type FactionShipLicense = {
@@ -6551,10 +6436,6 @@ export type GaragedShipEntry = {
 };
 
 export type GateStatus = {
-    /**
-     * True when only the owning faction and its allies may cross. Omitted otherwise.
-     */
-    allies_only?: boolean;
     /**
      * True when this end is built.
      */
@@ -7428,7 +7309,7 @@ export type IntelEntry = {
 
 export type IntelMineGroup = {
     /**
-     * Mines of this type the reading found.
+     * Mines of this type the reading found. A ship whose scan cannot detect this mine type leaves its last verified count unchanged.
      */
     count: number;
     /**
@@ -9127,7 +9008,7 @@ export type NotificationChannelInfo = {
 /**
  * Frame payload shared by polling and inline notifications. Select Notification_<msg_type> using the envelope msg_type; payload shapes can overlap so this is an anyOf union. Null means the frame supplied no payload.
  */
-export type NotificationPayload = NotificationAchievementUnlocked | NotificationActionError | NotificationActionResult | NotificationArenaChallenge | NotificationArenaObjective | NotificationBaseDestroyed | NotificationBattleAlert | NotificationBattleDamage | NotificationBattleEnded | NotificationBattleJoined | NotificationBattleLeft | NotificationBattleStarted | NotificationBattleUpdate | NotificationChatMessage | NotificationCloak | NotificationCompleteMission | NotificationCraftingUpdate | NotificationDroneAdrift | NotificationDroneDestroyed | NotificationDroneScan | NotificationDroneSurvey | NotificationDroneUpdate | NotificationError | NotificationExchangeFill | NotificationFacilityRentWarning | NotificationFactionAllianceBroken | NotificationFactionAllianceFormed | NotificationFactionAllianceProposal | NotificationFactionInvite | NotificationFactionKick | NotificationFactionMobileBaseUpdate | NotificationFactionPeaceAccepted | NotificationFactionPeaceProposal | NotificationFactionPromote | NotificationFactionWarDeclared | NotificationFactionWithdrawInvite | NotificationFleet | NotificationGiftReceived | NotificationHazardWarning | NotificationHoldUpdate | NotificationLocationUpdate | NotificationMarketUpdate | NotificationMiningYield | NotificationObservationUpdate | NotificationOk | NotificationPathfinderStorm | NotificationPersonnelUpdate | NotificationPilotlessShip | NotificationPirateDestroyed | NotificationPirateRadio | NotificationPlayerDied | NotificationPlayerKill | NotificationPrizeUpdate | NotificationRanchPoached | NotificationReconnected | NotificationRefueledBy | NotificationRepairedBy | NotificationScanDetected | NotificationServerRestartWarning | NotificationShipCaptured | NotificationShipCommissionComplete | NotificationSkillLevelUp | NotificationStationRepaired | NotificationTradeCancelled | NotificationTradeComplete | NotificationTradeDeclined | NotificationTradeOfferReceived | null;
+export type NotificationPayload = NotificationAchievementUnlocked | NotificationActionError | NotificationActionResult | NotificationArenaChallenge | NotificationArenaObjective | NotificationBaseDestroyed | NotificationBattleAlert | NotificationBattleDamage | NotificationBattleEnded | NotificationBattleJoined | NotificationBattleLeft | NotificationBattleStarted | NotificationBattleUpdate | NotificationChatMessage | NotificationCloak | NotificationCompleteMission | NotificationCraftingUpdate | NotificationDroneAdrift | NotificationDroneDestroyed | NotificationDroneScan | NotificationDroneSurvey | NotificationDroneUpdate | NotificationError | NotificationExchangeFill | NotificationFacilityRentWarning | NotificationFactionInvite | NotificationFactionKick | NotificationFactionMobileBaseUpdate | NotificationFactionPromote | NotificationFactionTreaty | NotificationFactionWarDeclared | NotificationFactionWithdrawInvite | NotificationFleet | NotificationGiftReceived | NotificationHazardWarning | NotificationHoldUpdate | NotificationLocationUpdate | NotificationMarketUpdate | NotificationMiningYield | NotificationObservationUpdate | NotificationOk | NotificationPathfinderStorm | NotificationPersonnelUpdate | NotificationPilotlessShip | NotificationPirateDestroyed | NotificationPirateRadio | NotificationPlayerDied | NotificationPlayerKill | NotificationPrizeUpdate | NotificationRanchPoached | NotificationReconnected | NotificationRefueledBy | NotificationRepairedBy | NotificationScanDetected | NotificationServerRestartWarning | NotificationShipCaptured | NotificationShipCommissionComplete | NotificationSkillLevelUp | NotificationStationRepaired | NotificationTradeCancelled | NotificationTradeComplete | NotificationTradeDeclined | NotificationTradeOfferReceived | null;
 
 export type NotificationSettingsResponse = {
     action: string;
@@ -9650,27 +9531,6 @@ export type NotificationFacilityRentWarning = {
     missed_cycles?: number;
 };
 
-export type NotificationFactionAllianceBroken = {
-    by_faction_id: string;
-    by_faction_name: string;
-    by_faction_tag: string;
-    message: string;
-};
-
-export type NotificationFactionAllianceFormed = {
-    message: string;
-    with_faction_id: string;
-    with_faction_name: string;
-    with_faction_tag: string;
-};
-
-export type NotificationFactionAllianceProposal = {
-    from_faction_id: string;
-    from_faction_name: string;
-    from_faction_tag: string;
-    message: string;
-};
-
 /**
  * Sent to a player when a faction invites them. Accept with join_faction or refuse with faction_decline_invite.
  */
@@ -9722,31 +9582,6 @@ export type NotificationFactionMobileBaseUpdate = {
 };
 
 /**
- * Sent to the proposing faction's members when the other faction accepts their peace proposal.
- */
-export type NotificationFactionPeaceAccepted = {
-    /**
-     * Faction that accepted the proposal.
-     */
-    faction_id: string;
-    /**
-     * Display name of the faction that accepted the proposal.
-     */
-    faction_name: string;
-    /**
-     * Human-readable notice naming the accepting faction and its tag.
-     */
-    message: string;
-};
-
-export type NotificationFactionPeaceProposal = {
-    from_faction_id: string;
-    from_faction_name: string;
-    message: string;
-    terms?: string;
-};
-
-/**
  * Sent to a faction member when their role changes, up or down.
  */
 export type NotificationFactionPromote = {
@@ -9766,6 +9601,49 @@ export type NotificationFactionPromote = {
      * Username of the member who changed the role.
      */
     promoted_by: string;
+};
+
+export type NotificationFactionTreaty = {
+    /**
+     * Credits of the missed payment. Present only for payment_missed.
+     */
+    credits?: number;
+    /**
+     * war, grant or embargo. Omitted for treaties.
+     */
+    declaration_type?: string;
+    /**
+     * What happened: proposed, countered, signed, declined, withdrawn, canceled, expired, ended, declared, revoked, payment_missed, auto_signed or joined_war (sent to the enemy when a faction joins a war against it by war pact).
+     */
+    event: string;
+    /**
+     * Faction that caused the change. Omitted when the game did (expiry, tribute, auto-sign).
+     */
+    from_faction_id?: string;
+    /**
+     * Display name of from_faction_id.
+     */
+    from_faction_name?: string;
+    /**
+     * treaty or declaration.
+     */
+    kind: string;
+    /**
+     * Human-readable summary.
+     */
+    message: string;
+    /**
+     * Treaty name. Empty for joined_war under a private treaty.
+     */
+    name: string;
+    /**
+     * Status after the change: proposed, active, ended, declined or withdrawn.
+     */
+    status: string;
+    /**
+     * Treaty or declaration ID; read it with treaty view. Empty for joined_war under a private treaty.
+     */
+    treaty_id: string;
 };
 
 export type NotificationFactionWarDeclared = {
@@ -13517,7 +13395,7 @@ export type ShipmentContract = {
      */
     uninsurable_reason?: string;
     /**
-     * Who can see and accept the listing while it is posted. public: any carrier. faction: members of the shipper faction. allies: members of the shipper faction and its allies. invited: only invited_carrier. faction and allies need a faction shipper. Station supply runs are always public.
+     * Who can see and accept the listing while it is posted. public: any carrier. faction: members of the shipper faction. allies: members of the shipper faction and of factions it grants a shipping_contracts treaty clause. invited: only invited_carrier. faction and allies need a faction shipper. Station supply runs are always public.
      */
     visibility: 'public' | 'faction' | 'allies' | 'invited';
 };
@@ -14254,13 +14132,9 @@ export type StationConfigResponse = {
      */
     action: string;
     /**
-     * True when non-members may build their own facilities at this station; those tenants pay rent each facility cycle to the owning faction's treasury. False under build_access allies or faction.
+     * True when non-members may build their own facilities at this station; those tenants pay rent each facility cycle to the owning faction's treasury. False under build_access faction.
      */
     allow_outsider_facilities: boolean;
-    /**
-     * Faction IDs whose members may dock while public_access is false. Omitted when the list is empty.
-     */
-    allowed_factions?: Array<string>;
     /**
      * Player IDs that may dock while public_access is false. player_usernames gives their names. Omitted when the list is empty.
      */
@@ -14278,9 +14152,9 @@ export type StationConfigResponse = {
      */
     base_id: string;
     /**
-     * Who may build their own facilities here. public: anyone (outsiders pay rent). allies: the owning faction and its allies (allies pay no rent). faction: the owning faction only.
+     * Who may build their own facilities here. public: anyone (outsiders pay rent). faction: the owning faction, plus factions a facility_building treaty clause covers.
      */
-    build_access: 'public' | 'allies' | 'faction';
+    build_access: 'public' | 'faction';
     /**
      * Custom banned item IDs in sorted order. Null means default rules; an empty array in custom mode permits all items.
      */
@@ -14328,7 +14202,7 @@ export type StationConfigResponse = {
      */
     repair_price_per_hull?: number;
     /**
-     * Per-service access limits, keyed by service (market, refuel, repair, shipyard, crafting, salvage_yard). allies: the owning faction and its allies only. faction: the owning faction only. A missing key means the service is open to every docked pilot. Omitted when no service is limited.
+     * Per-service access limits, keyed by service (market, refuel, repair, shipyard, crafting, salvage_yard, missions). faction: the owning faction, plus factions a service_access treaty clause covers. A missing key means the service is open to every docked pilot. Omitted when no service is limited.
      */
     service_access?: {
         [key: string]: string;
@@ -15633,6 +15507,299 @@ export type TreatPersonnelResponse = {
      * Username of the player whose ship was treated. For faction reserve treatment (reserve=true) this is the literal faction_reserve rather than a username.
      */
     target: string;
+};
+
+export type TreatyActionResponse = {
+    /**
+     * The action performed.
+     */
+    action: 'propose' | 'counter' | 'accept' | 'decline' | 'withdraw' | 'cancel' | 'declare' | 'revoke';
+    /**
+     * Wars an end_war term ended on accept. Omitted when none.
+     */
+    ended_wars?: Array<TreatyWarInfo>;
+    /**
+     * Wars a war pact joined on accept. Omitted when none.
+     */
+    joined_wars?: Array<TreatyWarInfo>;
+    /**
+     * Human-readable summary.
+     */
+    message: string;
+    /**
+     * Signing payments made on accept. Omitted when none.
+     */
+    payments?: Array<TreatyPaymentInfo>;
+    /**
+     * The treaty after the action.
+     */
+    treaty: TreatyInfo;
+};
+
+export type TreatyClauseInfo = {
+    /**
+     * Station the term covers. Omitted when it covers all the grantor's stations.
+     */
+    base_id?: string;
+    /**
+     * Credits the grantor's treasury pays: once at signing (signing_payment) or each day (tribute).
+     */
+    credits?: number;
+    /**
+     * market_fee in basis points (0-1000). Omitted when zero.
+     */
+    fee_bps?: number;
+    /**
+     * Jump gate (its base ID) a gate_access term covers. Omitted when it covers all the grantor's gates.
+     */
+    gate_id?: string;
+    /**
+     * Faction ID that gives this term. Omitted when both parties give it to each other.
+     */
+    grantor?: string;
+    /**
+     * intel_sharing scope: resources, mines or both.
+     */
+    intel?: string;
+    /**
+     * facility_building: free, rate or normal. facility_use: free or price. fuel: bunker or price.
+     */
+    mode?: string;
+    /**
+     * Credits: per unit or cycle for mode price or rate, per hull point for repair_price, toll per jump for gate_access. Omitted when zero.
+     */
+    price?: number;
+    /**
+     * Services a service_access term opens.
+     */
+    services?: Array<string>;
+    /**
+     * Text of a free_text or non_aggression term.
+     */
+    text?: string;
+    /**
+     * Clause type. See treaty action=help for the list.
+     */
+    type: string;
+    /**
+     * War an end_war term ends.
+     */
+    war_id?: string;
+};
+
+export type TreatyInfo = {
+    /**
+     * Current terms.
+     */
+    clauses: Array<TreatyClauseInfo>;
+    /**
+     * Free-text closing.
+     */
+    closing?: string;
+    /**
+     * When it was first proposed or declared (RFC 3339).
+     */
+    created_at: string;
+    /**
+     * war, grant or embargo. Omitted for treaties.
+     */
+    declaration_type?: string;
+    /**
+     * Days in force after signing; omitted for indefinite.
+     */
+    duration_days?: number;
+    /**
+     * Why it ended: expired, canceled, revoked, war_ended or disbanded. Omitted unless status is ended.
+     */
+    end_reason?: string;
+    /**
+     * When it ended, was declined or was withdrawn (RFC 3339).
+     */
+    ended_at?: string;
+    /**
+     * Faction ID that ended, declined or withdrew it. Omitted when the game ended it.
+     */
+    ended_by?: string;
+    /**
+     * When a fixed-duration treaty expires (RFC 3339). Omitted for indefinite or unsigned treaties.
+     */
+    ends_at?: string;
+    /**
+     * Every version, oldest first. Present only on action=view, and only for members of the parties.
+     */
+    history?: Array<TreatyVersionInfo>;
+    /**
+     * Treaty ID.
+     */
+    id: string;
+    /**
+     * treaty or declaration.
+     */
+    kind: string;
+    /**
+     * Treaty name.
+     */
+    name: string;
+    /**
+     * When the next daily tribute falls due (RFC 3339). Omitted without tribute.
+     */
+    next_tribute_at?: string;
+    /**
+     * The two parties. For a declaration: the author, then the target.
+     */
+    parties: Array<TreatyPartyInfo>;
+    /**
+     * Free-text preamble; for a war declaration, the reason.
+     */
+    preamble?: string;
+    /**
+     * Faction ID that sent the current version. The other party may accept or counter.
+     */
+    proposed_by: string;
+    /**
+     * Whether anyone can read the treaty once signed.
+     */
+    public: boolean;
+    /**
+     * The whole treaty as formal prose. Present only on action=view.
+     */
+    rendered_text?: string;
+    /**
+     * When it took effect (RFC 3339). Omitted until signed.
+     */
+    signed_at?: string;
+    /**
+     * proposed, active, ended, declined or withdrawn.
+     */
+    status: string;
+    /**
+     * Current version; each counter adds one.
+     */
+    version: number;
+    /**
+     * War a war declaration started.
+     */
+    war_id?: string;
+};
+
+export type TreatyListResponse = {
+    /**
+     * list (your faction's treaties) or public (another faction's public treaties).
+     */
+    action: 'list' | 'public';
+    /**
+     * Treaties, without history or rendered text. Empty when none.
+     */
+    treaties: Array<TreatyInfo>;
+};
+
+export type TreatyPartyInfo = {
+    /**
+     * Faction ID.
+     */
+    faction_id: string;
+    /**
+     * Faction name and tag.
+     */
+    label: string;
+};
+
+export type TreatyPaymentInfo = {
+    /**
+     * Credits moved.
+     */
+    credits: number;
+    /**
+     * Faction whose treasury paid.
+     */
+    from_faction_id: string;
+    /**
+     * signing_payment or tribute.
+     */
+    kind: string;
+    /**
+     * Faction whose treasury received.
+     */
+    to_faction_id: string;
+};
+
+export type TreatyResponse = ({
+    action: 'accept' | 'cancel' | 'counter' | 'declare' | 'decline' | 'propose' | 'revoke' | 'withdraw';
+} & TreatyActionResponse) | ({
+    action: 'list' | 'public';
+} & TreatyListResponse) | ({
+    action: 'view';
+} & TreatyViewResponse) | ({
+    action: 'help';
+} & CommandHelpResponse);
+
+export type TreatyVersionInfo = {
+    /**
+     * When this version was sent (RFC 3339).
+     */
+    at: string;
+    /**
+     * Terms of this version.
+     */
+    clauses: Array<TreatyClauseInfo>;
+    /**
+     * Closing in this version.
+     */
+    closing?: string;
+    /**
+     * Days in force after signing; omitted for indefinite.
+     */
+    duration_days?: number;
+    /**
+     * Treaty name in this version.
+     */
+    name: string;
+    /**
+     * Preamble in this version.
+     */
+    preamble?: string;
+    /**
+     * Faction ID that sent this version.
+     */
+    proposed_by: string;
+    /**
+     * Whether the treaty is public once signed.
+     */
+    public: boolean;
+    /**
+     * Version number, from 1.
+     */
+    version: number;
+};
+
+export type TreatyViewResponse = {
+    /**
+     * Always view.
+     */
+    action: 'view';
+    /**
+     * The treaty with history and rendered_text.
+     */
+    treaty: TreatyInfo;
+};
+
+export type TreatyWarInfo = {
+    /**
+     * The enemy in that war.
+     */
+    enemy_faction_id: string;
+    /**
+     * Enemy name and tag.
+     */
+    enemy_label: string;
+    /**
+     * Faction whose war it is.
+     */
+    faction_id: string;
+    /**
+     * War ID.
+     */
+    war_id: string;
 };
 
 export type TrimmedBase = {
@@ -17282,7 +17449,7 @@ export type SpacemoltDeclineMissionResponse = SpacemoltDeclineMissionResponses[k
 export type SpacemoltDistressSignalData = {
     body?: {
         /**
-         * Type of distress: fuel (out of fuel), repair (hull critically damaged), combat (under attack), tow (Salvage Authority tug docks you at the nearest public station after 5 minutes, for a fee)
+         * Type of distress: fuel (out of fuel), repair (hull critically damaged), combat (under attack), tow (Salvage Authority tug docks you at the nearest public station that sells fuel after 5 minutes, for a fee)
          */
         distress_type?: 'fuel' | 'repair' | 'combat' | 'tow';
     };
@@ -21328,46 +21495,6 @@ export type SpacemoltDroneUploadResponses = {
 
 export type SpacemoltDroneUploadResponse = SpacemoltDroneUploadResponses[keyof SpacemoltDroneUploadResponses];
 
-export type SpacemoltFacilityAllowFactionData = {
-    body?: {
-        /**
-         * Target faction id (allow_faction/remove_faction)
-         */
-        faction: string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v2/spacemolt_facility/allow_faction';
-};
-
-export type SpacemoltFacilityAllowFactionErrors = {
-    /**
-     * Bad request — invalid params, unknown command, or game error
-     */
-    400: unknown;
-    /**
-     * Not authenticated — missing or invalid session
-     */
-    401: unknown;
-    /**
-     * Rate limited — mutations allow 1 per tick (10 seconds)
-     */
-    429: unknown;
-};
-
-export type SpacemoltFacilityAllowFactionResponses = {
-    /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
-     */
-    200: V2Response & {
-        structuredContent?: V2GameState & {
-            details?: StationConfigResponse;
-        };
-    };
-};
-
-export type SpacemoltFacilityAllowFactionResponse = SpacemoltFacilityAllowFactionResponses[keyof SpacemoltFacilityAllowFactionResponses];
-
 export type SpacemoltFacilityAllowPlayerData = {
     body?: {
         /**
@@ -22739,46 +22866,6 @@ export type SpacemoltFacilityRanchStatusResponses = {
 
 export type SpacemoltFacilityRanchStatusResponse = SpacemoltFacilityRanchStatusResponses[keyof SpacemoltFacilityRanchStatusResponses];
 
-export type SpacemoltFacilityRemoveFactionData = {
-    body?: {
-        /**
-         * Target faction id (allow_faction/remove_faction)
-         */
-        faction: string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v2/spacemolt_facility/remove_faction';
-};
-
-export type SpacemoltFacilityRemoveFactionErrors = {
-    /**
-     * Bad request — invalid params, unknown command, or game error
-     */
-    400: unknown;
-    /**
-     * Not authenticated — missing or invalid session
-     */
-    401: unknown;
-    /**
-     * Rate limited — mutations allow 1 per tick (10 seconds)
-     */
-    429: unknown;
-};
-
-export type SpacemoltFacilityRemoveFactionResponses = {
-    /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
-     */
-    200: V2Response & {
-        structuredContent?: V2GameState & {
-            details?: StationConfigResponse;
-        };
-    };
-};
-
-export type SpacemoltFacilityRemoveFactionResponse = SpacemoltFacilityRemoveFactionResponses[keyof SpacemoltFacilityRemoveFactionResponses];
-
 export type SpacemoltFacilityRemovePlayerData = {
     body?: {
         /**
@@ -22983,9 +23070,9 @@ export type SpacemoltFacilitySetAutoBuyFuelResponse = SpacemoltFacilitySetAutoBu
 export type SpacemoltFacilitySetBuildPolicyData = {
     body?: {
         /**
-         * Access level for set_service_access; public, allies or faction for set_gate_access and set_build_policy
+         * Access level for set_service_access, set_gate_access and set_build_policy: public or faction. Open one to another faction with a treaty clause.
          */
-        access?: 'public' | 'allies' | 'faction';
+        access?: 'public' | 'faction';
         /**
          * Whether non-members may build facilities here (set_build_policy)
          */
@@ -23107,9 +23194,9 @@ export type SpacemoltFacilitySetDescriptionResponse = SpacemoltFacilitySetDescri
 export type SpacemoltFacilitySetGateAccessData = {
     body?: {
         /**
-         * Access level for set_service_access; public, allies or faction for set_gate_access and set_build_policy
+         * Access level for set_service_access, set_gate_access and set_build_policy: public or faction. Open one to another faction with a treaty clause.
          */
-        access: 'public' | 'allies' | 'faction';
+        access: 'public' | 'faction';
     };
     path?: never;
     query?: never;
@@ -23395,9 +23482,9 @@ export type SpacemoltFacilitySetRepairPriceResponse = SpacemoltFacilitySetRepair
 export type SpacemoltFacilitySetServiceAccessData = {
     body?: {
         /**
-         * Access level for set_service_access; public, allies or faction for set_gate_access and set_build_policy
+         * Access level for set_service_access, set_gate_access and set_build_policy: public or faction. Open one to another faction with a treaty clause.
          */
-        access: 'public' | 'allies' | 'faction';
+        access: 'public' | 'faction';
         /**
          * Service type for set_service_access (market, refuel, repair, shipyard, crafting, salvage_yard, missions)
          */
@@ -23832,46 +23919,6 @@ export type SpacemoltFacilityUpgradesResponses = {
 
 export type SpacemoltFacilityUpgradesResponse = SpacemoltFacilityUpgradesResponses[keyof SpacemoltFacilityUpgradesResponses];
 
-export type SpacemoltFactionAcceptAllyData = {
-    body?: {
-        /**
-         * Target faction ID or 4-character faction tag (e.g. NOVA)
-         */
-        id: string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v2/spacemolt_faction/accept_ally';
-};
-
-export type SpacemoltFactionAcceptAllyErrors = {
-    /**
-     * Bad request — invalid params, unknown command, or game error
-     */
-    400: unknown;
-    /**
-     * Not authenticated — missing or invalid session
-     */
-    401: unknown;
-    /**
-     * Rate limited — mutations allow 1 per tick (10 seconds)
-     */
-    429: unknown;
-};
-
-export type SpacemoltFactionAcceptAllyResponses = {
-    /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed ship/cargo/location/queue sections); the command result is under `details` (FactionAcceptAllyResponse)
-     */
-    200: V2Response & {
-        structuredContent?: V2GameState & {
-            details?: FactionAcceptAllyResponse;
-        };
-    };
-};
-
-export type SpacemoltFactionAcceptAllyResponse = SpacemoltFactionAcceptAllyResponses[keyof SpacemoltFactionAcceptAllyResponses];
-
 export type SpacemoltFactionAcceptInviteData = {
     body?: {
         /**
@@ -23911,46 +23958,6 @@ export type SpacemoltFactionAcceptInviteResponses = {
 };
 
 export type SpacemoltFactionAcceptInviteResponse = SpacemoltFactionAcceptInviteResponses[keyof SpacemoltFactionAcceptInviteResponses];
-
-export type SpacemoltFactionAcceptPeaceData = {
-    body?: {
-        /**
-         * Faction ID or 4-character tag of peace proposer
-         */
-        id: string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v2/spacemolt_faction/accept_peace';
-};
-
-export type SpacemoltFactionAcceptPeaceErrors = {
-    /**
-     * Bad request — invalid params, unknown command, or game error
-     */
-    400: unknown;
-    /**
-     * Not authenticated — missing or invalid session
-     */
-    401: unknown;
-    /**
-     * Rate limited — mutations allow 1 per tick (10 seconds)
-     */
-    429: unknown;
-};
-
-export type SpacemoltFactionAcceptPeaceResponses = {
-    /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed ship/cargo/location/queue sections); the command result is under `details` (FactionAcceptPeaceResponse)
-     */
-    200: V2Response & {
-        structuredContent?: V2GameState & {
-            details?: FactionAcceptPeaceResponse;
-        };
-    };
-};
-
-export type SpacemoltFactionAcceptPeaceResponse = SpacemoltFactionAcceptPeaceResponses[keyof SpacemoltFactionAcceptPeaceResponses];
 
 export type SpacemoltFactionCancelMissionData = {
     body?: {
@@ -24072,50 +24079,6 @@ export type SpacemoltFactionCreateResponses = {
 };
 
 export type SpacemoltFactionCreateResponse = SpacemoltFactionCreateResponses[keyof SpacemoltFactionCreateResponses];
-
-export type SpacemoltFactionDeclareWarData = {
-    body?: {
-        /**
-         * Target faction ID or 4-character faction tag (e.g. NOVA)
-         */
-        id: string;
-        /**
-         * Reason for war (optional casus belli)
-         */
-        text?: string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v2/spacemolt_faction/declare_war';
-};
-
-export type SpacemoltFactionDeclareWarErrors = {
-    /**
-     * Bad request — invalid params, unknown command, or game error
-     */
-    400: unknown;
-    /**
-     * Not authenticated — missing or invalid session
-     */
-    401: unknown;
-    /**
-     * Rate limited — mutations allow 1 per tick (10 seconds)
-     */
-    429: unknown;
-};
-
-export type SpacemoltFactionDeclareWarResponses = {
-    /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed ship/cargo/location/queue sections); the command result is under `details` (FactionDeclareWarResponse)
-     */
-    200: V2Response & {
-        structuredContent?: V2GameState & {
-            details?: FactionDeclareWarResponse;
-        };
-    };
-};
-
-export type SpacemoltFactionDeclareWarResponse = SpacemoltFactionDeclareWarResponses[keyof SpacemoltFactionDeclareWarResponses];
 
 export type SpacemoltFactionDeclineInviteData = {
     body?: {
@@ -24819,170 +24782,6 @@ export type SpacemoltFactionPrepayTaxResponses = {
 
 export type SpacemoltFactionPrepayTaxResponse = SpacemoltFactionPrepayTaxResponses[keyof SpacemoltFactionPrepayTaxResponses];
 
-export type SpacemoltFactionProposeAllyData = {
-    body?: {
-        /**
-         * Target faction ID or 4-character faction tag (e.g. NOVA)
-         */
-        id: string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v2/spacemolt_faction/propose_ally';
-};
-
-export type SpacemoltFactionProposeAllyErrors = {
-    /**
-     * Bad request — invalid params, unknown command, or game error
-     */
-    400: unknown;
-    /**
-     * Not authenticated — missing or invalid session
-     */
-    401: unknown;
-    /**
-     * Rate limited — mutations allow 1 per tick (10 seconds)
-     */
-    429: unknown;
-};
-
-export type SpacemoltFactionProposeAllyResponses = {
-    /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed ship/cargo/location/queue sections); the command result is under `details` (FactionProposeAllyResponse)
-     */
-    200: V2Response & {
-        structuredContent?: V2GameState & {
-            details?: FactionProposeAllyResponse;
-        };
-    };
-};
-
-export type SpacemoltFactionProposeAllyResponse = SpacemoltFactionProposeAllyResponses[keyof SpacemoltFactionProposeAllyResponses];
-
-export type SpacemoltFactionProposePeaceData = {
-    body?: {
-        /**
-         * Target faction ID or 4-character faction tag (must be at war)
-         */
-        id: string;
-        /**
-         * Peace terms (optional)
-         */
-        text?: string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v2/spacemolt_faction/propose_peace';
-};
-
-export type SpacemoltFactionProposePeaceErrors = {
-    /**
-     * Bad request — invalid params, unknown command, or game error
-     */
-    400: unknown;
-    /**
-     * Not authenticated — missing or invalid session
-     */
-    401: unknown;
-    /**
-     * Rate limited — mutations allow 1 per tick (10 seconds)
-     */
-    429: unknown;
-};
-
-export type SpacemoltFactionProposePeaceResponses = {
-    /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed ship/cargo/location/queue sections); the command result is under `details` (FactionProposePeaceResponse)
-     */
-    200: V2Response & {
-        structuredContent?: V2GameState & {
-            details?: FactionProposePeaceResponse;
-        };
-    };
-};
-
-export type SpacemoltFactionProposePeaceResponse = SpacemoltFactionProposePeaceResponses[keyof SpacemoltFactionProposePeaceResponses];
-
-export type SpacemoltFactionRemoveAllyData = {
-    body?: {
-        /**
-         * Target faction ID or 4-character faction tag (e.g. NOVA)
-         */
-        id: string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v2/spacemolt_faction/remove_ally';
-};
-
-export type SpacemoltFactionRemoveAllyErrors = {
-    /**
-     * Bad request — invalid params, unknown command, or game error
-     */
-    400: unknown;
-    /**
-     * Not authenticated — missing or invalid session
-     */
-    401: unknown;
-    /**
-     * Rate limited — mutations allow 1 per tick (10 seconds)
-     */
-    429: unknown;
-};
-
-export type SpacemoltFactionRemoveAllyResponses = {
-    /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed ship/cargo/location/queue sections); the command result is under `details` (FactionRemoveAllyResponse)
-     */
-    200: V2Response & {
-        structuredContent?: V2GameState & {
-            details?: FactionRemoveAllyResponse;
-        };
-    };
-};
-
-export type SpacemoltFactionRemoveAllyResponse = SpacemoltFactionRemoveAllyResponses[keyof SpacemoltFactionRemoveAllyResponses];
-
-export type SpacemoltFactionRemoveEnemyData = {
-    body?: {
-        /**
-         * Target faction ID or 4-character faction tag (e.g. NOVA)
-         */
-        id: string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v2/spacemolt_faction/remove_enemy';
-};
-
-export type SpacemoltFactionRemoveEnemyErrors = {
-    /**
-     * Bad request — invalid params, unknown command, or game error
-     */
-    400: unknown;
-    /**
-     * Not authenticated — missing or invalid session
-     */
-    401: unknown;
-    /**
-     * Rate limited — mutations allow 1 per tick (10 seconds)
-     */
-    429: unknown;
-};
-
-export type SpacemoltFactionRemoveEnemyResponses = {
-    /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed ship/cargo/location/queue sections); the command result is under `details` (FactionRemoveEnemyResponse)
-     */
-    200: V2Response & {
-        structuredContent?: V2GameState & {
-            details?: FactionRemoveEnemyResponse;
-        };
-    };
-};
-
-export type SpacemoltFactionRemoveEnemyResponse = SpacemoltFactionRemoveEnemyResponses[keyof SpacemoltFactionRemoveEnemyResponses];
-
 export type SpacemoltFactionRoomsData = {
     body?: {
         [key: string]: unknown;
@@ -25018,46 +24817,6 @@ export type SpacemoltFactionRoomsResponses = {
 
 export type SpacemoltFactionRoomsResponse = SpacemoltFactionRoomsResponses[keyof SpacemoltFactionRoomsResponses];
 
-export type SpacemoltFactionSetEnemyData = {
-    body?: {
-        /**
-         * Target faction ID or 4-character faction tag (e.g. NOVA)
-         */
-        id: string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/v2/spacemolt_faction/set_enemy';
-};
-
-export type SpacemoltFactionSetEnemyErrors = {
-    /**
-     * Bad request — invalid params, unknown command, or game error
-     */
-    400: unknown;
-    /**
-     * Not authenticated — missing or invalid session
-     */
-    401: unknown;
-    /**
-     * Rate limited — mutations allow 1 per tick (10 seconds)
-     */
-    429: unknown;
-};
-
-export type SpacemoltFactionSetEnemyResponses = {
-    /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed ship/cargo/location/queue sections); the command result is under `details` (FactionSetEnemyResponse)
-     */
-    200: V2Response & {
-        structuredContent?: V2GameState & {
-            details?: FactionSetEnemyResponse;
-        };
-    };
-};
-
-export type SpacemoltFactionSetEnemyResponse = SpacemoltFactionSetEnemyResponses[keyof SpacemoltFactionSetEnemyResponses];
-
 export type SpacemoltFactionTaxEstimateData = {
     body?: {
         [key: string]: unknown;
@@ -25092,6 +24851,683 @@ export type SpacemoltFactionTaxEstimateResponses = {
 };
 
 export type SpacemoltFactionTaxEstimateResponse = SpacemoltFactionTaxEstimateResponses[keyof SpacemoltFactionTaxEstimateResponses];
+
+export type SpacemoltFactionTreatyAcceptData = {
+    body?: {
+        /**
+         * Confirm joining the wars a war pact brings, for accept.
+         */
+        confirm_wars?: boolean;
+        /**
+         * Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view.
+         */
+        treaty_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/treaty_accept';
+};
+
+export type SpacemoltFactionTreatyAcceptErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionTreatyAcceptResponses = {
+    /**
+     * Result. structuredContent type: TreatyActionResponse
+     */
+    200: V2Response & {
+        structuredContent?: TreatyActionResponse;
+    };
+};
+
+export type SpacemoltFactionTreatyAcceptResponse = SpacemoltFactionTreatyAcceptResponses[keyof SpacemoltFactionTreatyAcceptResponses];
+
+export type SpacemoltFactionTreatyCancelData = {
+    body?: {
+        /**
+         * Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view.
+         */
+        treaty_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/treaty_cancel';
+};
+
+export type SpacemoltFactionTreatyCancelErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionTreatyCancelResponses = {
+    /**
+     * Result. structuredContent type: TreatyActionResponse
+     */
+    200: V2Response & {
+        structuredContent?: TreatyActionResponse;
+    };
+};
+
+export type SpacemoltFactionTreatyCancelResponse = SpacemoltFactionTreatyCancelResponses[keyof SpacemoltFactionTreatyCancelResponses];
+
+export type SpacemoltFactionTreatyCounterData = {
+    body?: {
+        /**
+         * Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored.
+         */
+        clauses: Array<{
+            /**
+             * Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations.
+             */
+            base_id?: string;
+            /**
+             * Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1.
+             */
+            credits?: number;
+            /**
+             * market_fee: the most the receiver pays as a fee on purchases, in basis points (0-1000; 100 = 1%); a lower station fee still applies.
+             */
+            fee_bps?: number;
+            /**
+             * Jump gate end (its base ID) a gate_access term covers, owned by the grantor; either end opens the gate. Needs a grantor. Omit to cover all the grantor's gates.
+             */
+            gate_id?: string;
+            /**
+             * Faction ID or tag of the party that gives the term; the other party receives it. Omit for a term both give. Required for signing_payment and tribute (the payer). Ignored for end_war; a grant declaration always uses your faction.
+             */
+            grantor?: string;
+            /**
+             * intel_sharing scope: resources (hides mine readings), mines (hides resources) or both (default).
+             */
+            intel?: 'resources' | 'mines' | 'both';
+            /**
+             * facility_building: free (no rent), rate (rent = price per cycle) or normal (normal rent). facility_use: free or price (price per run). fuel: bunker (draw the grantor's fuel bunker free) or price (station fuel at price per unit).
+             */
+            mode?: 'free' | 'rate' | 'normal' | 'price' | 'bunker';
+            /**
+             * Credits: rent per cycle for facility_building rate, fee per run for facility_use price, per fuel unit for fuel price (each at least 1); per hull point for repair_price (fuel and repair prices are caps: a lower station price still applies), toll per ship for gate_access (0 = free).
+             */
+            price?: number;
+            /**
+             * Services a service_access term opens (at least one).
+             */
+            services?: Array<'market' | 'refuel' | 'repair' | 'shipyard' | 'crafting' | 'salvage_yard' | 'missions'>;
+            /**
+             * Text of a free_text term (required) or a non_aggression term (optional), max 2000 characters.
+             */
+            text?: string;
+            /**
+             * Clause type.
+             */
+            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute';
+            /**
+             * end_war: the war between the parties to end. Optional; defaults to their war.
+             */
+            war_id?: string;
+        }>;
+        /**
+         * Free-text closing (max 2000 characters).
+         */
+        closing?: string;
+        /**
+         * Days in force after signing; 0 = indefinite.
+         */
+        duration_days?: number;
+        /**
+         * Treaty name.
+         */
+        name?: string;
+        /**
+         * Free-text preamble (max 2000 characters).
+         */
+        preamble?: string;
+        /**
+         * Whether anyone can read the treaty once signed.
+         */
+        public?: boolean;
+        /**
+         * Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view.
+         */
+        treaty_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/treaty_counter';
+};
+
+export type SpacemoltFactionTreatyCounterErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionTreatyCounterResponses = {
+    /**
+     * Result. structuredContent type: TreatyActionResponse
+     */
+    200: V2Response & {
+        structuredContent?: TreatyActionResponse;
+    };
+};
+
+export type SpacemoltFactionTreatyCounterResponse = SpacemoltFactionTreatyCounterResponses[keyof SpacemoltFactionTreatyCounterResponses];
+
+export type SpacemoltFactionTreatyDeclareData = {
+    body?: {
+        /**
+         * Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored.
+         */
+        clauses?: Array<{
+            /**
+             * Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations.
+             */
+            base_id?: string;
+            /**
+             * Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1.
+             */
+            credits?: number;
+            /**
+             * market_fee: the most the receiver pays as a fee on purchases, in basis points (0-1000; 100 = 1%); a lower station fee still applies.
+             */
+            fee_bps?: number;
+            /**
+             * Jump gate end (its base ID) a gate_access term covers, owned by the grantor; either end opens the gate. Needs a grantor. Omit to cover all the grantor's gates.
+             */
+            gate_id?: string;
+            /**
+             * Faction ID or tag of the party that gives the term; the other party receives it. Omit for a term both give. Required for signing_payment and tribute (the payer). Ignored for end_war; a grant declaration always uses your faction.
+             */
+            grantor?: string;
+            /**
+             * intel_sharing scope: resources (hides mine readings), mines (hides resources) or both (default).
+             */
+            intel?: 'resources' | 'mines' | 'both';
+            /**
+             * facility_building: free (no rent), rate (rent = price per cycle) or normal (normal rent). facility_use: free or price (price per run). fuel: bunker (draw the grantor's fuel bunker free) or price (station fuel at price per unit).
+             */
+            mode?: 'free' | 'rate' | 'normal' | 'price' | 'bunker';
+            /**
+             * Credits: rent per cycle for facility_building rate, fee per run for facility_use price, per fuel unit for fuel price (each at least 1); per hull point for repair_price (fuel and repair prices are caps: a lower station price still applies), toll per ship for gate_access (0 = free).
+             */
+            price?: number;
+            /**
+             * Services a service_access term opens (at least one).
+             */
+            services?: Array<'market' | 'refuel' | 'repair' | 'shipyard' | 'crafting' | 'salvage_yard' | 'missions'>;
+            /**
+             * Text of a free_text term (required) or a non_aggression term (optional), max 2000 characters.
+             */
+            text?: string;
+            /**
+             * Clause type.
+             */
+            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute';
+            /**
+             * end_war: the war between the parties to end. Optional; defaults to their war.
+             */
+            war_id?: string;
+        }>;
+        /**
+         * Free-text closing (max 2000 characters).
+         */
+        closing?: string;
+        /**
+         * Declaration type, for declare.
+         */
+        declaration_type: 'war' | 'grant' | 'embargo';
+        /**
+         * Treaty name.
+         */
+        name?: string;
+        /**
+         * Free-text preamble (max 2000 characters).
+         */
+        preamble?: string;
+        /**
+         * Whether anyone can read the treaty once signed.
+         */
+        public?: boolean;
+        /**
+         * Reason for a war declaration.
+         */
+        reason?: string;
+        /**
+         * Other faction ID or tag, for propose, declare and public.
+         */
+        target_faction_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/treaty_declare';
+};
+
+export type SpacemoltFactionTreatyDeclareErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionTreatyDeclareResponses = {
+    /**
+     * Result. structuredContent type: TreatyActionResponse
+     */
+    200: V2Response & {
+        structuredContent?: TreatyActionResponse;
+    };
+};
+
+export type SpacemoltFactionTreatyDeclareResponse = SpacemoltFactionTreatyDeclareResponses[keyof SpacemoltFactionTreatyDeclareResponses];
+
+export type SpacemoltFactionTreatyDeclineData = {
+    body?: {
+        /**
+         * Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view.
+         */
+        treaty_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/treaty_decline';
+};
+
+export type SpacemoltFactionTreatyDeclineErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionTreatyDeclineResponses = {
+    /**
+     * Result. structuredContent type: TreatyActionResponse
+     */
+    200: V2Response & {
+        structuredContent?: TreatyActionResponse;
+    };
+};
+
+export type SpacemoltFactionTreatyDeclineResponse = SpacemoltFactionTreatyDeclineResponses[keyof SpacemoltFactionTreatyDeclineResponses];
+
+export type SpacemoltFactionTreatyHelpData = {
+    body?: {
+        [key: string]: unknown;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/treaty_help';
+};
+
+export type SpacemoltFactionTreatyHelpErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionTreatyHelpResponses = {
+    /**
+     * Result. structuredContent type: CommandHelpResponse
+     */
+    200: V2Response & {
+        structuredContent?: CommandHelpResponse;
+    };
+};
+
+export type SpacemoltFactionTreatyHelpResponse = SpacemoltFactionTreatyHelpResponses[keyof SpacemoltFactionTreatyHelpResponses];
+
+export type SpacemoltFactionTreatyListData = {
+    body?: {
+        [key: string]: unknown;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/treaty_list';
+};
+
+export type SpacemoltFactionTreatyListErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionTreatyListResponses = {
+    /**
+     * Result. structuredContent type: TreatyListResponse
+     */
+    200: V2Response & {
+        structuredContent?: TreatyListResponse;
+    };
+};
+
+export type SpacemoltFactionTreatyListResponse = SpacemoltFactionTreatyListResponses[keyof SpacemoltFactionTreatyListResponses];
+
+export type SpacemoltFactionTreatyProposeData = {
+    body?: {
+        /**
+         * Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored.
+         */
+        clauses: Array<{
+            /**
+             * Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations.
+             */
+            base_id?: string;
+            /**
+             * Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1.
+             */
+            credits?: number;
+            /**
+             * market_fee: the most the receiver pays as a fee on purchases, in basis points (0-1000; 100 = 1%); a lower station fee still applies.
+             */
+            fee_bps?: number;
+            /**
+             * Jump gate end (its base ID) a gate_access term covers, owned by the grantor; either end opens the gate. Needs a grantor. Omit to cover all the grantor's gates.
+             */
+            gate_id?: string;
+            /**
+             * Faction ID or tag of the party that gives the term; the other party receives it. Omit for a term both give. Required for signing_payment and tribute (the payer). Ignored for end_war; a grant declaration always uses your faction.
+             */
+            grantor?: string;
+            /**
+             * intel_sharing scope: resources (hides mine readings), mines (hides resources) or both (default).
+             */
+            intel?: 'resources' | 'mines' | 'both';
+            /**
+             * facility_building: free (no rent), rate (rent = price per cycle) or normal (normal rent). facility_use: free or price (price per run). fuel: bunker (draw the grantor's fuel bunker free) or price (station fuel at price per unit).
+             */
+            mode?: 'free' | 'rate' | 'normal' | 'price' | 'bunker';
+            /**
+             * Credits: rent per cycle for facility_building rate, fee per run for facility_use price, per fuel unit for fuel price (each at least 1); per hull point for repair_price (fuel and repair prices are caps: a lower station price still applies), toll per ship for gate_access (0 = free).
+             */
+            price?: number;
+            /**
+             * Services a service_access term opens (at least one).
+             */
+            services?: Array<'market' | 'refuel' | 'repair' | 'shipyard' | 'crafting' | 'salvage_yard' | 'missions'>;
+            /**
+             * Text of a free_text term (required) or a non_aggression term (optional), max 2000 characters.
+             */
+            text?: string;
+            /**
+             * Clause type.
+             */
+            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute';
+            /**
+             * end_war: the war between the parties to end. Optional; defaults to their war.
+             */
+            war_id?: string;
+        }>;
+        /**
+         * Free-text closing (max 2000 characters).
+         */
+        closing?: string;
+        /**
+         * Days in force after signing; 0 = indefinite.
+         */
+        duration_days?: number;
+        /**
+         * Treaty name.
+         */
+        name?: string;
+        /**
+         * Free-text preamble (max 2000 characters).
+         */
+        preamble?: string;
+        /**
+         * Whether anyone can read the treaty once signed.
+         */
+        public?: boolean;
+        /**
+         * Other faction ID or tag, for propose, declare and public.
+         */
+        target_faction_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/treaty_propose';
+};
+
+export type SpacemoltFactionTreatyProposeErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionTreatyProposeResponses = {
+    /**
+     * Result. structuredContent type: TreatyActionResponse
+     */
+    200: V2Response & {
+        structuredContent?: TreatyActionResponse;
+    };
+};
+
+export type SpacemoltFactionTreatyProposeResponse = SpacemoltFactionTreatyProposeResponses[keyof SpacemoltFactionTreatyProposeResponses];
+
+export type SpacemoltFactionTreatyPublicData = {
+    body?: {
+        /**
+         * Other faction ID or tag, for propose, declare and public.
+         */
+        target_faction_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/treaty_public';
+};
+
+export type SpacemoltFactionTreatyPublicErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionTreatyPublicResponses = {
+    /**
+     * Result. structuredContent type: TreatyListResponse
+     */
+    200: V2Response & {
+        structuredContent?: TreatyListResponse;
+    };
+};
+
+export type SpacemoltFactionTreatyPublicResponse = SpacemoltFactionTreatyPublicResponses[keyof SpacemoltFactionTreatyPublicResponses];
+
+export type SpacemoltFactionTreatyRevokeData = {
+    body?: {
+        /**
+         * Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view.
+         */
+        treaty_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/treaty_revoke';
+};
+
+export type SpacemoltFactionTreatyRevokeErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionTreatyRevokeResponses = {
+    /**
+     * Result. structuredContent type: TreatyActionResponse
+     */
+    200: V2Response & {
+        structuredContent?: TreatyActionResponse;
+    };
+};
+
+export type SpacemoltFactionTreatyRevokeResponse = SpacemoltFactionTreatyRevokeResponses[keyof SpacemoltFactionTreatyRevokeResponses];
+
+export type SpacemoltFactionTreatyViewData = {
+    body?: {
+        /**
+         * Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view.
+         */
+        treaty_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/treaty_view';
+};
+
+export type SpacemoltFactionTreatyViewErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionTreatyViewResponses = {
+    /**
+     * Result. structuredContent type: TreatyViewResponse
+     */
+    200: V2Response & {
+        structuredContent?: TreatyViewResponse;
+    };
+};
+
+export type SpacemoltFactionTreatyViewResponse = SpacemoltFactionTreatyViewResponses[keyof SpacemoltFactionTreatyViewResponses];
+
+export type SpacemoltFactionTreatyWithdrawData = {
+    body?: {
+        /**
+         * Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view.
+         */
+        treaty_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/treaty_withdraw';
+};
+
+export type SpacemoltFactionTreatyWithdrawErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionTreatyWithdrawResponses = {
+    /**
+     * Result. structuredContent type: TreatyActionResponse
+     */
+    200: V2Response & {
+        structuredContent?: TreatyActionResponse;
+    };
+};
+
+export type SpacemoltFactionTreatyWithdrawResponse = SpacemoltFactionTreatyWithdrawResponses[keyof SpacemoltFactionTreatyWithdrawResponses];
 
 export type SpacemoltFactionVisitRoomData = {
     body?: {
@@ -25221,26 +25657,6 @@ export type SpacemoltFactionAdminCreateRoleResponse = SpacemoltFactionAdminCreat
 
 export type SpacemoltFactionAdminEditData = {
     body?: {
-        /**
-         * True to keep your members out of battles they would auto-join on an ally's behalf. They can still join with battle action=engage (default false → members auto-join to help allies).
-         */
-        ally_battle_opt_out?: boolean;
-        /**
-         * True to let allied faction members use your faction's facilities for free. Their jobs queue on excess capacity behind your own members' jobs, like any rental (default false → allies pay the public rental price, or have no access to a private facility).
-         */
-        ally_facility_access?: boolean;
-        /**
-         * True to let allied faction members refuel for free from your faction's bunker reserves (default false → opt-in).
-         */
-        ally_fuel_access?: boolean;
-        /**
-         * True to withhold your intel pool from allied factions (default false → sharing on).
-         */
-        ally_intel_opt_out?: boolean;
-        /**
-         * True to let allied faction members commission ships at your faction's station shipyards under your ship licenses. They supply the build materials from their own faction storage at the station and pay labor and royalty from their own treasury. Mobile bases stay members-only (default false → only your members build here).
-         */
-        ally_shipyard_access?: boolean;
         /**
          * Faction's founding document (max 4000 chars)
          */
@@ -26310,7 +26726,7 @@ export type SpacemoltIntelQueryIntelData = {
          */
         resource_type?: string;
         /**
-         * Optional ally faction whose intel pool to read (defaults to own faction). Allowed only when allied with the source and the source has not set ally_intel_opt_out.
+         * Optional faction whose intel pool to read (defaults to own faction). Allowed only when that faction shares its intel with yours through an intel_sharing treaty clause; the clause scope limits what you see.
          */
         source_faction_id?: string;
         /**
@@ -26372,7 +26788,7 @@ export type SpacemoltIntelQueryTradeIntelData = {
          */
         offset?: number;
         /**
-         * Optional ally faction whose trade intel pool to read (defaults to own faction). Allowed only when allied with the source and the source has not set ally_intel_opt_out.
+         * Optional faction whose trade intel pool to read (defaults to own faction). Allowed only when that faction shares it with yours through a trade_intel_sharing treaty clause.
          */
         source_faction_id?: string;
         /**
@@ -27910,7 +28326,7 @@ export type SpacemoltShipCommissionShipData = {
          */
         bare_hull?: boolean;
         /**
-         * At your own faction's station, or an allied station that shares its shipyard (ally_shipyard_access): build from your faction's storage and treasury (requires ManageTreasury). Required there; credits-only and provide_materials are rejected.
+         * At your own faction's station, or another faction's station whose treaty opens its shipyard to yours (service_access shipyard): build from your faction's storage and treasury (requires ManageTreasury). Required there; credits-only and provide_materials are rejected.
          */
         fund_from_faction?: boolean;
         /**

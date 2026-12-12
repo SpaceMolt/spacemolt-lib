@@ -30,15 +30,11 @@ import type {
   NotificationError,
   NotificationExchangeFill,
   NotificationFacilityRentWarning,
-  NotificationFactionAllianceBroken,
-  NotificationFactionAllianceFormed,
-  NotificationFactionAllianceProposal,
   NotificationFactionInvite,
   NotificationFactionKick,
   NotificationFactionMobileBaseUpdate,
-  NotificationFactionPeaceAccepted,
-  NotificationFactionPeaceProposal,
   NotificationFactionPromote,
+  NotificationFactionTreaty,
   NotificationFactionWarDeclared,
   NotificationFactionWithdrawInvite,
   NotificationFleet,
@@ -101,15 +97,11 @@ export type TypedNotificationType =
   | "error"
   | "exchange_fill"
   | "facility_rent_warning"
-  | "faction_alliance_broken"
-  | "faction_alliance_formed"
-  | "faction_alliance_proposal"
   | "faction_invite"
   | "faction_kick"
   | "faction_mobile_base_update"
-  | "faction_peace_accepted"
-  | "faction_peace_proposal"
   | "faction_promote"
+  | "faction_treaty"
   | "faction_war_declared"
   | "faction_withdraw_invite"
   | "fleet"
@@ -171,15 +163,11 @@ export interface NotificationPayloads {
   "error": NotificationError;
   "exchange_fill": NotificationExchangeFill;
   "facility_rent_warning": NotificationFacilityRentWarning;
-  "faction_alliance_broken": NotificationFactionAllianceBroken;
-  "faction_alliance_formed": NotificationFactionAllianceFormed;
-  "faction_alliance_proposal": NotificationFactionAllianceProposal;
   "faction_invite": NotificationFactionInvite;
   "faction_kick": NotificationFactionKick;
   "faction_mobile_base_update": NotificationFactionMobileBaseUpdate;
-  "faction_peace_accepted": NotificationFactionPeaceAccepted;
-  "faction_peace_proposal": NotificationFactionPeaceProposal;
   "faction_promote": NotificationFactionPromote;
+  "faction_treaty": NotificationFactionTreaty;
   "faction_war_declared": NotificationFactionWarDeclared;
   "faction_withdraw_invite": NotificationFactionWithdrawInvite;
   "fleet": NotificationFleet;
@@ -242,15 +230,11 @@ export const TYPED_NOTIFICATION_TYPES = [
   "error",
   "exchange_fill",
   "facility_rent_warning",
-  "faction_alliance_broken",
-  "faction_alliance_formed",
-  "faction_alliance_proposal",
   "faction_invite",
   "faction_kick",
   "faction_mobile_base_update",
-  "faction_peace_accepted",
-  "faction_peace_proposal",
   "faction_promote",
+  "faction_treaty",
   "faction_war_declared",
   "faction_withdraw_invite",
   "fleet",

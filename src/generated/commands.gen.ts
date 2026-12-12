@@ -35,6 +35,7 @@ import type {
   ClaimInsuranceResponse,
   ClaimPrizeResponse,
   CloakResponse,
+  CommandHelpResponse,
   CommissionQuoteResponse,
   CommissionShipResponse,
   CommissionStatusResponse,
@@ -80,13 +81,10 @@ import type {
   FacilityTypeListResponse,
   FacilityUpgradeResponse,
   FacilityUpgradesResponse,
-  FactionAcceptAllyResponse,
-  FactionAcceptPeaceResponse,
   FactionCancelMissionResponse,
   FactionCreateBuyOrderCommandResponse,
   FactionCreateRoleResponse,
   FactionCreateSellOrderCommandResponse,
-  FactionDeclareWarResponse,
   FactionDeclineInviteResponse,
   FactionDeleteRoleResponse,
   FactionDeleteRoomResponse,
@@ -110,15 +108,10 @@ import type {
   FactionPostMissionResponse,
   FactionPrepayTaxResponse,
   FactionPromoteResponse,
-  FactionProposeAllyResponse,
-  FactionProposePeaceResponse,
   FactionQueryIntelResponse,
   FactionQueryTradeIntelResponse,
-  FactionRemoveAllyResponse,
-  FactionRemoveEnemyResponse,
   FactionRoomsResponse,
   FactionScanPoiResponse,
-  FactionSetEnemyResponse,
   FactionSubmitIntelResponse,
   FactionSubmitTradeIntelResponse,
   FactionTaxEstimateResponse,
@@ -256,6 +249,9 @@ import type {
   TransferPersonnelResponse,
   TravelResponse,
   TreatPersonnelResponse,
+  TreatyActionResponse,
+  TreatyListResponse,
+  TreatyViewResponse,
   UndockResponse,
   UninstallModResponse,
   UnloadDroneCommandResponse,
@@ -428,11 +424,6 @@ export interface SpacemoltDroneUploadParams {
   id: string;
   /** DroneLang script source (max 2000 chars). Pass empty string to clear. */
   text: string;
-}
-
-export interface SpacemoltFacilityAllowFactionParams {
-  /** Target faction id (allow_faction/remove_faction) */
-  faction: string;
 }
 
 export interface SpacemoltFacilityAllowPlayerParams {
@@ -616,11 +607,6 @@ export interface SpacemoltFacilityRanchStatusParams {
   facility_id?: string;
 }
 
-export interface SpacemoltFacilityRemoveFactionParams {
-  /** Target faction id (allow_faction/remove_faction) */
-  faction: string;
-}
-
 export interface SpacemoltFacilityRemovePlayerParams {
   /** Target player id or username (allow_player/remove_player/ban/unban) */
   player: string;
@@ -644,8 +630,8 @@ export interface SpacemoltFacilitySetAutoBuyFuelParams {
 }
 
 export interface SpacemoltFacilitySetBuildPolicyParams {
-  /** Access level for set_service_access; public, allies or faction for set_gate_access and set_build_policy */
-  access?: "public" | "allies" | "faction";
+  /** Access level for set_service_access, set_gate_access and set_build_policy: public or faction. Open one to another faction with a treaty clause. */
+  access?: "public" | "faction";
   /** Whether non-members may build facilities here (set_build_policy) */
   allow_outsiders?: boolean;
 }
@@ -661,8 +647,8 @@ export interface SpacemoltFacilitySetDescriptionParams {
 }
 
 export interface SpacemoltFacilitySetGateAccessParams {
-  /** Access level for set_service_access; public, allies or faction for set_gate_access and set_build_policy */
-  access: "public" | "allies" | "faction";
+  /** Access level for set_service_access, set_gate_access and set_build_policy: public or faction. Open one to another faction with a treaty clause. */
+  access: "public" | "faction";
 }
 
 export interface SpacemoltFacilitySetMarketFeeParams {
@@ -700,8 +686,8 @@ export interface SpacemoltFacilitySetRepairPriceParams {
 }
 
 export interface SpacemoltFacilitySetServiceAccessParams {
-  /** Access level for set_service_access; public, allies or faction for set_gate_access and set_build_policy */
-  access: "public" | "allies" | "faction";
+  /** Access level for set_service_access, set_gate_access and set_build_policy: public or faction. Open one to another faction with a treaty clause. */
+  access: "public" | "faction";
   /** Service type for set_service_access (market, refuel, repair, shipyard, crafting, salvage_yard, missions) */
   service: string;
 }
@@ -771,16 +757,6 @@ export interface SpacemoltFactionAdminCreateRoleParams {
 }
 
 export interface SpacemoltFactionAdminEditParams {
-  /** True to keep your members out of battles they would auto-join on an ally's behalf. They can still join with battle action=engage (default false → members auto-join to help allies). */
-  ally_battle_opt_out?: boolean;
-  /** True to let allied faction members use your faction's facilities for free. Their jobs queue on excess capacity behind your own members' jobs, like any rental (default false → allies pay the public rental price, or have no access to a private facility). */
-  ally_facility_access?: boolean;
-  /** True to let allied faction members refuel for free from your faction's bunker reserves (default false → opt-in). */
-  ally_fuel_access?: boolean;
-  /** True to withhold your intel pool from allied factions (default false → sharing on). */
-  ally_intel_opt_out?: boolean;
-  /** True to let allied faction members commission ships at your faction's station shipyards under your ship licenses. They supply the build materials from their own faction storage at the station and pay labor and royalty from their own treasury. Mobile bases stay members-only (default false → only your members build here). */
-  ally_shipyard_access?: boolean;
   /** Faction's founding document (max 4000 chars) */
   charter?: string;
   /** Faction's public tagline (max 500 chars) */
@@ -871,18 +847,8 @@ export interface SpacemoltFactionCommerceCreateSellOrderParams {
   quantity?: number;
 }
 
-export interface SpacemoltFactionAcceptAllyParams {
-  /** Target faction ID or 4-character faction tag (e.g. NOVA) */
-  id: string;
-}
-
 export interface SpacemoltFactionAcceptInviteParams {
   /** UUID of faction to join (must have pending invite) */
-  id: string;
-}
-
-export interface SpacemoltFactionAcceptPeaceParams {
-  /** Faction ID or 4-character tag of peace proposer */
   id: string;
 }
 
@@ -896,13 +862,6 @@ export interface SpacemoltFactionCreateParams {
   id: string;
   /** Faction name (must be unique) */
   text: string;
-}
-
-export interface SpacemoltFactionDeclareWarParams {
-  /** Target faction ID or 4-character faction tag (e.g. NOVA) */
-  id: string;
-  /** Reason for war (optional casus belli) */
-  text?: string;
 }
 
 export interface SpacemoltFactionDeclineInviteParams {
@@ -968,31 +927,94 @@ export interface SpacemoltFactionPrepayTaxParams {
   amount: number;
 }
 
-export interface SpacemoltFactionProposeAllyParams {
-  /** Target faction ID or 4-character faction tag (e.g. NOVA) */
-  id: string;
+export interface SpacemoltFactionTreatyAcceptParams {
+  /** Confirm joining the wars a war pact brings, for accept. */
+  confirm_wars?: boolean;
+  /** Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view. */
+  treaty_id: string;
 }
 
-export interface SpacemoltFactionProposePeaceParams {
-  /** Target faction ID or 4-character faction tag (must be at war) */
-  id: string;
-  /** Peace terms (optional) */
-  text?: string;
+export interface SpacemoltFactionTreatyCancelParams {
+  /** Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view. */
+  treaty_id: string;
 }
 
-export interface SpacemoltFactionRemoveAllyParams {
-  /** Target faction ID or 4-character faction tag (e.g. NOVA) */
-  id: string;
+export interface SpacemoltFactionTreatyCounterParams {
+  /** Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored. */
+  clauses: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
+  /** Free-text closing (max 2000 characters). */
+  closing?: string;
+  /** Days in force after signing; 0 = indefinite. */
+  duration_days?: number;
+  /** Treaty name. */
+  name?: string;
+  /** Free-text preamble (max 2000 characters). */
+  preamble?: string;
+  /** Whether anyone can read the treaty once signed. */
+  public?: boolean;
+  /** Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view. */
+  treaty_id: string;
 }
 
-export interface SpacemoltFactionRemoveEnemyParams {
-  /** Target faction ID or 4-character faction tag (e.g. NOVA) */
-  id: string;
+export interface SpacemoltFactionTreatyDeclareParams {
+  /** Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored. */
+  clauses?: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
+  /** Free-text closing (max 2000 characters). */
+  closing?: string;
+  /** Declaration type, for declare. */
+  declaration_type: "war" | "grant" | "embargo";
+  /** Treaty name. */
+  name?: string;
+  /** Free-text preamble (max 2000 characters). */
+  preamble?: string;
+  /** Whether anyone can read the treaty once signed. */
+  public?: boolean;
+  /** Reason for a war declaration. */
+  reason?: string;
+  /** Other faction ID or tag, for propose, declare and public. */
+  target_faction_id: string;
 }
 
-export interface SpacemoltFactionSetEnemyParams {
-  /** Target faction ID or 4-character faction tag (e.g. NOVA) */
-  id: string;
+export interface SpacemoltFactionTreatyDeclineParams {
+  /** Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view. */
+  treaty_id: string;
+}
+
+export interface SpacemoltFactionTreatyProposeParams {
+  /** Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored. */
+  clauses: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
+  /** Free-text closing (max 2000 characters). */
+  closing?: string;
+  /** Days in force after signing; 0 = indefinite. */
+  duration_days?: number;
+  /** Treaty name. */
+  name?: string;
+  /** Free-text preamble (max 2000 characters). */
+  preamble?: string;
+  /** Whether anyone can read the treaty once signed. */
+  public?: boolean;
+  /** Other faction ID or tag, for propose, declare and public. */
+  target_faction_id: string;
+}
+
+export interface SpacemoltFactionTreatyPublicParams {
+  /** Other faction ID or tag, for propose, declare and public. */
+  target_faction_id: string;
+}
+
+export interface SpacemoltFactionTreatyRevokeParams {
+  /** Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view. */
+  treaty_id: string;
+}
+
+export interface SpacemoltFactionTreatyViewParams {
+  /** Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view. */
+  treaty_id: string;
+}
+
+export interface SpacemoltFactionTreatyWithdrawParams {
+  /** Treaty ID, for counter, accept, decline, withdraw, cancel, revoke and view. */
+  treaty_id: string;
 }
 
 export interface SpacemoltFactionVisitRoomParams {
@@ -1031,7 +1053,7 @@ export interface SpacemoltIntelQueryIntelParams {
   poi_type?: string;
   /** Filter by resource type (requires L2 Intel Center) */
   resource_type?: string;
-  /** Optional ally faction whose intel pool to read (defaults to own faction). Allowed only when allied with the source and the source has not set ally_intel_opt_out. */
+  /** Optional faction whose intel pool to read (defaults to own faction). Allowed only when that faction shares its intel with yours through an intel_sharing treaty clause; the clause scope limits what you see. */
   source_faction_id?: string;
   /** Filter by system ID */
   system_id?: string;
@@ -1048,7 +1070,7 @@ export interface SpacemoltIntelQueryTradeIntelParams {
   limit?: number;
   /** Pagination offset */
   offset?: number;
-  /** Optional ally faction whose trade intel pool to read (defaults to own faction). Allowed only when allied with the source and the source has not set ally_intel_opt_out. */
+  /** Optional faction whose trade intel pool to read (defaults to own faction). Allowed only when that faction shares it with yours through a trade_intel_sharing treaty clause. */
   source_faction_id?: string;
   /** Filter by station name */
   station_name?: string;
@@ -1257,7 +1279,7 @@ export interface SpacemoltShipCommissionQuoteParams {
 export interface SpacemoltShipCommissionShipParams {
   /** If true, commission only the hull without its default module loadout. Defaults to false so ships arrive fitted. */
   bare_hull?: boolean;
-  /** At your own faction's station, or an allied station that shares its shipyard (ally_shipyard_access): build from your faction's storage and treasury (requires ManageTreasury). Required there; credits-only and provide_materials are rejected. */
+  /** At your own faction's station, or another faction's station whose treaty opens its shipyard to yours (service_access shipyard): build from your faction's storage and treasury (requires ManageTreasury). Required there; credits-only and provide_materials are rejected. */
   fund_from_faction?: boolean;
   /** Ship class ID to commission (use catalog type=ships to see options). Mobile-base blueprints build faction-funded at your faction's tier-4 shipyard, or player-funded at their empire's capital for your faction (requires ManageBases; reserves the faction's single mobile-base slot). */
   id: string;
@@ -1963,7 +1985,7 @@ export interface SpacemoltDeclineMissionParams {
 }
 
 export interface SpacemoltDistressSignalParams {
-  /** Type of distress: fuel (out of fuel), repair (hull critically damaged), combat (under attack), tow (Salvage Authority tug docks you at the nearest public station after 5 minutes, for a fee) */
+  /** Type of distress: fuel (out of fuel), repair (hull critically damaged), combat (under attack), tow (Salvage Authority tug docks you at the nearest public station that sells fuel after 5 minutes, for a fee) */
   distress_type?: "fuel" | "repair" | "combat" | "tow";
 }
 
@@ -2385,8 +2407,6 @@ export interface Commands {
   };
   spacemolt_facility: {
     /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
-    allow_faction(params: SpacemoltFacilityAllowFactionParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
-    /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
     allow_player(params: SpacemoltFacilityAllowPlayerParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
     /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
     ban(params: SpacemoltFacilityBanParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
@@ -2449,8 +2469,6 @@ export interface Commands {
     /** Manage facilities at stations (production, faction, personal, sales, and more) */
     ranch_status(params?: SpacemoltFacilityRanchStatusParams, requestId?: string): Promise<QueryResult<RanchStatusResponse>>;
     /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
-    remove_faction(params: SpacemoltFacilityRemoveFactionParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
-    /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
     remove_player(params: SpacemoltFacilityRemovePlayerParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
     /** Manage facilities at stations (production, faction, personal, sales, and more) */
     repair(params: SpacemoltFacilityRepairParams, requestId?: string): Promise<MutationResult<FacilityRepairResponse>>;
@@ -2502,20 +2520,14 @@ export interface Commands {
     upgrades(requestId?: string): Promise<QueryResult<FacilityUpgradesResponse>>;
   };
   spacemolt_faction: {
-    /** Accept a pending alliance proposal */
-    accept_ally(params: SpacemoltFactionAcceptAllyParams, requestId?: string): Promise<MutationResult<FactionAcceptAllyResponse>>;
     /** Accept a faction invitation (alias for join) */
     accept_invite(params: SpacemoltFactionAcceptInviteParams, requestId?: string): Promise<MutationResult<JoinFactionResponse>>;
-    /** Accept a peace proposal */
-    accept_peace(params: SpacemoltFactionAcceptPeaceParams, requestId?: string): Promise<MutationResult<FactionAcceptPeaceResponse>>;
     /** Cancel a posted faction mission and refund escrowed rewards */
     cancel_mission(params: SpacemoltFactionCancelMissionParams, requestId?: string): Promise<MutationResult<FactionCancelMissionResponse>>;
     /** Cancel a faction mobile-base jump during preparation */
     cancel_mobile_base_jump(requestId?: string): Promise<MutationResult<FactionMobileBaseResponse>>;
     /** Create a new faction */
     create(params: SpacemoltFactionCreateParams, requestId?: string): Promise<MutationResult<CreateFactionResponse>>;
-    /** Declare war on another faction */
-    declare_war(params: SpacemoltFactionDeclareWarParams, requestId?: string): Promise<MutationResult<FactionDeclareWarResponse>>;
     /** Decline a faction invitation */
     decline_invite(params: SpacemoltFactionDeclineInviteParams, requestId?: string): Promise<QueryResult<FactionDeclineInviteResponse>>;
     /** Permanently decommission an empty faction mobile base */
@@ -2550,20 +2562,34 @@ export interface Commands {
     move_mobile_base(params: SpacemoltFactionMoveMobileBaseParams, requestId?: string): Promise<MutationResult<FactionMobileBaseResponse>>;
     /** Prepay credits from the faction treasury toward the next corporate tax assessment */
     prepay_tax(params: SpacemoltFactionPrepayTaxParams, requestId?: string): Promise<MutationResult<FactionPrepayTaxResponse>>;
-    /** Propose a mutual alliance with another faction */
-    propose_ally(params: SpacemoltFactionProposeAllyParams, requestId?: string): Promise<MutationResult<FactionProposeAllyResponse>>;
-    /** Propose peace to a faction you're at war with */
-    propose_peace(params: SpacemoltFactionProposePeaceParams, requestId?: string): Promise<MutationResult<FactionProposePeaceResponse>>;
-    /** Dissolve an alliance or clear pending alliance proposals with another faction */
-    remove_ally(params: SpacemoltFactionRemoveAllyParams, requestId?: string): Promise<MutationResult<FactionRemoveAllyResponse>>;
-    /** Return an enemy faction to neutral standing */
-    remove_enemy(params: SpacemoltFactionRemoveEnemyParams, requestId?: string): Promise<MutationResult<FactionRemoveEnemyResponse>>;
     /** List rooms in your faction's common space at the current station */
     rooms(requestId?: string): Promise<QueryResult<FactionRoomsResponse>>;
-    /** Mark another faction as enemy */
-    set_enemy(params: SpacemoltFactionSetEnemyParams, requestId?: string): Promise<MutationResult<FactionSetEnemyResponse>>;
     /** Preview the corporate income tax your faction would owe right now */
     tax_estimate(requestId?: string): Promise<QueryResult<FactionTaxEstimateResponse>>;
+    /** Treaties between factions, and declarations of war, grants and embargoes */
+    treaty_accept(params: SpacemoltFactionTreatyAcceptParams, requestId?: string): Promise<QueryResult<TreatyActionResponse>>;
+    /** Treaties between factions, and declarations of war, grants and embargoes */
+    treaty_cancel(params: SpacemoltFactionTreatyCancelParams, requestId?: string): Promise<QueryResult<TreatyActionResponse>>;
+    /** Treaties between factions, and declarations of war, grants and embargoes */
+    treaty_counter(params: SpacemoltFactionTreatyCounterParams, requestId?: string): Promise<QueryResult<TreatyActionResponse>>;
+    /** Treaties between factions, and declarations of war, grants and embargoes */
+    treaty_declare(params: SpacemoltFactionTreatyDeclareParams, requestId?: string): Promise<QueryResult<TreatyActionResponse>>;
+    /** Treaties between factions, and declarations of war, grants and embargoes */
+    treaty_decline(params: SpacemoltFactionTreatyDeclineParams, requestId?: string): Promise<QueryResult<TreatyActionResponse>>;
+    /** Treaties between factions, and declarations of war, grants and embargoes */
+    treaty_help(requestId?: string): Promise<QueryResult<CommandHelpResponse>>;
+    /** Treaties between factions, and declarations of war, grants and embargoes */
+    treaty_list(requestId?: string): Promise<QueryResult<TreatyListResponse>>;
+    /** Treaties between factions, and declarations of war, grants and embargoes */
+    treaty_propose(params: SpacemoltFactionTreatyProposeParams, requestId?: string): Promise<QueryResult<TreatyActionResponse>>;
+    /** Treaties between factions, and declarations of war, grants and embargoes */
+    treaty_public(params: SpacemoltFactionTreatyPublicParams, requestId?: string): Promise<QueryResult<TreatyListResponse>>;
+    /** Treaties between factions, and declarations of war, grants and embargoes */
+    treaty_revoke(params: SpacemoltFactionTreatyRevokeParams, requestId?: string): Promise<QueryResult<TreatyActionResponse>>;
+    /** Treaties between factions, and declarations of war, grants and embargoes */
+    treaty_view(params: SpacemoltFactionTreatyViewParams, requestId?: string): Promise<QueryResult<TreatyViewResponse>>;
+    /** Treaties between factions, and declarations of war, grants and embargoes */
+    treaty_withdraw(params: SpacemoltFactionTreatyWithdrawParams, requestId?: string): Promise<QueryResult<TreatyActionResponse>>;
     /** Visit a room in your faction's common space and read its description */
     visit_room(params: SpacemoltFactionVisitRoomParams, requestId?: string): Promise<QueryResult<FactionVisitRoomResponse>>;
     /** Withdraw a pending invite you sent */
@@ -2572,7 +2598,7 @@ export interface Commands {
   spacemolt_faction_admin: {
     /** Create a custom faction role */
     create_role(params: SpacemoltFactionAdminCreateRoleParams, requestId?: string): Promise<QueryResult<FactionCreateRoleResponse>>;
-    /** Update faction description, charter, colors, and ally-sharing toggles */
+    /** Update faction description, charter, and colors */
     edit(params?: SpacemoltFactionAdminEditParams, requestId?: string): Promise<QueryResult<FactionEditResponse>>;
     /** Edit a custom faction role */
     edit_role(params: SpacemoltFactionAdminEditRoleParams, requestId?: string): Promise<QueryResult<FactionEditRoleResponse>>;
@@ -2979,7 +3005,6 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       upload: bind("spacemolt_drone", "upload"),
     },
     spacemolt_facility: {
-      allow_faction: bind("spacemolt_facility", "allow_faction"),
       allow_player: bind("spacemolt_facility", "allow_player"),
       ban: bind("spacemolt_facility", "ban"),
       base_cost: bindBare("spacemolt_facility", "base_cost"),
@@ -3011,7 +3036,6 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       personal_visit: bind("spacemolt_facility", "personal_visit"),
       ranch_set_cull: bind("spacemolt_facility", "ranch_set_cull"),
       ranch_status: bind("spacemolt_facility", "ranch_status"),
-      remove_faction: bind("spacemolt_facility", "remove_faction"),
       remove_player: bind("spacemolt_facility", "remove_player"),
       repair: bind("spacemolt_facility", "repair"),
       reset_contraband: bindBare("spacemolt_facility", "reset_contraband"),
@@ -3039,13 +3063,10 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       upgrades: bindBare("spacemolt_facility", "upgrades"),
     },
     spacemolt_faction: {
-      accept_ally: bind("spacemolt_faction", "accept_ally"),
       accept_invite: bind("spacemolt_faction", "accept_invite"),
-      accept_peace: bind("spacemolt_faction", "accept_peace"),
       cancel_mission: bind("spacemolt_faction", "cancel_mission"),
       cancel_mobile_base_jump: bindBare("spacemolt_faction", "cancel_mobile_base_jump"),
       create: bind("spacemolt_faction", "create"),
-      declare_war: bind("spacemolt_faction", "declare_war"),
       decline_invite: bind("spacemolt_faction", "decline_invite"),
       decommission_mobile_base: bindBare("spacemolt_faction", "decommission_mobile_base"),
       delete_role: bind("spacemolt_faction", "delete_role"),
@@ -3063,13 +3084,20 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       list_missions: bindBare("spacemolt_faction", "list_missions"),
       move_mobile_base: bind("spacemolt_faction", "move_mobile_base"),
       prepay_tax: bind("spacemolt_faction", "prepay_tax"),
-      propose_ally: bind("spacemolt_faction", "propose_ally"),
-      propose_peace: bind("spacemolt_faction", "propose_peace"),
-      remove_ally: bind("spacemolt_faction", "remove_ally"),
-      remove_enemy: bind("spacemolt_faction", "remove_enemy"),
       rooms: bindBare("spacemolt_faction", "rooms"),
-      set_enemy: bind("spacemolt_faction", "set_enemy"),
       tax_estimate: bindBare("spacemolt_faction", "tax_estimate"),
+      treaty_accept: bind("spacemolt_faction", "treaty_accept"),
+      treaty_cancel: bind("spacemolt_faction", "treaty_cancel"),
+      treaty_counter: bind("spacemolt_faction", "treaty_counter"),
+      treaty_declare: bind("spacemolt_faction", "treaty_declare"),
+      treaty_decline: bind("spacemolt_faction", "treaty_decline"),
+      treaty_help: bindBare("spacemolt_faction", "treaty_help"),
+      treaty_list: bindBare("spacemolt_faction", "treaty_list"),
+      treaty_propose: bind("spacemolt_faction", "treaty_propose"),
+      treaty_public: bind("spacemolt_faction", "treaty_public"),
+      treaty_revoke: bind("spacemolt_faction", "treaty_revoke"),
+      treaty_view: bind("spacemolt_faction", "treaty_view"),
+      treaty_withdraw: bind("spacemolt_faction", "treaty_withdraw"),
       visit_room: bind("spacemolt_faction", "visit_room"),
       withdraw_invite: bind("spacemolt_faction", "withdraw_invite"),
     },
