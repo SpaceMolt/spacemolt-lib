@@ -825,6 +825,127 @@ test('seedState:false loads full state once after an unexpected disconnect', asy
   expect(next.sent.filter((f) => f.action === 'get_status')).toHaveLength(1);
 });
 
+test('seedState:false loads full state on the next sign-in when the reload connection drops', async () => {
+  const { factory, sockets } = mockFactory();
+  const account = new Account({
+    url: 'ws://m/ws/v2',
+    webSocketFactory: factory,
+    seedState: false,
+    credentials: () => ({ kind: 'login', username: 'Nova', password: 'pw' }),
+  });
+  const connectP = account.connect();
+  const socket = requireValue(sockets[0], 'expected socket to be created synchronously');
+  socket.serverSend({ type: 'welcome', payload: welcomePayload() });
+  await connectP;
+  const answerAuth = (frame: { action?: string; request_id?: string }, s: MockSocket, snapshot: V2GameState) => {
+    if (frame.action === 'login') {
+      s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+    } else if (frame.action === 'get_status') {
+      s.serverSend({
+        type: 'result',
+        request_id: frame.request_id,
+        payload: { result: 'ok', structuredContent: snapshot },
+      });
+    }
+  };
+  socket.onClientSend = (frame, s) => answerAuth(frame, s, SNAPSHOT);
+  await account.login({ username: 'Nova', password: 'pw' });
+  await account.refresh();
+  expect(account.credits).toBe(5000);
+
+  socket.close(1006, 'abnormal');
+
+  const droppedP = account.reconnectOnce();
+  const dropped = requireValue(sockets[1], 'expected the reconnect socket');
+  dropped.onClientSend = (frame, s) => {
+    answerAuth(frame, s, { ...SNAPSHOT, player: player({ credits: 1 }) });
+    if (frame.action === 'get_status') s.close(1006, 'abnormal');
+  };
+  dropped.serverSend({ type: 'welcome', payload: welcomePayload() });
+  await droppedP;
+  expect(account.credits).toBeUndefined();
+
+  const reconnectP = account.reconnectOnce();
+  const next = requireValue(sockets[2], 'expected the second reconnect socket');
+  next.onClientSend = (frame, s) => answerAuth(frame, s, { ...SNAPSHOT, player: player({ credits: 9 }) });
+  next.serverSend({ type: 'welcome', payload: welcomePayload() });
+  await reconnectP;
+
+  expect(next.sent.filter((f) => f.action === 'get_status')).toHaveLength(1);
+  expect(account.credits).toBe(9);
+});
+
+test('seedState:false ends in transit when a travel push races the reload', async () => {
+  const { factory, sockets } = mockFactory();
+  const account = new Account({
+    url: 'ws://m/ws/v2',
+    webSocketFactory: factory,
+    seedState: false,
+    credentials: () => ({ kind: 'login', username: 'Nova', password: 'pw' }),
+  });
+  const connectP = account.connect();
+  const socket = requireValue(sockets[0], 'expected socket to be created synchronously');
+  socket.serverSend({ type: 'welcome', payload: welcomePayload() });
+  await connectP;
+  socket.onClientSend = (frame, s) => {
+    if (frame.action === 'login') {
+      s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+    } else if (frame.action === 'get_status') {
+      s.serverSend({
+        type: 'result',
+        request_id: frame.request_id,
+        payload: { result: 'ok', structuredContent: SNAPSHOT },
+      });
+    }
+  };
+  await account.login({ username: 'Nova', password: 'pw' });
+  await account.refresh();
+
+  socket.close(1006, 'abnormal');
+
+  const reconnectP = account.reconnectOnce();
+  const next = requireValue(sockets[1], 'expected the reconnect socket');
+  const reloaded = { ...SNAPSHOT, player: player({ credits: 9 }) };
+  let reloadId: string | undefined;
+  let reconcileId: string | undefined;
+  next.onClientSend = (frame, s) => {
+    if (frame.action === 'login') {
+      s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+      return;
+    }
+    if (frame.action !== 'get_status') return;
+    if (reloadId === undefined) {
+      reloadId = frame.request_id;
+      s.serverSend({
+        type: 'ok',
+        payload: { action: 'travel', destination: 'earth_orbital_yard', arrival_tick: 42 },
+      });
+      s.serverSend({
+        type: 'result',
+        request_id: reloadId,
+        payload: { result: 'ok', structuredContent: reloaded },
+      });
+      return;
+    }
+    reconcileId = frame.request_id;
+  };
+  next.serverSend({ type: 'welcome', payload: welcomePayload() });
+  await reconnectP;
+  next.serverSend({
+    type: 'result',
+    request_id: requireValue(reconcileId, 'expected the reconcile get_status'),
+    payload: {
+      result: 'ok',
+      structuredContent: { ...reloaded, location: { ...SNAPSHOT.location, in_transit: true } },
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(account.credits).toBe(9);
+  expect(account.location?.in_transit).toBe(true);
+  expect(next.sent.filter((frame) => frame.action === 'get_status')).toHaveLength(2);
+});
+
 test('multiple onStateChange listeners all fire; unsubscribe removes only its own', async () => {
   const { account, socket } = await seededAccount();
   const first: StateSection[][] = [];
