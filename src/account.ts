@@ -939,6 +939,7 @@ export class Account {
       return this.cache.snapshot();
     }
     const changed = this.cache.seed(snapshot);
+    this.cacheNeedsSeed = false;
     if (changed.length) this.stateRevision++;
     if (changed.includes('location')) this.checkSubscriptionsAgainstLocation();
     if (changed.length) this.emitStateChange(changed);
@@ -1324,8 +1325,9 @@ export class Account {
    * so these patch and stop when `patchSection` writes `location` — the one
    * field they cannot carry is `ship.fuel`, which the arrival delta corrects
    * a transit later. The exception is an empty `location`: `patchSection`
-   * returns nothing, and when `seedState` is on, that path starts one
-   * `get_status` rather than leaving the section absent. **Fleet follower
+   * returns nothing, and when `seedState` is on or a wiped cache still awaits
+   * its reload, that path starts one `get_status` rather than leaving the
+   * section absent. **Fleet follower
    * arrival** is the other kind: a follower never submitted the mutation, so
    * on a server that cannot tell their connection speaks v2 there is no delta
    * at all, and that arrival reconciles. The empty-location `get_status`
@@ -1420,7 +1422,7 @@ export class Account {
         return;
     }
 
-    if (!changed.length && this.seedState) reconcile = true;
+    if (!changed.length && (this.seedState || this.cacheNeedsSeed)) reconcile = true;
     const revision = ++this.stateRevision;
     if (changed.includes('location')) this.checkSubscriptionsAgainstLocation();
     if (changed.length) this.emitStateChange(changed);
@@ -1435,8 +1437,9 @@ export class Account {
    * refill them and no formula to derive them. This is the one movement gap a
    * round trip is the only answer to on a server that does not send followers
    * a delta — a current one does. That does not cover an empty `location`:
-   * when a movement push finds the section missing and `seedState` is on,
-   * the patch wrote nothing, and this snapshot is what fills it.
+   * when a movement push finds the section missing and `seedState` is on or
+   * a wiped cache still awaits its reload, the patch wrote nothing, and this
+   * snapshot is what fills it.
    *
    * A newer movement push invalidates an older in-flight query so a delayed
    * snapshot cannot move the cache backwards.
@@ -1541,7 +1544,6 @@ export class Account {
     if (!this.seedState && !this.cacheNeedsSeed) return;
     try {
       await this.refresh();
-      this.cacheNeedsSeed = false;
     } catch {
       // The connection is authenticated; a failed seed just leaves the cache
       // to fill from the first mutation delta. Don't fail auth over it.
