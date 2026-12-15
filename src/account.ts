@@ -138,8 +138,10 @@ export interface AccountOptions {
   onReceive?: (frame: RawFrame) => void;
   /**
    * After authenticating, issue a `get_status` query to seed the local state
-   * cache with the canonical full state. Default `true`. Disable to avoid the
-   * extra round-trip; the cache then fills from the first mutation delta.
+   * cache with the canonical full state. Default `true`. Disable to skip that
+   * read on sign-in. The cache then fills from the first mutation delta.
+   * After an unexpected disconnect clears the cache, the next successful
+   * sign-in loads full state once.
    */
   seedState?: boolean;
   /**
@@ -543,6 +545,7 @@ export class Account {
   private _welcome: WelcomeFrame['payload'] | null = null;
   private _authenticated = false;
   private cacheGeneration = 0;
+  private cacheNeedsSeed = false;
   // True only for `reconnectOnce`'s socket-swap-to-re-auth window — see there.
   /** How many `reconnectOnce` calls are mid-swap; a count, so overlapping calls can't lift each other's guard. */
   private reconnectsPending = 0;
@@ -1535,9 +1538,10 @@ export class Account {
 
   /** Best-effort seed of the state cache after auth; failures are non-fatal. */
   private async maybeSeedState(): Promise<void> {
-    if (!this.seedState) return;
+    if (!this.seedState && !this.cacheNeedsSeed) return;
     try {
       await this.refresh();
+      this.cacheNeedsSeed = false;
     } catch {
       // The connection is authenticated; a failed seed just leaves the cache
       // to fill from the first mutation delta. Don't fail auth over it.
@@ -1933,10 +1937,10 @@ export class Account {
   private dropLiveCaches(): void {
     this.cacheGeneration++;
     const cleared = this.cache.clear();
+    if (cleared.length) this.cacheNeedsSeed = true;
     this.marketCache.clear();
     this.observationCache.clear();
     this._currentTick = 0;
-    if (cleared.length) this.emitStateChange(cleared);
   }
 
   private async resubscribe(): Promise<void> {

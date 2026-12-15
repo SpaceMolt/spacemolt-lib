@@ -782,6 +782,8 @@ test('seedState:false loads full state once after an unexpected disconnect', asy
   const answerAuth = (frame: { action?: string; request_id?: string }, s: MockSocket, snapshot: V2GameState) => {
     if (frame.action === 'login') {
       s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+    } else if (frame.action === 'logout') {
+      s.serverSend({ type: 'result', request_id: frame.request_id, payload: { result: 'ok' } });
     } else if (frame.action === 'get_status') {
       s.serverSend({
         type: 'result',
@@ -818,6 +820,7 @@ test('seedState:false loads full state once after an unexpected disconnect', asy
   expect(next.sent.filter((f) => f.action === 'get_status')).toHaveLength(1);
   expect(seenCredits).toEqual([9]);
 
+  await account.logout();
   await account.login({ username: 'Nova', password: 'pw' });
   expect(next.sent.filter((f) => f.action === 'get_status')).toHaveLength(1);
 });
