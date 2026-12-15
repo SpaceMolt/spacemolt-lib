@@ -29,22 +29,25 @@ async function mineUntilFull(
   account: Account,
   opts: { onProgress?: (p: { cargoUsed: number; cargoCapacity: number }) => void; signal?: AbortSignal } = {},
 ): Promise<MineResult> {
-  const start = account.ship?.cargo_used ?? 0;
+  let mined = 0;
   const used = () => account.ship?.cargo_used ?? 0;
   const cap = () => account.ship?.cargo_capacity ?? 0;
-  const finish = (reason: MineResult['reason'], error?: Error): MineResult => ({ reason, mined: used() - start, error });
+  const finish = (reason: MineResult['reason'], error?: Error): MineResult => ({ reason, mined, error });
 
   while (used() < cap()) {
     if (opts.signal?.aborted) return finish('aborted');
     if (!(account.location?.resources ?? []).some((r) => (r.remaining ?? 0) > 0)) return finish('depleted');
+
     const before = used();
     try {
       await account.commands.spacemolt.mine();
-    } catch (err) {
-      return finish('error', err as Error);
+    } catch (error) {
+      return finish('error', error instanceof Error ? error : new Error(String(error)));
     }
-    if (used() <= before) return finish('no-yield');
-    opts.onProgress?.({ cargoUsed: used(), cargoCapacity: cap() });
+    const after = account.ship?.cargo_used;
+    if (after === undefined || after <= before) return finish('no-yield');
+    mined += after - before;
+    opts.onProgress?.({ cargoUsed: after, cargoCapacity: cap() });
   }
   return finish('full');
 }

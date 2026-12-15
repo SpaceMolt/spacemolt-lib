@@ -45,10 +45,10 @@ export interface MineOptions {
  * "full" is a comparison — no need to sum the cargo array.
  */
 export async function mineUntilFull(account: Account, opts: MineOptions = {}): Promise<MineResult> {
-  const start = account.ship?.cargo_used ?? 0;
+  let mined = 0;
   const used = () => account.ship?.cargo_used ?? 0;
   const cap = () => account.ship?.cargo_capacity ?? 0;
-  const finish = (reason: MineStopReason, error?: Error): MineResult => ({ reason, mined: used() - start, error });
+  const finish = (reason: MineStopReason, error?: Error): MineResult => ({ reason, mined, error });
 
   while (used() < cap()) {
     if (opts.signal?.aborted) return finish('aborted');
@@ -60,8 +60,10 @@ export async function mineUntilFull(account: Account, opts: MineOptions = {}): P
     } catch (error) {
       return finish('error', error instanceof Error ? error : new Error(String(error)));
     }
-    if (used() <= before) return finish('no-yield'); // nothing fit / nothing here
-    opts.onProgress?.({ cargoUsed: used(), cargoCapacity: cap() });
+    const after = account.ship?.cargo_used;
+    if (after === undefined || after <= before) return finish('no-yield');
+    mined += after - before;
+    opts.onProgress?.({ cargoUsed: after, cargoCapacity: cap() });
   }
   return finish('full');
 }
