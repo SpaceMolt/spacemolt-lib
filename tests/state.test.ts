@@ -131,7 +131,7 @@ test('a dropped connection stops serving the state cached on that connection', a
   expect(account.skills).toBeUndefined();
   expect(account.state).toEqual({});
   expect(account.currentTick).toBe(0);
-  expect(changes).toEqual([['player', 'ship', 'cargo', 'location', 'queue', 'skills']]);
+  expect(changes).toEqual([]);
 
   socket.serverSend({
     type: 'action_result',
@@ -765,6 +765,61 @@ test('seedState:false skips the get_status seed', async () => {
   await account.login({ username: 'Nova', password: 'pw' });
   expect(socket.sent.some((f) => f.action === 'get_status')).toBe(false);
   expect(account.player).toBeUndefined();
+});
+
+test('seedState:false loads full state once after an unexpected disconnect', async () => {
+  const { factory, sockets } = mockFactory();
+  const account = new Account({
+    url: 'ws://m/ws/v2',
+    webSocketFactory: factory,
+    seedState: false,
+    credentials: () => ({ kind: 'login', username: 'Nova', password: 'pw' }),
+  });
+  const connectP = account.connect();
+  const socket = requireValue(sockets[0], 'expected socket to be created synchronously');
+  socket.serverSend({ type: 'welcome', payload: welcomePayload() });
+  await connectP;
+  const answerAuth = (frame: { action?: string; request_id?: string }, s: MockSocket, snapshot: V2GameState) => {
+    if (frame.action === 'login') {
+      s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+    } else if (frame.action === 'get_status') {
+      s.serverSend({
+        type: 'result',
+        request_id: frame.request_id,
+        payload: { result: 'ok', structuredContent: snapshot },
+      });
+    }
+  };
+  socket.onClientSend = (frame, s) => answerAuth(frame, s, SNAPSHOT);
+  await account.login({ username: 'Nova', password: 'pw' });
+  expect(socket.sent.some((f) => f.action === 'get_status')).toBe(false);
+
+  await account.refresh();
+  expect(account.credits).toBe(5000);
+
+  const seenCredits: Array<number | undefined> = [];
+  account.onStateChange(() => seenCredits.push(account.credits));
+  socket.close(1006, 'abnormal');
+  expect(account.credits).toBeUndefined();
+  expect(seenCredits).toEqual([]);
+
+  const reconnectP = account.reconnectOnce();
+  const next = requireValue(sockets[1], 'expected the reconnect socket');
+  const reloaded = gameState({
+    player: player({ username: 'Nova', credits: 9 }),
+    ship: ship({ class_id: 'shuttle', fuel: 40 }),
+  });
+  next.onClientSend = (frame, s) => answerAuth(frame, s, reloaded);
+  next.serverSend({ type: 'welcome', payload: welcomePayload() });
+  await reconnectP;
+
+  expect(account.credits).toBe(9);
+  expect(account.ship?.fuel).toBe(40);
+  expect(next.sent.filter((f) => f.action === 'get_status')).toHaveLength(1);
+  expect(seenCredits).toEqual([9]);
+
+  await account.login({ username: 'Nova', password: 'pw' });
+  expect(next.sent.filter((f) => f.action === 'get_status')).toHaveLength(1);
 });
 
 test('multiple onStateChange listeners all fire; unsubscribe removes only its own', async () => {
