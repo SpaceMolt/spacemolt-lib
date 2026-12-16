@@ -563,6 +563,46 @@ test('onAccountDisconnected fires on session_replaced and does not attempt recon
   expect(client.account('Nova')).toBeUndefined();
 }, 5000);
 
+test('a close during market restore retries the connection, but a refused station drops only that book', async () => {
+  const sockets: MockSocket[] = [];
+  const client = new SpacemoltClient({
+    seedState: false,
+    connectStaggerMs: 0,
+    connectRetry: { maxRetries: 1, baseDelayMs: 1 },
+    webSocketFactory: (url) => {
+      const socket = new MockSocket(url);
+      sockets.push(socket);
+      queueMicrotask(() => socket.serverSend({ type: 'welcome', payload: welcomePayload() }));
+      socket.onClientSend = ({ action, payload, request_id }, s) => {
+        if (action === 'login') {
+          s.serverSend({ type: 'logged_in', request_id, payload: {} });
+        } else if (s === sockets[1]) {
+          s.close(1006, 'lost during resubscribe');
+        } else if (s === sockets[2] && payload?.base_id === 'mars') {
+          s.serverSend({ type: 'error', request_id, payload: { code: 'no_market', message: 'No market' } });
+        } else {
+          const structuredContent = { base_id: payload?.base_id, items: [] };
+          s.serverSend({ type: 'result', request_id, payload: { result: 'ok', structuredContent } });
+        }
+      };
+      return socket;
+    },
+  });
+  await client.addLogin('Nova', 'pw');
+  const account = await client.connect('Nova');
+  await account.subscribeMarket('mars');
+  await account.subscribeMarket('venus');
+  const restored = new Promise<Account>((resolve) => client.onAccountReconnected(resolve));
+  requireValue(sockets[0]).close(1006, 'restart');
+  expect(await restored).toBe(account);
+  expect(account.authenticated).toBe(true);
+  expect(sockets).toHaveLength(3);
+  expect(account.market('mars')).toBeUndefined();
+  expect(account.market('venus')).toBeDefined();
+  expect(sockets[2]?.sent.map((frame) => frame.payload?.base_id)).toEqual([undefined, 'mars', 'venus']);
+  client.closeAll();
+});
+
 test('a market subscription active before a disconnect is restored on the reconnected account', async () => {
   const { factory, sockets } = mockFactory();
   const client = new SpacemoltClient({ webSocketFactory: factory, connectStaggerMs: 0 });

@@ -10,12 +10,13 @@
 
 import type { GameState, StateDelta, StateSection } from '../protocol.ts';
 import { STATE_SECTIONS } from '../protocol.ts';
-import type { V2GameState } from '../generated/openapi/types.gen.ts';
+import type { V2GameState, V2Location } from '../generated/openapi/types.gen.ts';
 
 export class StateCache {
   private readonly state: GameState = {};
   private readonly lastWrite: Partial<Record<StateSection, number>> = {};
   private balance?: { order: number; credits: number };
+  private pendingMove?: (location: V2Location) => V2Location;
   private sequence = 0;
 
   /** Order reads at send time, so a delayed reply cannot undo a newer read or push. */
@@ -25,7 +26,19 @@ export class StateCache {
 
   /** Block older reads even when the push lacks enough data for a patch. */
   invalidate(section: StateSection): void {
+    if (section === 'location') this.pendingMove = undefined;
     this.lastWrite[section] = ++this.sequence;
+  }
+
+  /** A relocation can arrive before the first read supplies the system details. */
+  moveLocation(move: (location: V2Location) => V2Location): StateSection[] {
+    this.invalidate('location');
+    if (!this.location) {
+      this.pendingMove = move;
+      return [];
+    }
+    this.state.location = move(this.location);
+    return ['location'];
   }
 
   /**
@@ -67,6 +80,14 @@ export class StateCache {
     const changed: StateSection[] = [];
     const switchedShip = this.ship && (snapshot.ship || mode === 'full') && this.ship.id !== snapshot.ship?.id;
     for (const section of STATE_SECTIONS) {
+      if (section === 'location' && snapshot.location && this.pendingMove) {
+        // Only an older snapshot needs the move. A newer read or delta stands alone.
+        if ((this.lastWrite.location ?? 0) > order) {
+          this.state.location = this.pendingMove(structuredClone(snapshot.location));
+          changed.push(section);
+        }
+        this.pendingMove = undefined;
+      }
       if ((this.lastWrite[section] ?? 0) > order) continue;
       // STATE_SECTIONS visits ship first. Never attach another ship's hold
       // or fit to a protected ship, or keep the old ones after a switch.

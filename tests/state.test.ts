@@ -981,6 +981,32 @@ test('editing a command result does not mutate the cached ship or cargo', async 
   expect(account.cargo?.[0]?.quantity).toBe(12);
 });
 
+test('location_update during the first status read keeps the new POI and the snapshot system', async () => {
+  const { factory, sockets } = mockFactory();
+  const account = new Account({ webSocketFactory: factory, seedState: false });
+  const connected = account.connect();
+  const socket = requireValue(sockets[0]);
+  socket.serverSend({ type: 'welcome', payload: welcomePayload() });
+  await connected;
+  const changes: StateSection[][] = [];
+  account.onStateChange((sections) => changes.push(sections));
+  socket.onClientSend = (frame, s) => {
+    s.serverSend({
+      type: 'location_update',
+      payload: { system_id: 'sol', poi_id: 'sol_belt', poi_name: 'Sol Belt', message: 'Moved.' },
+    });
+    replyWithState(s, frame.request_id, SNAPSHOT);
+  };
+  const state = await account.refresh();
+  expect(state.location?.poi_id).toBe('sol_belt');
+  expect(state.location?.poi_name).toBe('Sol Belt');
+  expect(state.location?.system_name).toBe('Sol');
+  expect(state.location?.connections).toEqual(['alpha_centauri']);
+  expect(state.location?.resources).toBeUndefined();
+  expect(changes.filter((sections) => sections.includes('location'))).toHaveLength(1);
+  expect(socket.sent).toHaveLength(1);
+});
+
 test('movement during the first status read prevents a stale location seed', async () => {
   const { factory, sockets } = mockFactory();
   const account = new Account({ webSocketFactory: factory, seedState: false });

@@ -569,9 +569,9 @@ export class Account {
   /** Canonical base ID to the station POI alias, if supplied when subscribing. */
   private readonly subscribedMarkets = new Map<string, string | undefined>();
   private marketDock: string | undefined;
-  private observationSubscribedState = false;
+  private dockRevision = 0;
+  private observationRevision = 0;
   private observationActiveScanState = false;
-  private subscribedObservationPoiId: string | undefined;
   private readonly reconnectedListeners = new Set<() => void>();
   private readonly reconnectingListeners = new Set<(attempt: number) => void>();
   private readonly disconnectedListeners = new Set<(err: ConnectionClosedError) => void>();
@@ -605,11 +605,12 @@ export class Account {
       if (this.subscribedMarkets.has(payload.base_id)) this.marketCache.applyUpdate(payload);
     });
     this.emitter.on<NotificationObservationUpdate>('observation_update', (payload) => {
-      this.observationCache.applyUpdate(payload);
+      if (this.observation()?.poi_id !== payload.poi_id) return;
       if (payload.ended) {
-        if (!this.observationCache.current()) this.clearObservation();
+        this.clearObservation();
         return;
       }
+      this.observationCache.applyUpdate(payload);
       // The server turns the costed active tier off on its own (fuel runs out)
       // and reports it here; a reconnect must not re-arm a tier that lapsed.
       if (payload.active_scan === false) this.observationActiveScanState = false;
@@ -760,7 +761,7 @@ export class Account {
 
   /** Whether `subscribeObservation()` is currently active — see `marketSubscribed`. */
   get observationSubscribed(): boolean {
-    return this.observationSubscribedState;
+    return this.observation() !== null;
   }
 
   /**
@@ -988,13 +989,25 @@ export class Account {
       const id = this.claimRequestId(requestId);
       // Apply the read before the next frame, even in a batch with an additive push.
       let order: number | undefined;
-      const promise = this.correlator.awaitQuery(id, ({ structuredContent }) => {
-        if (order !== undefined && structuredContent) this.applyStateRead(structuredContent, order, partial);
+      let watchRevision: number | undefined;
+      const promise = this.correlator.awaitQuery(id, (result) => {
+        if (order !== undefined && result.structuredContent) {
+          this.applyStateRead(result.structuredContent, order, partial);
+        } else if (tool === 'spacemolt_market') {
+          // Seed watches in wire order. A delta or final update can follow in the same batch.
+          const baseId = typeof payload?.base_id === 'string' ? payload.base_id : undefined;
+          if (action === 'subscribe_market' && watchRevision === this.dockRevision) this.seedMarket(result, baseId);
+          else if (action === 'unsubscribe_market') this.dropMarkets(baseId);
+        } else if (tool === 'spacemolt' && action === 'subscribe_observation') {
+          if (watchRevision === this.observationRevision) this.seedObservation(result, payload?.active_scan === true);
+        } else if (tool === 'spacemolt' && action === 'unsubscribe_observation') this.clearObservation();
       });
       void promise.catch(() => {});
       try {
         // Order reads at the actual send, after pacing and on each retry.
         await this.sendFrame(tool, action, payload, id, () => {
+          if (action === 'subscribe_market') watchRevision = this.dockRevision;
+          if (action === 'subscribe_observation') watchRevision = this.observationRevision;
           if (!stateRead) return;
           // Only an untargeted ship read is guaranteed to describe the active ship.
           if (action === 'get_ship' && payload && Object.values(payload).some((value) => value !== undefined)) return;
@@ -1170,22 +1183,24 @@ export class Account {
    * ends all watches, including those for remote stations.
    */
   async subscribeMarket(baseId?: string): Promise<SubscribeMarketResponse> {
-    const dock = this.location?.docked_at;
     const result = await this.commands.spacemolt_market.subscribe_market(baseId ? { base_id: baseId } : undefined);
+    return requireStructuredContent(result, 'spacemolt_market/subscribe_market');
+  }
+
+  private seedMarket(result: QueryResult, baseId?: string): void {
     const snapshot = requireStructuredContent(result, 'spacemolt_market/subscribe_market');
-    if (dock !== this.location?.docked_at && (dock || !this.location?.docked_at)) return snapshot;
-    const id = this.marketCache.seed(snapshot);
-    if (!id) throw new SpacemoltError('invalid_response', 'subscribe_market returned no base_id');
+    const id = snapshot.base_id;
+    if (typeof id !== 'string' || !id)
+      throw new SpacemoltError('invalid_response', 'subscribe_market returned no base_id');
+    this.marketCache.seed(snapshot as SubscribeMarketResponse);
     this.marketDock ??= this.location?.docked_at ?? (baseId ? undefined : id);
     const alias = baseId && baseId !== id ? baseId : this.subscribedMarkets.get(id);
     this.subscribedMarkets.set(id, alias);
-    return snapshot;
   }
 
   /** Stop one watch by base ID or the POI ID used to subscribe. Omit to stop all. */
   async unsubscribeMarket(baseId?: string): Promise<void> {
     await this.commands.spacemolt_market.unsubscribe_market(baseId ? { base_id: baseId } : undefined);
-    this.dropMarkets(baseId);
   }
 
   private dropMarkets(baseId?: string): void {
@@ -1194,7 +1209,7 @@ export class Account {
       this.marketCache.drop(id);
       this.subscribedMarkets.delete(id);
     }
-    if (!this.marketSubscribed) this.marketDock = undefined;
+    if (!this.marketSubscribed) this.marketDock = this.location?.docked_at ?? undefined;
   }
 
   /** The cached order book for a base, if subscribed. */
@@ -1204,8 +1219,8 @@ export class Account {
 
   /**
    * Subscribe to a change-feed of presence at your current POI: players, plus
-   * the pirates, empire NPCs, wildlife, intact prizes and arena NPCs there —
-   * all six of `get_nearby`'s classes. With a working ship scanner it also
+   * the pirates, empire NPCs, wildlife, intact prizes, arena NPCs and Repeaters
+   * there. With a working ship scanner it also
    * carries the ship count at every charted POI in your system
    * (`shipCounts`); nothing else in it is system-wide.
    * Returns the baseline and seeds the observation cache; `observation_update`
@@ -1220,32 +1235,35 @@ export class Account {
    */
   async subscribeObservation(activeScan = false): Promise<SubscribeObservationResponse> {
     const result = await this.commands.spacemolt.subscribe_observation(activeScan ? { active_scan: true } : undefined);
+    return requireStructuredContent(result, 'spacemolt/subscribe_observation');
+  }
+
+  private seedObservation(result: QueryResult, activeScan: boolean): void {
     const snapshot = requireStructuredContent(result, 'spacemolt/subscribe_observation');
-    this.observationCache.seed(snapshot);
+    if (typeof snapshot.poi_id !== 'string' || !snapshot.poi_id) {
+      throw new SpacemoltError('invalid_response', 'subscribe_observation returned no poi_id');
+    }
+    if (this.location && this.location.poi_id !== snapshot.poi_id) return;
+    this.observationCache.seed(snapshot as SubscribeObservationResponse);
+    this.observationActiveScanState = activeScan && snapshot.active_scan !== false;
     this.bridgeObservationToLocation();
-    this.observationSubscribedState = true;
-    this.observationActiveScanState = activeScan;
-    this.subscribedObservationPoiId = snapshot.poi_id;
-    return snapshot;
   }
 
   /** Unsubscribe from the observation watch and clear its cache. */
   async unsubscribeObservation(): Promise<void> {
     await this.query('spacemolt', 'unsubscribe_observation');
-    this.clearObservation();
   }
 
   private clearObservation(): void {
+    this.observationRevision++;
     this.observationCache.clear();
-    this.observationSubscribedState = false;
     this.observationActiveScanState = false;
-    this.subscribedObservationPoiId = undefined;
   }
 
   /** Keep an uncapped watch list only where a same-POI snapshot cut it short. */
   private withObservation(location: V2Location): V2Location {
     const view = this.observationCache.current();
-    if (!this.observationSubscribedState || !view || view.poi_id !== location.poi_id) return location;
+    if (!view || view.poi_id !== location.poi_id) return location;
 
     // If the totals or IDs disagree, trust the snapshot. Otherwise keep its
     // fresh entries and fill the missing ones from the watch.
@@ -1351,20 +1369,15 @@ export class Account {
   }
 
   /** Market watches end when we leave the dock. Observation ends when we leave the POI. */
-  private checkSubscriptionsAgainstLocation(): void {
-    if (this.marketSubscribed) {
-      const dock = this.location?.docked_at;
-      // With seedState:false a remote watch can precede the first location.
-      if (dock && !this.marketDock) this.marketDock = dock;
-      if (!dock || dock !== this.marketDock) this.dropMarkets();
+  private checkSubscriptionsAgainstLocation(undockOnly = false): void {
+    const dock = this.location?.docked_at;
+    if (!dock || (this.marketDock && this.marketDock !== dock)) {
+      this.dockRevision++;
+      this.dropMarkets();
     }
-    if (
-      this.observationSubscribedState &&
-      this.subscribedObservationPoiId !== undefined &&
-      this.location?.poi_id !== this.subscribedObservationPoiId
-    ) {
-      this.clearObservation();
-    }
+    this.marketDock = dock ?? undefined;
+    const view = this.observation();
+    if (!undockOnly && (!this.location || (view && this.location.poi_id !== view.poi_id))) this.clearObservation();
   }
 
   /**
@@ -1407,12 +1420,13 @@ export class Account {
           this.warnMalformedFrame(frame);
           return;
         }
-        changed = this.cache.patchSection('location', {
-          ...(system_id === this.location?.system_id ? ARRIVED : ARRIVED_IN_NEW_SYSTEM),
+        changed = this.cache.moveLocation((location) => ({
+          ...location,
+          ...(system_id === location.system_id ? ARRIVED : ARRIVED_IN_NEW_SYSTEM),
           system_id,
           poi_id,
           poi_name,
-        });
+        }));
         break;
       }
       case 'jump':
@@ -1482,8 +1496,6 @@ export class Account {
         break;
       }
       case 'fleet_undock':
-        // Without a location baseline, the patch cannot trigger the dock check.
-        if (!this.location) this.dropMarkets();
         changed = this.cache.patchSection('location', { docked_at: null });
         break;
       case 'fleet_dock':
@@ -1501,6 +1513,10 @@ export class Account {
     }
 
     if (changed.includes('location')) this.checkSubscriptionsAgainstLocation();
+    else if (!this.location && action !== 'fleet_dock') {
+      // A move can end watches before the first snapshot. Undocking keeps the same POI.
+      this.checkSubscriptionsAgainstLocation(action === 'fleet_undock');
+    }
     if (changed.length) this.emitStateChange(changed);
     if (reconcile) void this.reconcileFleetState(action);
   }
@@ -1767,7 +1783,7 @@ export class Account {
         const delta = frame.payload.result;
         if (delta) {
           const changed = this.cache.applyDelta(
-            delta.location && this.observationSubscribedState
+            delta.location && this.observationSubscribed
               ? { ...delta, location: this.withObservation(delta.location) }
               : delta,
           );
@@ -1914,9 +1930,7 @@ export class Account {
       this.attemptClose = null;
       try {
         await this.reconnectOnce();
-        // `reconnectOnce` can resolve over a socket that already died —
-        // `resubscribe` is best-effort, so a close during it is not thrown.
-        // A recorded close means the attempt did not actually hold.
+        // A close can still land after reconnectOnce resolves.
         if (!this.attemptClose) {
           this.reconnecting = false;
           notifyListeners(this.reconnectedListeners, 'onReconnected');
@@ -1989,14 +2003,19 @@ export class Account {
     this.failPendingWork(new ConnectionClosedError('account is reconnecting'));
     try {
       this.makeSocket();
+      const signal = this.transportAbort.signal;
       await this.open();
       stopIfClosed();
       await this.authenticate(await this.credentialsProvider());
       stopIfClosed();
+      // A station can refuse a watch without failing the reconnect. Losing
+      // this socket during the state seed or watch restore must trigger a retry.
+      signal.throwIfAborted();
+      await this.resubscribe();
+      signal.throwIfAborted();
     } finally {
       this.reconnectsPending--;
     }
-    await this.resubscribe();
   }
 
   private async resubscribe(): Promise<void> {
@@ -2004,11 +2023,11 @@ export class Account {
       try {
         await this.subscribeMarket(baseId);
       } catch (err) {
-        if (err instanceof ConnectionClosedError) return;
+        if (err instanceof ConnectionClosedError) throw err;
         this.dropMarkets(baseId);
       }
     }
-    if (this.observationSubscribedState) {
+    if (this.observationSubscribed) {
       try {
         await this.subscribeObservation(this.observationActiveScanState);
       } catch {

@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { Account, type AccountOptions, type TransportAdmissionRequest } from '../src/account.ts';
 import { SpacemoltClient } from '../src/client.ts';
 import { MemoryCredentialStore } from '../src/auth/credentials.ts';
@@ -588,6 +588,86 @@ test('a 4003 holds direct connects and a socket already waiting in scheduleOpen'
   requireValue(g.entries[0]).release();
   await Promise.all([held, client.connect('direct')]);
   expect(requireValue(w.opened[1]) - start).toBeGreaterThanOrEqual(950);
+  client.closeAll();
+});
+
+test('closeAll stops the start queue timer during a 4003 cooldown', async () => {
+  const client = new SpacemoltClient({
+    webSocketFactory: (url) => {
+      const socket = new MockSocket(url);
+      setTimeout(() => socket.close(4003, 'rate_limited retry_after=1'), 0);
+      return socket;
+    },
+    connectRetry: false,
+  });
+  await client.addLogin('pilot', 'fixture');
+  await expect(client.connect('pilot')).rejects.toMatchObject({ code: 4003 });
+  const timers = spyOn(globalThis, 'setTimeout');
+  const cancelled = spyOn(globalThis, 'clearTimeout');
+  try {
+    const bulk = client.connectAll();
+    await until(() => timers.mock.calls.length > 0);
+    const timer = requireValue(timers.mock.results[0]).value;
+    client.closeAll();
+    expect(await bulk).toHaveLength(0);
+    expect(cancelled).toHaveBeenCalledWith(timer);
+  } finally {
+    timers.mockRestore();
+    cancelled.mockRestore();
+  }
+});
+
+test('a bulk connection waiting in scheduleOpen does not use a socket start slot', async () => {
+  const w = timedWire();
+  const g = gate();
+  const client = new SpacemoltClient({
+    webSocketFactory: w.factory,
+    seedState: false,
+    connectBatchSize: 1,
+    connectBatchWaitMs: 1000,
+    connectStaggerMs: 0,
+    scheduleOpen: async (request, open) => {
+      if (request.accountId === 'held') await g.enter(request);
+      await open();
+    },
+  });
+  for (const id of ['held', 'ready']) await client.addLogin(id, 'fixture');
+  const bulk = client.connectAll();
+  try {
+    await until(() => w.opened.length === 1);
+    expect(g.entries).toHaveLength(1);
+  } finally {
+    client.closeAll();
+    await bulk;
+  }
+});
+
+test('a bulk open held by scheduleOpen shares the stagger after a 4003 cooldown', async () => {
+  const w = timedWire();
+  const g = gate();
+  let refused = false;
+  const client = new SpacemoltClient({
+    webSocketFactory: (url) => {
+      if (refused) return w.factory(url);
+      refused = true;
+      const socket = new MockSocket(url);
+      setTimeout(() => {
+        socket.close(4003, 'rate_limited retry_after=1');
+        requireValue(g.entries[0]).release();
+      }, 0);
+      return socket;
+    },
+    seedState: false,
+    connectRetry: false,
+    connectStaggerMs: 80,
+    scheduleOpen: async (request, open) => {
+      if (request.accountId === 'held') await g.enter(request);
+      await open();
+    },
+  });
+  for (const id of ['held', 'refused', 'queued']) await client.addLogin(id, 'fixture');
+  expect(await client.connectAll()).toHaveLength(2);
+  expect(requireValue(w.opened[1]) - requireValue(w.opened[0])).toBeGreaterThanOrEqual(60);
   client.closeAll();
 });
 
