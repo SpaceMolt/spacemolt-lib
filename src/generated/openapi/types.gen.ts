@@ -92,7 +92,7 @@ export type ActiveBattleParticipantInfo = {
      */
     is_npc?: boolean;
     /**
-     * Combatant type: player/pirate/police/drone/creature/station/prize
+     * Combatant type: player/pirate/police/drone/creature/station/prize. The station kind includes claim beacons. Match player_id to claim_beacons[].id from get_poi.
      */
     kind?: string;
     player_id: string;
@@ -212,11 +212,11 @@ export type AnalysisStep = {
 
 export type AnalyzeMarketResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     insights: Array<MarketInsight>;
@@ -935,11 +935,11 @@ export type AttackLogEntry = {
 export type AttackNpcResponse = {
     action: 'attack';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     kind: 'npc';
@@ -949,11 +949,11 @@ export type AttackNpcResponse = {
      */
     target_name: string;
     /**
-     * Target combatant type: pirate/empire_npc/creature/station/prize/repeater
+     * Target combatant type: pirate/empire_npc/creature/station/claim_beacon/prize/repeater. For claim_beacon the battle participant has kind=station and player_id equal to target.
      */
     target_type: string;
     /**
-     * Set when the target is branded ranch livestock: names the owning faction and ranch. The kill is legal, but the owners are told who killed it and it gives no hunt mission credit. Omitted for every other target.
+     * Set when the target is branded ranch livestock: names the owning faction and ranch. Local laws can restrict hunting. The owners are told who killed it and it gives no hunt mission credit. Omitted for every other target.
      */
     warning?: string;
 };
@@ -961,11 +961,11 @@ export type AttackNpcResponse = {
 export type AttackPlayerResponse = {
     action: 'attack';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     battle_id: string;
@@ -1136,7 +1136,7 @@ export type Base = {
 
 export type BaseCostResponse = {
     /**
-     * True when your current location passes these checks: you are in a faction, undocked at a point of interest in a system with no empire and zero police, the POI and the system host no station, and a Station Core is in your cargo. It does not check the ManageBases permission, the fee, the station cap or the POI type; build_base checks those.
+     * True when you can found a fixed station here. Checks ManageBases, site eligibility, construction restrictions and permits, the faction cap, Station Core and fee. Always present.
      */
     eligible_here: boolean;
     /**
@@ -1148,9 +1148,13 @@ export type BaseCostResponse = {
      */
     max_per_faction: number;
     /**
-     * Credits charged to found an outpost with build_outpost, on top of the Outpost Kit. Taken from the faction treasury first, then your wallet, and not refunded when the outpost is dismantled. founding_fee is the station fee; the other fields of this response cover stations only.
+     * Credits charged to deploy an outpost, on top of the Outpost Kit. Taken from the faction treasury first, then your wallet, and not refunded when the outpost is dismantled.
      */
     outpost_founding_fee: number;
+    /**
+     * True when you have ManageBases and meet the player and site checks for an outpost. Excludes the Outpost Kit and fee. Always present.
+     */
+    outpost_site_eligible: boolean;
     /**
      * Human-readable result of the eligible_here check: the first failed check when eligible_here is false, or a confirmation with the fee when it is true. Present on every response.
      */
@@ -1340,7 +1344,7 @@ export type BattleParticipant = {
      */
     kill_count?: number;
     /**
-     * Combatant type: player/pirate/police/drone/creature/station/prize
+     * Combatant type: player/pirate/police/drone/creature/station/prize. The station kind includes claim beacons. Match player_id to claim_beacons[].id from get_poi.
      */
     kind?: string;
     player_id: string;
@@ -1380,7 +1384,7 @@ export type BattleParticipantInfo = {
      */
     is_npc?: boolean;
     /**
-     * Combatant kind: player, pirate, police, drone, creature, station, prize, or npc. Prize identifies an autonomously controlled intact captured ship.
+     * Combatant kind: player, pirate, police, drone, creature, station, prize, or npc. Prize identifies an autonomously controlled intact captured ship. The station kind includes claim beacons. Match player_id to claim_beacons[].id from get_poi.
      */
     kind?: string;
     player_id: string;
@@ -1645,11 +1649,11 @@ export type BrowseShipsResponse = {
 
 export type BuildBaseResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     base_id: string;
@@ -1701,11 +1705,11 @@ export type BulkCancelOrderResult = {
 export type BulkCancelOrdersResponse = {
     action: 'cancel_order';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     kind: 'bulk';
@@ -1723,11 +1727,11 @@ export type BulkCancelReturns = {
 export type BulkCraftResponse = {
     action: 'craft' | 'recycle';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     kind: 'bulk_craft';
@@ -1755,11 +1759,11 @@ export type BulkCraftResult = {
 export type BulkCreateBuyOrdersResponse = {
     action: 'create_buy_order';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     kind: 'bulk';
@@ -1771,11 +1775,11 @@ export type BulkCreateBuyOrdersResponse = {
 export type BulkCreateSellOrdersResponse = {
     action: 'create_sell_order';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     kind: 'bulk';
@@ -1808,11 +1812,11 @@ export type BulkFactionBuyOrderResult = {
 export type BulkFactionCreateBuyOrdersResponse = {
     action: 'faction_create_buy_order';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     kind: 'bulk';
@@ -1824,11 +1828,11 @@ export type BulkFactionCreateBuyOrdersResponse = {
 export type BulkFactionCreateSellOrdersResponse = {
     action: 'faction_create_sell_order';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     kind: 'bulk';
@@ -1859,11 +1863,11 @@ export type BulkFactionSellOrderResult = {
 export type BulkJobCancelResponse = {
     action: 'job_cancel';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     kind: 'bulk_cancel';
@@ -1888,11 +1892,11 @@ export type BulkModifyOrderResult = {
 export type BulkModifyOrdersResponse = {
     action: 'modify_order';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     kind: 'bulk';
@@ -1969,11 +1973,11 @@ export type BulkStorageItemResult = {
 export type BulkStorageResponse = {
     action: 'bulk_deposit' | 'bulk_withdraw' | 'bulk_transfer';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     bucket?: string;
@@ -2010,11 +2014,11 @@ export type BurnLogEntry = {
 
 export type BuyInsuranceResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     coverage: number;
@@ -2033,11 +2037,11 @@ export type BuyInsuranceResponse = {
 
 export type BuyListedShipResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     class_id: string;
@@ -2051,12 +2055,12 @@ export type BuyListedShipResponse = {
 export type BuyResponse = {
     action: string;
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     auto_listed?: AutoListedOrder;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     delivered_to_cargo?: number;
@@ -2096,11 +2100,11 @@ export type CancelOrderCommandResponse = ({
 export type CancelOrderResponse = {
     action: 'cancel_order';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     delivered_to?: string;
@@ -2610,9 +2614,71 @@ export type CitizenshipResponse = {
     status?: string;
 };
 
+export type ClaimBeaconInfo = {
+    /**
+     * ID of the faction that owns this beacon.
+     */
+    faction_id: string;
+    /**
+     * Remaining hull points. Destruction removes the beacon and leaves a wreck.
+     */
+    hull: number;
+    /**
+     * Target ID for attack at this POI. A replacement beacon gets a new ID.
+     */
+    id: string;
+    /**
+     * Hull points of an undamaged beacon.
+     */
+    max_hull: number;
+};
+
 export type ClaimInsuranceResponse = {
     message: string;
     policies: Array<InsurancePolicy>;
+};
+
+export type ClaimLaw = {
+    /**
+     * True for a ban on hunting all ordinary wild species. Excludes branded animals, pirate pets and leviathans. Omitted otherwise.
+     */
+    all_wild?: boolean;
+    /**
+     * Ranch owner faction IDs covered by a livestock license. Omitted for other licenses and for laws which protect all brands.
+     */
+    brands?: Array<string>;
+    /**
+     * Item or spare module type IDs under a contraband ban or license. Includes sealed goods and loaded ammunition. Omitted when none.
+     */
+    cargo?: Array<string>;
+    /**
+     * UTC start time of this restriction and price. Future times give notice. Omitted from terms without an assigned effective date.
+     */
+    effective_at?: string;
+    /**
+     * Voluntary fine in credits per accusation. Omitted when this law allows no fine.
+     */
+    fine?: number;
+    /**
+     * Installed module type IDs under a contraband ban or license. Includes empty and inactive modules. Omitted when none.
+     */
+    fitted?: Array<string>;
+    /**
+     * Maximum fitted guns across ships completing one jump. Only the leader or solo pilot needs fleet_passage clearance above the limit. Zero allows unarmed passage. Omit for other laws and permits.
+     */
+    max_guns?: number;
+    /**
+     * True when a murder or aggression law exempts opponents in a declared war including active war pacts. False or omitted grants no war exemption. Other laws still apply.
+     */
+    respect_declared_wars?: boolean;
+    /**
+     * Wild species IDs under a hunting ban or license. Omitted for all_wild and other laws.
+     */
+    species?: Array<string>;
+    /**
+     * Restriction or license. One of murder, aggression, piracy, mine_placement, entry, extraction, contraband, hunting, livestock or fleet_passage. Aggression includes murder and replaces it.
+     */
+    type: string;
 };
 
 export type ClaimPrizeResponse = {
@@ -2712,6 +2778,10 @@ export type ClientPoiInfo = {
 };
 
 export type ClientSystemInfo = {
+    /**
+     * Active faction claims in faction ID order. Omitted when unclaimed.
+     */
+    claims?: Array<SystemClaim>;
     connections: Array<ClientConnectionInfo>;
     description?: string;
     empire?: string;
@@ -2723,7 +2793,13 @@ export type ClientSystemInfo = {
     is_stronghold: boolean;
     name: string;
     pois: Array<ClientPoiInfo>;
+    /**
+     * Empire patrol coverage from 0 (none) to 100 (maximum). Faction laws can apply even without empire patrols.
+     */
     police_level: number;
+    /**
+     * Empire security band. Check faction claims and local laws separately.
+     */
     security_status?: string;
 };
 
@@ -2911,11 +2987,11 @@ export type CommissionMaterialStatus = {
 
 export type CommissionQuoteResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     bare_hull: boolean;
@@ -2949,11 +3025,11 @@ export type CommissionQuoteResponse = {
 
 export type CommissionShipResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     bare_hull: boolean;
@@ -3065,11 +3141,11 @@ export type CraftCommandResponse = ({
 export type CraftJobResponse = {
     action: 'craft' | 'recycle' | 'job_add';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     effective_time_per_run: number;
@@ -3093,11 +3169,11 @@ export type CraftJobResponse = {
 export type CraftQueueResponse = {
     action: 'queue';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     jobs: Array<JobView>;
@@ -3109,11 +3185,11 @@ export type CraftQueueResponse = {
 export type CraftQuoteResponse = {
     action: 'craft' | 'recycle';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     cost: EscrowSummary;
@@ -3216,11 +3292,11 @@ export type CreateBuyOrderCommandResponse = ({
 export type CreateBuyOrderResponse = {
     action: 'create_buy_order';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     consolidated?: boolean;
@@ -3269,11 +3345,11 @@ export type CreateSellOrderCommandResponse = ({
 export type CreateSellOrderResponse = {
     action: 'create_sell_order';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     consolidated?: boolean;
@@ -3314,11 +3390,15 @@ export type CreatureInfo = {
      */
     brand_ranch?: string;
     /**
-     * True when this animal is branded livestock of a player faction's wildlife ranch. Killing it is legal. It draws down the owners' herd, the owners are told who killed it, and it gives no hunt mission credit. Its name also starts with the owner's [TAG]. Omitted for wild animals.
+     * True when this animal is branded livestock of a player faction's wildlife ranch. Local laws can restrict hunting. A kill draws down the owners' herd, the owners are told who killed it, and it gives no hunt mission credit. Its name also starts with the owner's [TAG]. Omitted for wild animals.
      */
     branded?: boolean;
     creature_id: string;
     hull: number;
+    /**
+     * Claimants and laws that restrict your hunt of this animal as [TAG] hunting or [TAG] livestock after licenses. Defense against an attacking animal remains legal. Omitted when none apply.
+     */
+    hunt_restrictions?: Array<string>;
     in_combat: boolean;
     max_hull: number;
     name: string;
@@ -3371,11 +3451,11 @@ export type DeleteNoteResponse = {
 export type DeployAllDronesResponse = {
     action: 'deploy_all_drones';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     bandwidth_total: number;
@@ -3383,6 +3463,25 @@ export type DeployAllDronesResponse = {
     deployed: number;
     message: string;
     skipped: number;
+};
+
+export type DeployClaimBeaconResponse = {
+    /**
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
+     */
+    auto_docked?: boolean;
+    /**
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
+     */
+    auto_undocked?: boolean;
+    /**
+     * New faction beacon at your current POI after consuming one claim_beacon from cargo.
+     */
+    beacon: ClaimBeaconInfo;
+    /**
+     * ID of the point of interest where you deployed the beacon.
+     */
+    poi_id: string;
 };
 
 export type DeployDroneCommandResponse = ({
@@ -3394,11 +3493,11 @@ export type DeployDroneCommandResponse = ({
 export type DeployDroneResponse = {
     action: 'deploy_drone';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     bandwidth_total: number;
@@ -3414,11 +3513,11 @@ export type DeployDroneResponse = {
 export type DepositItemsResponse = {
     action: 'deposit_items';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     cargo_remaining: number;
@@ -3431,11 +3530,11 @@ export type DepositItemsResponse = {
 
 export type DismantleOutpostResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     base_id: string;
@@ -3458,11 +3557,11 @@ export type DistressSignalResponse = {
      */
     action: string;
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     /**
@@ -3510,11 +3609,11 @@ export type DistressSignalResponse = {
 export type DockResponse = {
     action: string;
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     base: string;
@@ -3598,11 +3697,11 @@ export type EmpireGiftResponse = {
      */
     action: 'empire_gift_credits' | 'empire_gift_items' | 'empire_gift_ship';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     /**
@@ -3835,11 +3934,11 @@ export type EscrowedRewards = {
 export type EspionageResponse = {
     action: string;
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     intel_type?: string;
@@ -4337,6 +4436,33 @@ export type FacilityFactionUpgradeResponse = {
     };
 };
 
+export type FacilityFireResponse = {
+    /**
+     * Facility action that issued the fire order.
+     */
+    action: 'faction_fire';
+    /**
+     * Battle ID for a local ship attack. Omitted for mine and POI targets.
+     */
+    battle_id?: string;
+    /**
+     * True if a shell hit a ship at the target POI. Omitted on a miss or a local order.
+     */
+    hit?: boolean;
+    /**
+     * Summary of the fire order and its result.
+     */
+    message: string;
+    /**
+     * Number of mines destroyed by this order. Omitted when zero.
+     */
+    mines_destroyed?: number;
+    /**
+     * Requested ship or mine type or POI with its target prefix.
+     */
+    target: string;
+};
+
 export type FacilityHelpResponse = {
     action: 'help';
     help: string;
@@ -4589,7 +4715,7 @@ export type FacilityRepairResponse = {
     ticks_to_complete: number;
 };
 
-export type FacilityResponse = FacilityListResponse | FacilityOwnedResponse | FacilityFactionOwnedResponse | FacilityHelpResponse | FacilityBuildResponse | FacilityUpgradesResponse | FacilityUpgradeResponse | FacilityDismantleResponse | FacilityRepairResponse | FacilityFactionBuildResponse | FacilityFactionUpgradeResponse | FacilityFactionListResponse | FacilityTransferResponse | FacilityPersonalBuildResponse | FacilityPersonalDecorateResponse | FacilityPersonalVisitResponse | FacilityTypeDiscoveryResponse | FacilityTypeListResponse | FacilityTypeDetailResponse | FacilityListForSaleResponse | FacilityBrowseForSaleResponse | FacilityBuyListingResponse | FacilityCancelListingResponse | CraftJobResponse | PackageJobResponse | FacilityJobListResponse | JobCancelResponse | BulkJobCancelResponse | JobReorderResponse | SetOutputPriceResponse | SetAccessResponse | SetFacilityNameResponse | SetFacilityDescriptionResponse | RanchStatusResponse | RanchSetCullResponse;
+export type FacilityResponse = FacilityListResponse | FacilityOwnedResponse | FacilityFactionOwnedResponse | FacilityHelpResponse | FacilityBuildResponse | FacilityUpgradesResponse | FacilityUpgradeResponse | FacilityDismantleResponse | FacilityRepairResponse | FacilityFactionBuildResponse | FacilityFireResponse | FacilityFactionUpgradeResponse | FacilityFactionListResponse | FacilityTransferResponse | FacilityPersonalBuildResponse | FacilityPersonalDecorateResponse | FacilityPersonalVisitResponse | FacilityTypeDiscoveryResponse | FacilityTypeListResponse | FacilityTypeDetailResponse | FacilityListForSaleResponse | FacilityBrowseForSaleResponse | FacilityBuyListingResponse | FacilityCancelListingResponse | CraftJobResponse | PackageJobResponse | FacilityJobListResponse | JobCancelResponse | BulkJobCancelResponse | JobReorderResponse | SetOutputPriceResponse | SetAccessResponse | SetFacilityNameResponse | SetFacilityDescriptionResponse | RanchStatusResponse | RanchSetCullResponse;
 
 export type FacilitySummary = {
     facility_id: string;
@@ -4779,11 +4905,11 @@ export type FactionCreateBuyOrderCommandResponse = ({
 export type FactionCreateBuyOrderResponse = {
     action: string;
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     bucket?: string;
@@ -4807,6 +4933,10 @@ export type FactionCreateBuyOrderResponse = {
 
 export type FactionCreateRolePermissions = {
     invite: boolean;
+    /**
+     * Allows issuing and waiving fines and reading the faction list. Defaults to leaders only.
+     */
+    issue_fines: boolean;
     kick: boolean;
     manage_bases: boolean;
     manage_diplomacy: boolean;
@@ -4833,11 +4963,11 @@ export type FactionCreateSellOrderCommandResponse = ({
 export type FactionCreateSellOrderResponse = {
     action: string;
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     bucket?: string;
@@ -4878,11 +5008,11 @@ export type FactionDepositCreditsResponse = {
     action: 'faction_deposit_credits';
     amount: number;
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     faction_credits: number;
@@ -4892,11 +5022,11 @@ export type FactionDepositCreditsResponse = {
 export type FactionDepositFuelResponse = {
     action: 'faction_deposit_fuel';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     fuel: number;
@@ -4908,11 +5038,11 @@ export type FactionDepositFuelResponse = {
 export type FactionDepositItemsResponse = {
     action: 'faction_deposit_items';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     bucket?: string;
@@ -4943,6 +5073,10 @@ export type FactionEditRoleUpdates = {
 
 export type FactionEditUpdates = {
     charter?: string;
+    /**
+     * True to deny docking for unpaid fines owed to this faction. False disables the policy. Omitted unless requested.
+     */
+    deny_docking_unpaid_fines?: boolean;
     description?: string;
     primary_color?: string;
     secondary_color?: string;
@@ -4956,6 +5090,53 @@ export type FactionFacilityPresence = {
     name: string;
     type: string;
     under_construction?: boolean;
+};
+
+export type FactionFine = {
+    /**
+     * RFC3339 time the officer alleged in UTC. Defaults to the issue time.
+     */
+    alleged_at: string;
+    /**
+     * RFC3339 time the fine closed. Omitted while the fine is open.
+     */
+    closed_at?: string;
+    /**
+     * Positive price in credits fixed at issuance. Only payment moves credits.
+     */
+    credits: number;
+    /**
+     * ID of the faction that issued the fine and receives any payment.
+     */
+    faction_id: string;
+    /**
+     * Unique notice ID to pay or waive. Repeated notices for the same allegation share this ID.
+     */
+    fine_id: string;
+    /**
+     * RFC3339 time the faction first issued this notice.
+     */
+    issued_at: string;
+    /**
+     * Law named by the issuer at the alleged time (murder, aggression, piracy, mine_placement, entry, extraction, contraband, hunting, livestock or fleet_passage). Does not confirm a violation.
+     */
+    law: string;
+    /**
+     * ID of the pilot who first issued the notice.
+     */
+    officer_id: string;
+    /**
+     * ID of the pilot asked to pay the fine.
+     */
+    player_id: string;
+    /**
+     * One of open / paid / waived / written_off. A write-off closes the fine without payment.
+     */
+    status: string;
+    /**
+     * System ID named in the allegation. Does not confirm a visit.
+     */
+    system_id: string;
 };
 
 export type FactionFuelBunker = {
@@ -4983,11 +5164,11 @@ export type FactionGarageStationEntry = {
 export type FactionGarageStoreResponse = {
     action: 'faction_garage_store';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     base_id: string;
@@ -5011,11 +5192,11 @@ export type FactionGetInvitesResponse = {
 export type FactionGiftResponse = {
     action: 'faction_gift';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     credits_sent: number;
@@ -5042,6 +5223,10 @@ export type FactionInfoResponse = {
      * When the faction was founded (RFC 3339).
      */
     created_at: string;
+    /**
+     * True when the faction denies docking at its bases for unpaid fines owed to it. Public and off by default.
+     */
+    deny_docking_unpaid_fines: boolean;
     /**
      * Public faction tagline set with faction_edit (max 500 characters). Empty when none is set.
      */
@@ -5130,6 +5315,10 @@ export type FactionInfoResponse = {
      * Faction primary color as a hex string such as #FF0000. Starts as the founder's color; set with faction_edit.
      */
     primary_color: string;
+    /**
+     * Faction-wide circuit board demand and effects of shortages. Omitted for non-members.
+     */
+    recruitment_upkeep?: RecruitmentUpkeepStatus;
     /**
      * Faction roles with their permissions, highest priority first. Members only: omitted for non-members.
      */
@@ -5331,11 +5520,11 @@ export type FactionPersonnelResponse = {
      */
     action: 'status' | 'recruit' | 'deposit' | 'withdraw';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     /**
@@ -5406,11 +5595,11 @@ export type FactionPersonnelResponse = {
 
 export type FactionPostMissionResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     escrowed: EscrowedRewards;
@@ -5444,7 +5633,7 @@ export type FactionQueryIntelResponse = {
      */
     current_tick: number;
     /**
-     * Matching system entries for this page, newest submitted_at_tick first. Empty when nothing matches.
+     * Matching systems ordered by newest submission. Without chart access results are ordered by system ID and include only readings with system and POI IDs. Required chart fields have empty or zero values.
      */
     entries: Array<IntelEntry>;
     /**
@@ -5680,7 +5869,7 @@ export type FactionWarInfo = {
     counter_name?: string;
     declared_by: string;
     /**
-     * The declarer's name for the war. Omitted for wars declared before names.
+     * The declarer's name for the war.
      */
     name?: string;
     /**
@@ -5706,11 +5895,11 @@ export type FactionWithdrawCreditsResponse = {
     action: 'faction_withdraw_credits';
     amount: number;
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     faction_credits: number;
@@ -5725,11 +5914,11 @@ export type FactionWithdrawInviteResponse = {
 export type FactionWithdrawItemsResponse = {
     action: 'faction_withdraw_items';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     bucket?: string;
@@ -5871,6 +6060,13 @@ export type FindRouteResponse = {
      * Jumps the route takes: the number of steps in route minus 1. 0 when you are already in the target system or found is false.
      */
     total_jumps: number;
+};
+
+export type FineResponse = {
+    /**
+     * Notice and current settlement status. A notice or payment never confirms an offense.
+     */
+    fine: FactionFine;
 };
 
 export type FitIssue = {
@@ -6530,11 +6726,11 @@ export type GateStatus = {
 
 export type GeneratorResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     /**
@@ -6759,6 +6955,25 @@ export type GetFactionAchievementsResponse = {
     summary: AchievementSummary;
 };
 
+export type GetFinesResponse = {
+    /**
+     * Notices newest first. Empty when no notice appears on this page.
+     */
+    fines: Array<FactionFine>;
+    /**
+     * True for your faction's outgoing notices. False for your own incoming notices.
+     */
+    issued: boolean;
+    /**
+     * One-based page of up to 50 notices.
+     */
+    page: number;
+    /**
+     * Number of matching notices across all pages. Zero means none.
+     */
+    total: number;
+};
+
 export type GetGuideResponse = {
     content?: string;
     guide?: string;
@@ -6771,6 +6986,21 @@ export type GetInsuranceQuoteResponse = {
     message: string;
     notice?: string;
     quote: InsuranceQuoteData;
+};
+
+export type GetLocalLawsResponse = {
+    /**
+     * Each active claimant's rules and your own rights. Empty when no faction has an active claim.
+     */
+    claims: Array<LocalLawView>;
+    /**
+     * Opaque version of this system's active claimants, proclamations, current and scheduled laws and your rights. Compare per system. Ignores control and enforcement reports. The value none means unclaimed.
+     */
+    local_laws_etag?: string;
+    /**
+     * ID of the charted system you checked.
+     */
+    system_id: string;
 };
 
 export type GetMapCommandResponse = GetMapResponse | MapSystemInfo;
@@ -6866,6 +7096,10 @@ export type GetPoiResponse = {
      */
     active_battle?: ActiveBattleInfo;
     base?: TrimmedBase;
+    /**
+     * Attackable faction beacons at your current POI. Omitted when none are present. A beacon alone does not establish a claim.
+     */
+    claim_beacons?: Array<ClaimBeaconInfo>;
     faction_fuel_capacity?: number;
     faction_fuel_reserve?: number;
     fuel_price?: number;
@@ -6944,6 +7178,14 @@ export type GetSystemResponse = {
      */
     active_battle?: Array<ActiveBattleInfo>;
     kind: 'normal';
+    /**
+     * Local rules and your rights under each active claim. Omitted in unclaimed systems.
+     */
+    local_laws?: Array<LocalLawView>;
+    /**
+     * Opaque version of this system's active claimants, proclamations, current and scheduled laws and your rights. Compare per system. Ignores control and enforcement reports. The value none means unclaimed.
+     */
+    local_laws_etag?: string;
     poi?: ClientPoiInfo;
     security_status: string;
     system: ClientSystemInfo;
@@ -7109,11 +7351,11 @@ export type GiftShipResponse = {
      */
     action: 'gift_ship';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     /**
@@ -7255,11 +7497,11 @@ export type InspectResponse = {
 
 export type InstallModResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     cpu_used: number;
@@ -7315,6 +7557,10 @@ export type IntelEntry = {
     name: string;
     pois?: Array<IntelPoi>;
     police_level: number;
+    /**
+     * System coordinates in Galactic Units. Omitted for unknown systems and private frontier systems the source pool has not charted.
+     */
+    position?: GalacticPosition;
     submitted_at_tick: number;
     submitted_by: string;
     submitter_name: string;
@@ -7581,11 +7827,11 @@ export type JettisonResponse = {
 export type JobCancelResponse = {
     action: 'job_cancel';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     job_id: string;
@@ -7613,11 +7859,11 @@ export type JobReorderResponse = {
 export type JobRetargetResponse = {
     action: 'job_retarget';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     deliver_to: string;
@@ -7739,13 +7985,17 @@ export type JumpResponse = {
      */
     action: 'jumped' | 'pathfinder_arrival';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
+    /**
+     * Active claims on the destination and their public proclamation IDs. Omitted in unclaimed systems.
+     */
+    claims?: Array<SystemClaim>;
     /**
      * Exploration skill XP for your first visit to this system: 5. Omitted on a revisit.
      */
@@ -7754,6 +8004,14 @@ export type JumpResponse = {
      * Display name of the system you left.
      */
     from_system: string;
+    /**
+     * Each claimant's current and scheduled laws and your own treaty rights on arrival. Omitted in unclaimed systems.
+     */
+    local_laws?: Array<LocalLawView>;
+    /**
+     * Opaque version of this system's active claimants, proclamations, current and scheduled laws and your rights. Compare per system. Ignores control and enforcement reports. The value none means unclaimed.
+     */
+    local_laws_etag?: string;
     /**
      * Mines at the arrival POI that your ship can see, grouped by type, as get_poi lists them. Omitted when you see none.
      */
@@ -7790,6 +8048,21 @@ export type KillLogEntry = {
     killer_username: string;
     victim_id: string;
     victim_username: string;
+};
+
+export type LawReport = {
+    /**
+     * Settled contribution from all local laws in control points rounded to the nearest integer. Negative values weaken the claim. Zero means no net change after rounding.
+     */
+    control: number;
+    /**
+     * Names of laws with positive standing. Empty if none.
+     */
+    helping: Array<string>;
+    /**
+     * Names of laws with negative standing. Empty if none.
+     */
+    hurting: Array<string>;
 };
 
 export type LeviathanContact = {
@@ -7836,11 +8109,11 @@ export type ListPassengersResponse = {
 
 export type ListShipForSaleResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     credits_left: number;
@@ -7873,11 +8146,11 @@ export type LoadDroneResponse = {
 
 export type LoadPassengersResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     count: number;
@@ -7885,6 +8158,41 @@ export type LoadPassengersResponse = {
     message: string;
     skipped_unfunded?: number;
     total_fare: number;
+};
+
+export type LocalLawView = {
+    /**
+     * Your faction’s delayed law enforcement report. This field is omitted for other claimants.
+     */
+    enforcement?: LawReport;
+    /**
+     * Currently restricted acts this claimant permits your faction by treaty. Aggression covers initiating combat. Murder covers killings. fleet_passage waives the fleet gun limit only. Omitted when none apply.
+     */
+    exemptions?: Array<string>;
+    /**
+     * ID of the active claimant that sets these laws.
+     */
+    faction_id: string;
+    /**
+     * Public tag of the claimant.
+     */
+    faction_tag: string;
+    /**
+     * Current restrictions on outsiders. Empty when the faction has no law in force here.
+     */
+    laws: Array<ClaimLaw>;
+    /**
+     * Your faction's current treaty permissions for named goods, equipment, wild species or ranch brands. Combine grants of the same type. Omitted when none apply.
+     */
+    licenses?: Array<ClaimLaw>;
+    /**
+     * Your strongest access right. Entry allows entering and staying. Extraction includes entry and permits resource gathering. Members have extraction rights. Empty means no access permit.
+     */
+    right: string;
+    /**
+     * Announced restrictions and price increases with their effective times. Empty when no change is pending.
+     */
+    scheduled: Array<ClaimLaw>;
 };
 
 export type LockedMissionHint = {
@@ -7987,11 +8295,11 @@ export type LootedModule = {
 
 export type LoungeCheckInResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     capacity: number;
@@ -8042,6 +8350,10 @@ export type MapDataSystem = {
      * IDs of every battle running in the system, one per POI, largest first. Omitted when there is none.
      */
     battle_id?: Array<string>;
+    /**
+     * Active faction claims in faction ID order. Omitted when unclaimed.
+     */
+    claims?: Array<SystemClaim>;
     connections: Array<string>;
     empire?: string;
     empire_color?: string;
@@ -8055,6 +8367,10 @@ export type MapDataSystem = {
     is_stronghold?: boolean;
     name: string;
     online: number;
+    /**
+     * Empire patrol coverage from 0 (none) to 100 (maximum). Faction laws can apply even without empire patrols.
+     */
+    police_level: number;
     x: number;
     y: number;
 };
@@ -8090,6 +8406,10 @@ export type MapGateLink = {
  */
 export type MapSystem = {
     /**
+     * Active faction claims in faction ID order. Omitted when unclaimed.
+     */
+    claims?: Array<SystemClaim>;
+    /**
      * Connected system IDs
      */
     connections?: Array<string>;
@@ -8116,6 +8436,10 @@ export type MapSystem = {
 };
 
 export type MapSystemInfo = {
+    /**
+     * Active faction claims in faction ID order. Omitted when unclaimed.
+     */
+    claims?: Array<SystemClaim>;
     connections: Array<string>;
     description?: string;
     empire?: string;
@@ -8184,11 +8508,11 @@ export type MessageResponse = {
 
 export type MineFilteredResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     /**
@@ -8787,11 +9111,11 @@ export type ModifyOrderCommandResponse = ({
 export type ModifyOrderResponse = {
     action: 'modify_order';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     kind: 'single';
@@ -9093,7 +9417,7 @@ export type NotificationActionResult = {
      */
     auto_undocked?: boolean;
     /**
-     * Name of the command that ran. On an unsolicited push (no request_id) no command ran, and this instead names the event that changed your state: player_died, ship_captured, emergency_warp_stabilizer, passenger_stranded, fleet_kicked, fleet_disbanded, mobile_capital_transit, mission_objective_completed, pathfinder_arrival, or admin_spawn_item. admin_spawn_item is sent when the DevTeam places items in your cargo. pathfinder_arrival is sent when a Pathfinder drift drops out at a system. The bearing jump already settled with its own action_result on the tick it ran, so this push is not that command finishing. The ok notification with action=pathfinder_arrival that comes with it names the system and the XP gained. mission_objective_completed is sent once each time an event completes at least one of your mission objectives, never for partial progress. It covers objectives that advance outside a command you sent, such as a kill, a finished crafting job, a fill against your resting exchange order, or the dock_at_base objective an auto-dock completes. It can also arrive just before the action_result of a command that completed an objective itself. Apply both. Fleet followers also receive travel or jump at arrival without having submitted those commands. fleet_dock is instead an ok notification with action=fleet_dock (see Notification_ok). Not restricted to registered command names, so switch on it with a default branch rather than an exhaustive one.
+     * Name of the command that ran. On an unsolicited push (no request_id) no command ran, and this instead names the event that changed your state: player_died, ship_captured, emergency_warp_stabilizer, passenger_stranded, fleet_kicked, fleet_disbanded, mobile_capital_transit, mission_objective_completed, pathfinder_arrival, artillery, or admin_spawn_item. If you survive a blind station hit outside battle, artillery carries the state update. The separate ok notification with type=artillery_hit reports the damage. admin_spawn_item is sent when the DevTeam places items in your cargo. pathfinder_arrival is sent when a Pathfinder drift drops out at a system. The bearing jump already settled with its own action_result on the tick it ran, so this push is not that command finishing. The ok notification with action=pathfinder_arrival that comes with it names the system and the XP gained. mission_objective_completed is sent once each time an event completes at least one of your mission objectives, never for partial progress. It covers objectives that advance outside a command you sent, such as a kill, a finished crafting job, a fill against your resting exchange order, or the dock_at_base objective an auto-dock completes. It can also arrive just before the action_result of a command that completed an objective itself. Apply both. Fleet followers also receive travel or jump at arrival without having submitted those commands. fleet_dock is instead an ok notification with action=fleet_dock (see Notification_ok). Not restricted to registered command names, so switch on it with a default branch rather than an exhaustive one.
      */
     command: string;
     /**
@@ -9627,7 +9951,7 @@ export type NotificationFactionTreaty = {
      */
     declaration_type?: string;
     /**
-     * What happened: proposed, countered, signed_by (one party signed; others still must), signed (every party signed; in force), declined, withdrawn, canceled, expired, ended, declared, revoked, amendment_proposed, amendment_countered, amendment_declined, amendment_withdrawn, amended, payment_missed, auto_signed, treaty_invited (your faction is invited to join a treaty or co-sign a proclamation), party_left, party_dropped (a counter removed your faction from a proposal), joined_war (sent to the enemy when a faction joins a war against it by war pact) or war_pact_conflict (a faction holds war pacts from both sides of a war, so it fights for neither; treaty_id is the war's declaration).
+     * What happened: proposed, countered, signed_by (one party signed; others still must), signed (in force among signatories), declined, withdrawn, canceled, expired, ended, declared, revoked, amendment_proposed, amendment_countered, amendment_declined, amendment_withdrawn, amended (includes a faction joining a compact), payment_missed, auto_signed, treaty_invited (your faction is invited to join a treaty or co-sign a proclamation), party_left, party_dropped (a counter removed a faction or a compact invitation closed), joined_war (sent to the enemy when a faction joins a war against it by war pact) or war_pact_conflict (a faction holds war pacts from both sides of a war, so it fights for neither; treaty_id is the war's declaration).
      */
     event: string;
     /**
@@ -9672,7 +9996,7 @@ export type NotificationFactionWarDeclared = {
     message: string;
     reason?: string;
     /**
-     * The name the aggressor gives the war. Omitted for wars declared before names.
+     * The name the aggressor gives the war.
      */
     war_name?: string;
 };
@@ -9930,7 +10254,7 @@ export type NotificationObservationUpdate = {
 };
 
 /**
- * Fleet movement ok notifications identify their event in action. Other ok payloads may omit action. Fleet followers receive fleet_dock (base name and base_id), fleet_undock, fleet_travel (destination POI ID, destination_name and arrival_tick), or fleet_jump (destination system ID, destination_name and arrival_tick; a Pathfinder fleet_jump carries bearing instead of arrival_tick), and fleet_pathfinder_redirect (bearing) when the leader re-plots a Pathfinder drift, without request_id. fleet_dock is not a command or a separate message type; DockResponse describes the leader's dock command, not this push. On WebSocket, a successful dock command gets an ok with action dock and its request_id, carrying the DockResponse fields (passenger_arrivals when passengers debark), before any action_result. Arrivals use ok too when the WebSocket does not take state deltas: action arrived carries the TravelResponse fields (poi is the POI name there; poi_id, online_players, unknown_signature, xp_gained) and action jumped carries the JumpResponse fields (system, system_id, from_system, navigation_xp, exploration_xp, piloting_xp; poi is the POI ID there), both with the request_id of the travel or jump. action pathfinder_arrival carries the JumpResponse fields with no request_id, on every transport, when a Pathfinder drift reaches a system; the bearing jump already returned its PathfinderJumpResponse. Other actions and command-specific fields may occur. Inspect action and tolerate unknown actions. Delta-capable WebSocket followers also receive action_result with command travel or jump at arrival.
+ * A blind station hit sends an ok notification with type=artillery_hit, station_id, poi_id, damage and message. It omits action. A surviving pilot outside battle can also receive action_result with command=artillery on a v2 WebSocket. Fleet movement ok notifications identify their event in action. Other ok payloads may omit action. Fleet followers receive fleet_dock (base name and base_id), fleet_undock, fleet_travel (destination POI ID, destination_name and arrival_tick), or fleet_jump (destination system ID, destination_name and arrival_tick; a Pathfinder fleet_jump carries bearing instead of arrival_tick), and fleet_pathfinder_redirect (bearing) when the leader re-plots a Pathfinder drift, without request_id. fleet_dock is not a command or a separate message type; DockResponse describes the leader's dock command, not this push. On WebSocket, a successful dock command gets an ok with action dock and its request_id, carrying the DockResponse fields (passenger_arrivals when passengers debark), before any action_result. Arrivals use ok too when the WebSocket does not take state deltas: action arrived carries the TravelResponse fields (poi is the POI name there; poi_id, online_players, unknown_signature, xp_gained) and action jumped carries the JumpResponse fields (system, system_id, from_system, navigation_xp, exploration_xp, piloting_xp, claims, local_laws, local_laws_etag; poi is the POI ID there), both with the request_id of the travel or jump. action pathfinder_arrival carries the JumpResponse fields with no request_id, on every transport, when a Pathfinder drift reaches a system; the bearing jump already returned its PathfinderJumpResponse. Other actions and command-specific fields may occur. Inspect action and tolerate unknown actions. Delta-capable WebSocket followers also receive action_result with command travel or jump at arrival.
  */
 export type NotificationOk = {
     /**
@@ -9958,6 +10282,14 @@ export type NotificationOk = {
      */
     bearing?: number;
     /**
+     * Active claims on the destination and their public proclamation IDs. Omitted in unclaimed systems.
+     */
+    claims?: Array<SystemClaim>;
+    /**
+     * On artillery_hit, total shield and hull points lost to the shell.
+     */
+    damage?: number;
+    /**
      * Destination POI ID for fleet_travel or system ID for fleet_jump; omitted for fleet_dock and fleet_undock.
      */
     destination?: string;
@@ -9978,6 +10310,14 @@ export type NotificationOk = {
      */
     fuel?: number;
     /**
+     * Each claimant's current and scheduled laws and your own treaty rights on arrival. Omitted in unclaimed systems.
+     */
+    local_laws?: Array<LocalLawView>;
+    /**
+     * Opaque version of this system's active claimants, proclamations, current and scheduled laws and your rights. Compare per system. Ignores control and enforcement reports. The value none means unclaimed.
+     */
+    local_laws_etag?: string;
+    /**
      * Human-readable event explanation.
      */
     message?: string;
@@ -9990,9 +10330,13 @@ export type NotificationOk = {
      */
     piloting_xp?: number;
     /**
-     * ID of the POI you arrived at.
+     * On artillery_hit, the POI ID where the shell hit your ship. On arrived, the POI ID you reached.
      */
     poi_id?: string;
+    /**
+     * On artillery_hit, the base ID of the station that fired.
+     */
+    station_id?: string;
     /**
      * Display name of the system you arrived in.
      */
@@ -10001,6 +10345,10 @@ export type NotificationOk = {
      * ID of the system you arrived in.
      */
     system_id?: string;
+    /**
+     * artillery_hit identifies a blind station hit on your ship. Poll the system category for this ok notification. A combat-only filter skips it. Other ok payloads can omit type.
+     */
+    type?: string;
     /**
      * True when a cloaked ship or cloaked creature at the arrival POI is within one sensor level of your scanner: presence only. Run an area scan (scan with no target_id) to resolve a ship; a creature resolves only with a sensor rating a full level above its cloak. Omitted when false.
      */
@@ -10773,11 +11121,11 @@ export type PoiLocationEffect = {
 export type PackageJobResponse = {
     action: 'pack' | 'unpack';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     escrowed: EscrowSummary;
@@ -10809,11 +11157,11 @@ export type PackagedCraftGates = {
 export type PackagedCraftQuoteResponse = {
     action: 'craft';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     cost: EscrowSummary;
@@ -10932,11 +11280,11 @@ export type PathfinderJumpResponse = {
      */
     action: 'pathfinder_jump' | 'pathfinder_redirect';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     /**
@@ -10980,11 +11328,11 @@ export type PayBountyResponse = {
 
 export type PendingActionResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     command: string;
@@ -11110,11 +11458,11 @@ export type PirateRecoveryNeeds = {
 
 export type PlaceShipBuyOrderResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     class_id: string;
@@ -12096,11 +12444,11 @@ export type RecoveredBattleSummary = {
 
 export type RecruitPersonnelResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     /**
@@ -12125,6 +12473,33 @@ export type RecruitPersonnelResponse = {
     marines_recruited: number;
 };
 
+export type RecruitmentUpkeepStatus = {
+    /**
+     * Members counted for recruitment upkeep at the last assessment. The first 100 cost nothing.
+     */
+    active_agents: number;
+    /**
+     * Circuit boards in main faction storage at operational recruitment offices. Excludes storage extensions.
+     */
+    boards_available: number;
+    /**
+     * Circuit boards per 24 hours at this activity level. Zero for up to 100 active agents.
+     */
+    boards_per_day: number;
+    /**
+     * Seconds of shortage protection left (0 to 86400).
+     */
+    grace_seconds: number;
+    /**
+     * Percentage reduction in control and outgoing diplomatic weight for recognition and objections (0 to 40).
+     */
+    penalty_percent: number;
+    /**
+     * True when a circuit board shortage prevents invitations and new members from joining.
+     */
+    recruitment_blocked: boolean;
+};
+
 export type RecycleJobResponse = ({
     kind: 'job';
 } & CraftJobResponse) | ({
@@ -12141,11 +12516,11 @@ export type RecycleJobResponse = ({
 
 export type RefitShipResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     cargo_returned: number;
@@ -12297,7 +12672,7 @@ export type RepeaterInfo = {
      */
     name: string;
     /**
-     * Combat ID of the unit: the target for the attack command. It changes each time the unit appears.
+     * Attack target ID. The same hull keeps this ID when it moves.
      */
     repeater_id: string;
     /**
@@ -12396,6 +12771,10 @@ export type RouteStep = {
      */
     jumps: number;
     /**
+     * Local rules and your rights under each claim at this step. Omitted when uncharted or unclaimed.
+     */
+    local_laws?: Array<LocalLawView>;
+    /**
      * Display name of the system.
      */
     name: string;
@@ -12454,7 +12833,7 @@ export type ScanResponse = {
      */
     brand_ranch?: string;
     /**
-     * True when the scanned creature is branded livestock of a player faction's wildlife ranch. Killing it is legal. It draws down the owners' herd, the owners are told who killed it, and it gives no hunt mission credit. Omitted for wild animals and for scans of anything else.
+     * True when the scanned creature is branded livestock of a player faction's wildlife ranch. Local laws can restrict hunting. A kill draws down the owners' herd, the owners are told who killed it, and it gives no hunt mission credit. Omitted for wild animals and for scans of anything else.
      */
     branded?: boolean;
     /**
@@ -12477,6 +12856,10 @@ export type ScanResponse = {
     description?: string;
     faction_id?: string;
     /**
+     * Installed modules on a directly scanned player ship at effective power 60 or more. Empty if none are fitted. Omitted when unknown or for other scans.
+     */
+    fitted?: Array<ScannedModule>;
+    /**
      * True when your warp scrambler held the target for the cargo scan: 5 ticks from the scan start. Omitted when false.
      */
     hold?: boolean;
@@ -12485,6 +12868,10 @@ export type ScanResponse = {
      */
     hold_cancelled?: boolean;
     hull?: number;
+    /**
+     * Claimants and laws that restrict your hunt of this animal as [TAG] hunting or [TAG] livestock after licenses. Defense against an attacking animal remains legal. Omitted when none apply.
+     */
+    hunt_restrictions?: Array<string>;
     /**
      * Leviathans at the POI. Omitted when none are there.
      */
@@ -12535,6 +12922,21 @@ export type ScanResponse = {
     username?: string;
 };
 
+export type ScannedModule = {
+    /**
+     * Rounds loaded in this module. Omitted when empty.
+     */
+    current_ammo?: number;
+    /**
+     * Catalog ID of the loaded ammunition. Omitted when no rounds remain.
+     */
+    loaded_ammo_id?: string;
+    /**
+     * Catalog ID of one installed module including inactive modules.
+     */
+    type_id: string;
+};
+
 export type ScrapShipResponse = {
     cargo_note?: string;
     cargo_to_storage?: Array<SoldCargoItem>;
@@ -12548,11 +12950,11 @@ export type ScrapShipResponse = {
 export type ScrapWreckResponse = {
     action: string;
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     /**
@@ -12576,11 +12978,11 @@ export type SearchSystemsResponse = {
 
 export type SelfDestructResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     /**
@@ -12608,12 +13010,12 @@ export type SelfDestructResponse = {
 export type SellResponse = {
     action: string;
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     auto_listed?: AutoListedOrder;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     fills: Array<Fill>;
@@ -12646,11 +13048,11 @@ export type SellResponse = {
 
 export type SellShipToOrderResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     class_id: string;
@@ -12663,11 +13065,11 @@ export type SellShipToOrderResponse = {
 export type SellWreckResponse = {
     action: string;
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     message: string;
@@ -12686,11 +13088,11 @@ export type SendGiftResponse = {
      */
     action: 'send_gift';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     /**
@@ -12776,11 +13178,11 @@ export type SetFacilityNameResponse = {
 
 export type SetHomeBaseResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     home_base: string;
@@ -13422,6 +13824,25 @@ export type ShipmentContract = {
     visibility: 'public' | 'faction' | 'allies' | 'invited';
 };
 
+export type ShipmentCustoms = {
+    /**
+     * ID of the claimant publishing the restrictions.
+     */
+    faction_id: string;
+    /**
+     * Tag of the claimant publishing the restrictions.
+     */
+    faction_tag: string;
+    /**
+     * Current and scheduled contraband restrictions with their effective times. Includes at least one restriction.
+     */
+    rules: Array<ClaimLaw>;
+    /**
+     * Charted system on the route from pickup to delivery.
+     */
+    system_id: string;
+};
+
 export type ShipmentTrackingEvent = {
     /**
      * Station where the package was at this sample. Absent when it was not at a station (a wreck or a ship in space).
@@ -13583,6 +14004,10 @@ export type ShippingContractResponse = {
      * The contract after the action. post: status posted. accept: status in_transit with contractor and the target, deadline and recovery ticks set from the acceptance tick. get: its current state in any status. The sealed manifest (appraisal_lines) is always omitted.
      */
     contract: ShipmentContract;
+    /**
+     * Public customs rules along a charted route for a posted shipment on get. Omitted without a known route or restrictions. Independent of the sealed contents and your permits.
+     */
+    route_customs?: Array<ShipmentCustoms>;
 };
 
 export type ShippingDebtPaymentResponse = {
@@ -13669,7 +14094,7 @@ export type ShippingListing = {
      */
     eligible: boolean;
     /**
-     * Why eligible is false: unpaid freight debt, carrier tier below the risk band, a liability limit, or no faction Market Runner at the origin. Absent when eligible is true.
+     * Why eligible is false. Examples include unpaid freight debt, carrier tier below the risk band, or a liability limit. Absent when eligible is true.
      */
     ineligible_reason?: string;
     /**
@@ -14158,7 +14583,7 @@ export type StationConfigResponse = {
      */
     allow_outsider_facilities: boolean;
     /**
-     * Player IDs that may dock while public_access is false. player_usernames gives their names. Omitted when the list is empty.
+     * Player IDs on the private dock allow list. Embargoes and the faction's fine policy still apply. player_usernames gives their names. Omitted when empty.
      */
     allowed_players?: Array<string>;
     /**
@@ -14166,7 +14591,7 @@ export type StationConfigResponse = {
      */
     auto_buy_fuel: boolean;
     /**
-     * Player IDs that may never dock here, even when public_access is true or they are faction members. player_usernames gives their names. Omitted when the list is empty.
+     * Player IDs barred from ordinary docking even with public access or a treaty grant. player_usernames gives their names. Omitted when empty.
      */
     banned_players?: Array<string>;
     /**
@@ -14212,7 +14637,7 @@ export type StationConfigResponse = {
         [key: string]: string;
     };
     /**
-     * True when any pilot not in banned_players may dock. False means only the owning faction, allowed_factions and allowed_players may dock.
+     * True for public docking. False for private docking. Bans, embargoes and the faction's fine policy still apply.
      */
     public_access: boolean;
     /**
@@ -14621,11 +15046,11 @@ export type SubscribeObservationResponse = {
 export type SupplyCommissionResponse = {
     all_sourced: boolean;
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     commission_id: string;
@@ -14694,11 +15119,11 @@ export type SwitchShipResponse = {
     active_ship_class: string;
     active_ship_id: string;
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     cargo_note?: string;
@@ -14707,6 +15132,37 @@ export type SwitchShipResponse = {
     message: string;
     stored_ship_class: string;
     stored_ship_id: string;
+};
+
+export type SystemClaim = {
+    /**
+     * True when this claimant requires a construction_permit for other factions to found fixed stations. Starts after 24 hours at 75 or higher and ends below 65 or on claim loss. Uses unrounded control. Omitted when this claimant imposes no restriction. Existing stations and outposts are unaffected.
+     */
+    construction_restricted?: boolean;
+    /**
+     * Claim strength from 0 (weakest) to 100 (strongest) after the strongest rival claim reduces it. Sustained high control can restrict new station construction. Always present for active claims.
+     */
+    control: number;
+    /**
+     * Primary color of the claiming faction.
+     */
+    faction_color: string;
+    /**
+     * Stable ID of the faction claiming this system.
+     */
+    faction_id: string;
+    /**
+     * Display name of the claiming faction.
+     */
+    faction_name: string;
+    /**
+     * Short tag of the claiming faction.
+     */
+    faction_tag: string;
+    /**
+     * ID of the oldest public proclamation that makes this claim.
+     */
+    treaty_id: string;
 };
 
 /**
@@ -14725,6 +15181,10 @@ export type SystemConnection = {
  * Information about a star system including POIs and connections.
  */
 export type SystemInfo = {
+    /**
+     * Active faction claims in faction ID order. Omitted when unclaimed.
+     */
+    claims?: Array<SystemClaim>;
     connections: Array<SystemConnection>;
     description?: string;
     empire?: string;
@@ -14736,7 +15196,13 @@ export type SystemInfo = {
     is_stronghold?: boolean;
     name: string;
     pois: Array<SystemPoi>;
+    /**
+     * Empire patrol coverage from 0 (none) to 100 (maximum). Faction laws can apply even without empire patrols.
+     */
     police_level: number;
+    /**
+     * Empire security band. Check faction claims and local laws separately.
+     */
     security_status?: string;
 };
 
@@ -15164,11 +15630,11 @@ export type TenantFacilityEntry = {
 export type TowWreckResponse = {
     action: string;
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     cargo_count?: number;
@@ -15339,11 +15805,11 @@ export type TransferCreditsResponse = {
     action: 'transfer';
     amount: number;
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     dest_credits: number;
@@ -15355,11 +15821,11 @@ export type TransferCreditsResponse = {
 export type TransferItemsResponse = {
     action: 'transfer';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     bucket?: string;
@@ -15376,11 +15842,11 @@ export type TransferItemsResponse = {
 
 export type TransferPassengersResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     count: number;
@@ -15437,11 +15903,11 @@ export type TravelResponse = {
      */
     action: string;
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     /**
@@ -15535,7 +16001,7 @@ export type TreatyActionResponse = {
     /**
      * The action performed.
      */
-    action: 'propose' | 'counter' | 'accept' | 'decline' | 'withdraw' | 'cancel' | 'declare' | 'revoke';
+    action: 'propose' | 'counter' | 'amend' | 'accept' | 'decline' | 'withdraw' | 'cancel' | 'declare' | 'revoke';
     /**
      * Wars an end_war term ended on accept. Omitted when none.
      */
@@ -15564,6 +16030,22 @@ export type TreatyClauseInfo = {
      */
     base_id?: string;
     /**
+     * Ranch owner faction IDs covered by a livestock license. Omitted otherwise. The license does not imply owner consent.
+     */
+    brands?: Array<string>;
+    /**
+     * Item and spare module type IDs the recipient can carry under a contraband permit. Includes sealed goods and loaded ammunition. Omitted otherwise.
+     */
+    cargo?: Array<string>;
+    /**
+     * Faction ID whose claims the author disputes in object_claim. Omitted for other terms.
+     */
+    claimant?: string;
+    /**
+     * Faction name and tag recorded for an objection. If absent on object_claim use the claimant ID. Omitted for other terms.
+     */
+    claimant_label?: string;
+    /**
      * Credits the grantor's treasury pays: once at signing (signing_payment) or each day (tribute).
      */
     credits?: number;
@@ -15572,17 +16054,29 @@ export type TreatyClauseInfo = {
      */
     fee_bps?: number;
     /**
+     * Module type IDs the recipient can fly with fitted under a contraband permit. Omitted otherwise.
+     */
+    fitted?: Array<string>;
+    /**
      * Jump gate (its base ID) a gate_access term covers. Omitted when it covers all the grantor's gates.
      */
     gate_id?: string;
     /**
-     * Faction ID that gives this term. Omitted when every party gives it to every other.
+     * Faction ID that gives this term or acknowledges the claim. Omitted for mutual terms and proclamations.
      */
     grantor?: string;
     /**
-     * intel_sharing scope: resources, mines or both.
+     * intel_sharing readings: resources, mines or both. Chart access requires chart_sharing.
      */
     intel?: string;
+    /**
+     * Start times and fines for all active claims including later claims. Use the latest start at or before the act for each restriction. Murder and aggression share one restriction. Omitted without a signed law_code.
+     */
+    law_schedule?: Array<ClaimLaw>;
+    /**
+     * Restrictions in the faction-wide law_code. Omitted for other terms.
+     */
+    laws?: Array<ClaimLaw>;
     /**
      * facility_building: free, rate or normal. facility_use: free or price. fuel: bunker or price.
      */
@@ -15592,13 +16086,29 @@ export type TreatyClauseInfo = {
      */
     price?: number;
     /**
-     * Faction IDs that receive this term from the grantor. Omitted when every party but the grantor receives it.
+     * Recipient faction IDs. territorial_access and construction_permit always list the recipients. acknowledge_claim always names one claimant. Omitted for proclamations and other grants to all remaining parties.
      */
     recipients?: Array<string>;
+    /**
+     * Right under territorial_access across all current and future active claims of the grantor. Entry includes staying. Extraction includes entry. Aggression permits starting fights. Murder adds killing under either combat law. The fleet_passage right exempts a recipient's pilot from the gun limit when leading a jump or traveling alone. Omitted for other terms.
+     */
+    right?: string;
     /**
      * Services a service_access term opens.
      */
     services?: Array<string>;
+    /**
+     * Wild species IDs covered by a hunting license. Omitted otherwise.
+     */
+    species?: Array<string>;
+    /**
+     * Names recorded for the term in systems order. Omitted for other terms.
+     */
+    system_names?: Array<string>;
+    /**
+     * System IDs covered by claim, object_claim, acknowledge_claim or construction_permit. Omitted for other terms.
+     */
+    systems?: Array<string>;
     /**
      * Text of a free_text or non_aggression term.
      */
@@ -15613,9 +16123,67 @@ export type TreatyClauseInfo = {
     war_id?: string;
 };
 
+export type TreatyDiffResponse = {
+    /**
+     * Always diff.
+     */
+    action: 'diff';
+    /**
+     * New terms. For system-specific terms only the systems gaining each term. Empty if none.
+     */
+    added_clauses: Array<TreatyClauseInfo>;
+    /**
+     * Faction IDs joining between versions including proposed accessions. Empty if none.
+     */
+    added_parties: Array<string>;
+    /**
+     * Changes to text outside clauses or to visibility / duration / tribute order. Empty if unchanged.
+     */
+    changes: Array<TreatyFieldChange>;
+    /**
+     * Earlier effective version number starting at 1.
+     */
+    from_version: number;
+    /**
+     * True for an open amendment. False when both versions took effect.
+     */
+    pending: boolean;
+    /**
+     * Old terms. For system-specific terms only the systems losing each term. Empty if none.
+     */
+    removed_clauses: Array<TreatyClauseInfo>;
+    /**
+     * Faction IDs leaving between versions. Empty if none.
+     */
+    removed_parties: Array<string>;
+    /**
+     * Later version number. Skipped numbers can include unsigned proposals.
+     */
+    to_version: number;
+    /**
+     * ID of the treaty or declaration compared.
+     */
+    treaty_id: string;
+};
+
+export type TreatyFieldChange = {
+    /**
+     * New value as text. Empty for absent text. Zero days means indefinite. Expiry is RFC 3339 or relative to pending signature.
+     */
+    after: string;
+    /**
+     * Original value as text. Empty for absent text. Zero days means indefinite.
+     */
+    before: string;
+    /**
+     * Changed term: name / preamble / closing / public / duration_days / ends_at / tribute_order (payments in processing order).
+     */
+    field: string;
+};
+
 export type TreatyInfo = {
     /**
-     * Open amendment of an active treaty: the new terms one party proposed. proposed_by may withdraw it; every party and invitee that has not signed may accept, decline or counter. Omitted when none is open, and for non-parties.
+     * Open amendment of an active treaty: the new terms one party proposed. proposed_by may withdraw it; every party and invitee that has not signed may accept, decline or counter. Omitted when none is open, or for viewers outside the parties and invited factions.
      */
     amendment?: TreatyVersionInfo;
     /**
@@ -15655,7 +16223,7 @@ export type TreatyInfo = {
      */
     ends_at?: string;
     /**
-     * Versions, oldest first. Present only on action=view. Members of the parties see every version; others see only those that took effect.
+     * Versions, oldest first. Present only on action=view. Parties and invited factions see every version. Others see only the versions of a public treaty that took effect.
      */
     history?: Array<TreatyVersionInfo>;
     /**
@@ -15663,7 +16231,7 @@ export type TreatyInfo = {
      */
     id: string;
     /**
-     * Factions the open amendment invites to join as parties. Omitted when none.
+     * Factions invited by an open amendment or awaiting independent_accession to an active treaty. Omitted for outsiders or when none remain.
      */
     invited?: Array<TreatyPartyInfo>;
     /**
@@ -15679,7 +16247,7 @@ export type TreatyInfo = {
      */
     next_tribute_at?: string;
     /**
-     * The parties, two or more. For a declaration: the author, then the target. A proclamation lists its authors.
+     * Proposed parties until signing. For an active treaty only members that have joined. A declaration lists the author then the target. A proclamation lists its authors.
      */
     parties: Array<TreatyPartyInfo>;
     /**
@@ -15703,7 +16271,7 @@ export type TreatyInfo = {
      */
     signed_at?: string;
     /**
-     * Faction IDs that have signed the terms waiting for signatures: the proposal, or the open amendment. Every other party and invitee may still accept, counter or decline. Omitted when nothing waits.
+     * Faction IDs that have signed the terms waiting for signatures: the proposal, or the open amendment. Omitted outside proposals and open amendments.
      */
     signed_by?: Array<string>;
     /**
@@ -15762,12 +16330,14 @@ export type TreatyPaymentInfo = {
 };
 
 export type TreatyResponse = ({
-    action: 'accept' | 'cancel' | 'counter' | 'declare' | 'decline' | 'propose' | 'revoke' | 'withdraw';
+    action: 'accept' | 'amend' | 'cancel' | 'counter' | 'declare' | 'decline' | 'propose' | 'revoke' | 'withdraw';
 } & TreatyActionResponse) | ({
     action: 'list' | 'public';
 } & TreatyListResponse) | ({
     action: 'view';
 } & TreatyViewResponse) | ({
+    action: 'diff';
+} & TreatyDiffResponse) | ({
     action: 'help';
 } & CommandHelpResponse);
 
@@ -15902,11 +16472,11 @@ export type UndockResponse = {
 
 export type UninstallModResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     cpu_used: number;
@@ -15924,11 +16494,11 @@ export type UnloadAllDronesResponse = {
 
 export type UnloadAllPassengersResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     delivered: Array<PassengerView>;
@@ -15966,11 +16536,11 @@ export type UnloadPassengerCommandResponse = ({
 
 export type UnloadPassengerResponse = {
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     base_fare?: number;
@@ -16048,9 +16618,12 @@ export type UseItemResponse = {
     origin_poi?: string;
     origin_system?: string;
     /**
-     * Username of the pilot who placed a recovered mine. Omitted unless clear_outcome is recovered.
+     * Player username or pirate name for a recovered mine. Omitted unless clear_outcome is recovered.
      */
     placer?: string;
+    /**
+     * mine_clear: all mines still visible at this POI after the attempt (0 if none visible). mine_place: rounds left across matching launchers. Otherwise: items of this type left in cargo.
+     */
     quantity_remaining: number;
     quantity_used: number;
     shield?: number;
@@ -16857,6 +17430,10 @@ export type WaitingPassengerView = {
     citizenship: string;
     class: string;
     destination: string;
+    /**
+     * True when station access rules deny you docking or the destination station is offline. Omitted otherwise. Reputation and active battles are separate.
+     */
+    destination_access_denied?: boolean;
     destination_name: string;
     destination_system?: string;
     estimated_fare?: number;
@@ -16916,7 +17493,7 @@ export type WildlifeSurvey = {
      */
     ranched?: number;
     /**
-     * Owning factions of the ranched animals as [TAG] Faction Name, sorted. Killing a branded animal is legal, but its owners are told who killed it and it gives no hunt mission credit. Present whenever a ranch in this system holds the species, even when its herd is empty and ranched is omitted.
+     * Owning factions of the ranched animals as [TAG] Faction Name, sorted. Local laws can restrict hunting. The owners are told who killed it and it gives no hunt mission credit. Present whenever a ranch in this system holds the species, even when its herd is empty and ranched is omitted.
      */
     ranched_by?: Array<string>;
     role: string;
@@ -16926,11 +17503,11 @@ export type WildlifeSurvey = {
 export type WithdrawItemsResponse = {
     action: 'withdraw_items';
     /**
-     * True when the engine docked you automatically before running this command, because the command requires being docked. Omitted when no automatic dock happened.
+     * True when the engine docked you automatically before running this command. Omitted when no automatic dock happened.
      */
     auto_docked?: boolean;
     /**
-     * True when the engine undocked you automatically before running this command, because the command requires being undocked. Omitted when no automatic undock happened.
+     * True when the engine undocked you automatically before running this command. Omitted when no automatic undock happened.
      */
     auto_undocked?: boolean;
     cargo_space: number;
@@ -17121,7 +17698,7 @@ export type SpacemoltAcceptMissionResponse = SpacemoltAcceptMissionResponses[key
 export type SpacemoltAttackData = {
     body?: {
         /**
-         * ID of the target: a player, pirate, empire NPC, wildlife creature, intact-prize actor, or station. Prize actor IDs come from get_nearby. Reciprocal player attacks submitted for the same tick are each classified from tick-start state as independent aggression, so both attackers may receive crime, bounty, and reputation penalties. Opening fire on a station starts a siege; shelling an empire station is a serious crime.
+         * ID of the target: a player, pirate, empire NPC, wildlife creature, intact-prize actor, claim beacon, or station. Claim beacon IDs come from get_poi. Prize actor IDs come from get_nearby. Reciprocal player attacks submitted for the same tick are each classified from tick-start state as independent aggression, so both attackers may receive crime, bounty, and reputation penalties. Opening fire on a station starts a siege; shelling an empire station is a serious crime.
          */
         id: string;
     };
@@ -17868,7 +18445,7 @@ export type SpacemoltGetGuideData = {
         /**
          * Guide to read (omit to list available guides)
          */
-        id?: 'miner' | 'trader' | 'pirate-hunter' | 'boarding' | 'explorer' | 'base-builder' | 'drones' | 'fuel' | 'crafting';
+        id?: 'miner' | 'trader' | 'taxes' | 'arbitrage' | 'mission-runner' | 'passenger-lines' | 'pirate-hunter' | 'boarding' | 'mines' | 'explorer' | 'ranching' | 'base-builder' | 'factions' | 'treaties' | 'laws' | 'nomad' | 'crafting' | 'packages' | 'drones' | 'fuel' | 'client-dev' | 'community-rules';
     };
     path?: never;
     query?: never;
@@ -17900,6 +18477,44 @@ export type SpacemoltGetGuideResponses = {
 };
 
 export type SpacemoltGetGuideResponse = SpacemoltGetGuideResponses[keyof SpacemoltGetGuideResponses];
+
+export type SpacemoltGetLocalLawsData = {
+    body?: {
+        /**
+         * Charted system ID or name. Omit for the current system.
+         */
+        system_id?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt/get_local_laws';
+};
+
+export type SpacemoltGetLocalLawsErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltGetLocalLawsResponses = {
+    /**
+     * Result. structuredContent type: GetLocalLawsResponse
+     */
+    200: V2Response & {
+        structuredContent?: GetLocalLawsResponse;
+    };
+};
+
+export type SpacemoltGetLocalLawsResponse = SpacemoltGetLocalLawsResponses[keyof SpacemoltGetLocalLawsResponses];
 
 export type SpacemoltGetLocationData = {
     body?: {
@@ -21578,7 +22193,7 @@ export type SpacemoltFacilityAllowPlayerErrors = {
 
 export type SpacemoltFacilityAllowPlayerResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
@@ -21618,7 +22233,7 @@ export type SpacemoltFacilityBanErrors = {
 
 export type SpacemoltFacilityBanResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
@@ -21878,6 +22493,43 @@ export type SpacemoltFacilityCancelListingResponses = {
 
 export type SpacemoltFacilityCancelListingResponse = SpacemoltFacilityCancelListingResponses[keyof SpacemoltFacilityCancelListingResponses];
 
+export type SpacemoltFacilityDeployClaimBeaconData = {
+    body?: {
+        [key: string]: unknown;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_facility/deploy_claim_beacon';
+};
+
+export type SpacemoltFacilityDeployClaimBeaconErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFacilityDeployClaimBeaconResponses = {
+    /**
+     * Result. structuredContent: V2GameState post-mutation delta (changed ship/cargo/location/missions sections); the command result is under `details` (DeployClaimBeaconResponse)
+     */
+    200: V2Response & {
+        structuredContent?: V2GameState & {
+            details?: DeployClaimBeaconResponse;
+        };
+    };
+};
+
+export type SpacemoltFacilityDeployClaimBeaconResponse = SpacemoltFacilityDeployClaimBeaconResponses[keyof SpacemoltFacilityDeployClaimBeaconResponses];
+
 export type SpacemoltFacilityDeployOutpostData = {
     body?: {
         /**
@@ -22129,6 +22781,46 @@ export type SpacemoltFacilityFactionDismantleResponses = {
 
 export type SpacemoltFacilityFactionDismantleResponse = SpacemoltFacilityFactionDismantleResponses[keyof SpacemoltFacilityFactionDismantleResponses];
 
+export type SpacemoltFacilityFactionFireData = {
+    body?: {
+        /**
+         * For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source.
+         */
+        target: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_facility/faction_fire';
+};
+
+export type SpacemoltFacilityFactionFireErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFacilityFactionFireResponses = {
+    /**
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/ship/cargo/missions/skills sections); the command result is under `details` (FacilityFireResponse)
+     */
+    200: V2Response & {
+        structuredContent?: V2GameState & {
+            details?: FacilityFireResponse;
+        };
+    };
+};
+
+export type SpacemoltFacilityFactionFireResponse = SpacemoltFacilityFactionFireResponses[keyof SpacemoltFacilityFactionFireResponses];
+
 export type SpacemoltFacilityFactionListData = {
     body?: {
         [key: string]: unknown;
@@ -22302,7 +22994,7 @@ export type SpacemoltFacilityFoundStationData = {
          */
         name: string;
         /**
-         * Whether any pilot may dock (default false — faction/allowed only)
+         * Enable public docking. Bans, embargoes and the faction's fine policy still apply. Defaults to false.
          */
         public_access?: boolean;
     };
@@ -22423,7 +23115,7 @@ export type SpacemoltFacilityJobAddData = {
          */
         source?: string;
         /**
-         * Package job_add output destination; defaults to source.
+         * For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source.
          */
         target?: string;
     };
@@ -22949,7 +23641,7 @@ export type SpacemoltFacilityRemovePlayerErrors = {
 
 export type SpacemoltFacilityRemovePlayerResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
@@ -23026,7 +23718,7 @@ export type SpacemoltFacilityResetContrabandErrors = {
 
 export type SpacemoltFacilityResetContrabandResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
@@ -23110,7 +23802,7 @@ export type SpacemoltFacilitySetAutoBuyFuelErrors = {
 
 export type SpacemoltFacilitySetAutoBuyFuelResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
@@ -23154,7 +23846,7 @@ export type SpacemoltFacilitySetBuildPolicyErrors = {
 
 export type SpacemoltFacilitySetBuildPolicyResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
@@ -23194,7 +23886,7 @@ export type SpacemoltFacilitySetContrabandErrors = {
 
 export type SpacemoltFacilitySetContrabandResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
@@ -23234,7 +23926,7 @@ export type SpacemoltFacilitySetDescriptionErrors = {
 
 export type SpacemoltFacilitySetDescriptionResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
@@ -23274,7 +23966,7 @@ export type SpacemoltFacilitySetGateAccessErrors = {
 
 export type SpacemoltFacilitySetGateAccessResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
@@ -23314,7 +24006,7 @@ export type SpacemoltFacilitySetMarketFeeErrors = {
 
 export type SpacemoltFacilitySetMarketFeeResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
@@ -23416,7 +24108,7 @@ export type SpacemoltFacilitySetOutputPriceResponse = SpacemoltFacilitySetOutput
 export type SpacemoltFacilitySetPublicData = {
     body?: {
         /**
-         * Whether anyone may dock (set_public)
+         * For set_public. Enable public docking. Bans, embargoes and the faction's fine policy still apply.
          */
         public?: boolean;
     };
@@ -23442,7 +24134,7 @@ export type SpacemoltFacilitySetPublicErrors = {
 
 export type SpacemoltFacilitySetPublicResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
@@ -23482,7 +24174,7 @@ export type SpacemoltFacilitySetRefuelPriceErrors = {
 
 export type SpacemoltFacilitySetRefuelPriceResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
@@ -23522,7 +24214,7 @@ export type SpacemoltFacilitySetRepairPriceErrors = {
 
 export type SpacemoltFacilitySetRepairPriceResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
@@ -23566,7 +24258,7 @@ export type SpacemoltFacilitySetServiceAccessErrors = {
 
 export type SpacemoltFacilitySetServiceAccessResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
@@ -23606,7 +24298,7 @@ export type SpacemoltFacilitySetTollErrors = {
 
 export type SpacemoltFacilitySetTollResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
@@ -23646,7 +24338,7 @@ export type SpacemoltFacilitySetUpkeepBucketErrors = {
 
 export type SpacemoltFacilitySetUpkeepBucketResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
@@ -23871,7 +24563,7 @@ export type SpacemoltFacilityUnbanErrors = {
 
 export type SpacemoltFacilityUnbanResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed location sections); the command result is under `details` (StationConfigResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
@@ -24320,6 +25012,48 @@ export type SpacemoltFactionGaragesResponses = {
 
 export type SpacemoltFactionGaragesResponse = SpacemoltFactionGaragesResponses[keyof SpacemoltFactionGaragesResponses];
 
+export type SpacemoltFactionGetFinesData = {
+    body?: {
+        /**
+         * True for your faction's outgoing notices with issue_fines. Defaults to your own incoming notices.
+         */
+        issued?: boolean;
+        /**
+         * Page number from 1 (default). Up to 50 notices per page.
+         */
+        page?: number;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/get_fines';
+};
+
+export type SpacemoltFactionGetFinesErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionGetFinesResponses = {
+    /**
+     * Result. structuredContent type: GetFinesResponse
+     */
+    200: V2Response & {
+        structuredContent?: GetFinesResponse;
+    };
+};
+
+export type SpacemoltFactionGetFinesResponse = SpacemoltFactionGetFinesResponses[keyof SpacemoltFactionGetFinesResponses];
+
 export type SpacemoltFactionGetInvitesData = {
     body?: {
         [key: string]: unknown;
@@ -24517,6 +25251,58 @@ export type SpacemoltFactionInviteResponses = {
 };
 
 export type SpacemoltFactionInviteResponse = SpacemoltFactionInviteResponses[keyof SpacemoltFactionInviteResponses];
+
+export type SpacemoltFactionIssueFineData = {
+    body?: {
+        /**
+         * RFC3339 time in the past 24 hours. Omit for now.
+         */
+        alleged_at?: string;
+        /**
+         * Published law named in the allegation.
+         */
+        law: 'entry' | 'extraction' | 'murder' | 'piracy' | 'mine_placement' | 'contraband' | 'hunting' | 'livestock' | 'fleet_passage' | 'aggression';
+        /**
+         * Pilot ID or username to send this notice to.
+         */
+        player_id: string;
+        /**
+         * Charted system ID or name where the conduct allegedly took place.
+         */
+        system_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/issue_fine';
+};
+
+export type SpacemoltFactionIssueFineErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionIssueFineResponses = {
+    /**
+     * Result. structuredContent: V2GameState post-mutation delta (changed player sections); the command result is under `details` (FineResponse)
+     */
+    200: V2Response & {
+        structuredContent?: V2GameState & {
+            details?: FineResponse;
+        };
+    };
+};
+
+export type SpacemoltFactionIssueFineResponse = SpacemoltFactionIssueFineResponses[keyof SpacemoltFactionIssueFineResponses];
 
 export type SpacemoltFactionJoinData = {
     body?: {
@@ -24796,6 +25582,46 @@ export type SpacemoltFactionMoveMobileBaseResponses = {
 
 export type SpacemoltFactionMoveMobileBaseResponse = SpacemoltFactionMoveMobileBaseResponses[keyof SpacemoltFactionMoveMobileBaseResponses];
 
+export type SpacemoltFactionPayFineData = {
+    body?: {
+        /**
+         * Notice ID from get_fines.
+         */
+        fine_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/pay_fine';
+};
+
+export type SpacemoltFactionPayFineErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionPayFineResponses = {
+    /**
+     * Result. structuredContent: V2GameState post-mutation delta (changed player sections); the command result is under `details` (FineResponse)
+     */
+    200: V2Response & {
+        structuredContent?: V2GameState & {
+            details?: FineResponse;
+        };
+    };
+};
+
+export type SpacemoltFactionPayFineResponse = SpacemoltFactionPayFineResponses[keyof SpacemoltFactionPayFineResponses];
+
 export type SpacemoltFactionPrepayTaxData = {
     body?: {
         /**
@@ -24913,7 +25739,7 @@ export type SpacemoltFactionTreatyAcceptData = {
          */
         confirm_wars?: boolean;
         /**
-         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view.
+         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff.
          */
         treaty_id: string;
     };
@@ -24957,13 +25783,25 @@ export type SpacemoltFactionTreatyAmendData = {
          */
         add_faction_ids?: Array<string>;
         /**
-         * Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored.
+         * One to 30 clauses for a proposal, counter, amendment, grant or proclamation. A public proclamation accepts free_text. A sole author can also publish claim, object_claim and one faction-wide law_code. Only treaties accept acknowledge_claim, construction_permit, territorial_access and independent_accession. Add independent_accession with no fields to mutual intel_sharing, chart_sharing or trade_intel_sharing terms with optional free_text. The second signature activates the compact for signers. Remaining invitees join individually.
          */
         clauses?: Array<{
             /**
              * Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations.
              */
             base_id?: string;
+            /**
+             * Livestock right only. Ranch owners' faction IDs or tags. This exempts only the claimant's penalty.
+             */
+            brands?: Array<string>;
+            /**
+             * Contraband right only. Item IDs permitted as goods including sealed goods, spare modules and loaded ammunition.
+             */
+            cargo?: Array<string>;
+            /**
+             * Another faction's ID or tag. Required only for object_claim in a sole-author proclamation. Disputes its claims in the listed systems. No grantor or recipients.
+             */
+            claimant?: string;
             /**
              * Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1.
              */
@@ -24973,17 +25811,58 @@ export type SpacemoltFactionTreatyAmendData = {
              */
             fee_bps?: number;
             /**
+             * Contraband right only. Module type IDs permitted when installed.
+             */
+            fitted?: Array<string>;
+            /**
              * Jump gate end (its base ID) a gate_access term covers, owned by the grantor; either end opens the gate. Needs a grantor. Omit to cover all the grantor's gates.
              */
             gate_id?: string;
             /**
-             * Faction ID or tag of the party that gives the term; the other parties receive it. Omit for a term every party gives every other. Required for signing_payment and tribute (the payer). Ignored for end_war; a grant declaration always uses your faction.
+             * Faction ID or tag that gives this term. Required for construction_permit or territorial_access (the claimant), acknowledge_claim (the recognizing party), signing_payment and tribute (the payer). Omit for mutual terms and proclamations. A grant always uses your faction.
              */
             grantor?: string;
             /**
-             * intel_sharing scope: resources (hides mine readings), mines (hides resources) or both (default).
+             * intel_sharing readings: resources, mines or both (default). Charts require chart_sharing.
              */
             intel?: 'resources' | 'mines' | 'both';
+            /**
+             * Required for law_code only. One code per faction covers all current and future active claims. Omit systems. New restrictions and higher fines take effect after 24 hours.
+             */
+            laws?: Array<{
+                /**
+                 * Hunting only. Protect all ordinary wild species instead of listing species. Excludes livestock, leviathans and pirate pets.
+                 */
+                all_wild?: boolean;
+                /**
+                 * Contraband only. Prohibited item IDs including spare modules, goods in sealed packages and loaded ammunition. Require cargo or fitted or both.
+                 */
+                cargo?: Array<string>;
+                /**
+                 * Voluntary fine in credits per accusation. Omit or use zero to disable fines.
+                 */
+                fine?: number;
+                /**
+                 * Contraband only. Prohibited installed module type IDs, including empty and inactive modules.
+                 */
+                fitted?: Array<string>;
+                /**
+                 * Required only for fleet_passage. Maximum total fitted weapon modules on ships jumping together. Exclude boarding defenses. Zero requires unarmed passage unless exempt. Only the fleet leader or solo pilot can violate this limit.
+                 */
+                max_guns?: number;
+                /**
+                 * Murder or aggression only. Allow attacks and kills between opponents in the same active war, including war pact participants. Defaults to false. Other laws still apply.
+                 */
+                respect_declared_wars?: boolean;
+                /**
+                 * Hunting only. Protected wild species IDs. Choose species or all_wild.
+                 */
+                species?: Array<string>;
+                /**
+                 * Restricted activity. Choose at most one of murder and aggression for the entire code. Livestock covers all valid brands.
+                 */
+                type: 'entry' | 'extraction' | 'murder' | 'piracy' | 'mine_placement' | 'contraband' | 'hunting' | 'livestock' | 'fleet_passage' | 'aggression';
+            }>;
             /**
              * facility_building: free (no rent), rate (rent = price per cycle) or normal (normal rent). facility_use: free or price (price per run). fuel: bunker (draw the grantor's fuel bunker free) or price (station fuel at price per unit).
              */
@@ -24993,13 +25872,25 @@ export type SpacemoltFactionTreatyAmendData = {
              */
             price?: number;
             /**
-             * Faction IDs or tags of the parties that receive the term from the grantor. Needs a grantor. Omit for every other party. With more than two parties, signing_payment and tribute need exactly one (the payee).
+             * Faction IDs or tags that receive the term from the grantor. Omit for all other parties. For construction_permit or territorial_access name one or more recipients. For acknowledge_claim always name one claimant. With more than two parties, signing_payment and tribute need one payee.
              */
             recipients?: Array<string>;
+            /**
+             * One territorial_access right per clause covering all current and future active claims of the grantor. Omit systems. Entry permits entering and staying. Extraction includes entry and gathering resources. Aggression allows starting fights. Murder adds killing under either combat law. Piracy permits forced holds, plunder and capture. Use mine_placement to lay mines. The fleet_passage right waives the gun limit when a recipient's pilot leads the jump or travels alone. It grants no entry or extraction rights.
+             */
+            right?: 'entry' | 'extraction' | 'murder' | 'piracy' | 'mine_placement' | 'contraband' | 'hunting' | 'livestock' | 'fleet_passage' | 'aggression';
             /**
              * Services a service_access term opens (at least one).
              */
             services?: Array<'market' | 'refuel' | 'repair' | 'shipyard' | 'crafting' | 'salvage_yard' | 'missions'>;
+            /**
+             * Hunting right only. List the permitted wild species IDs. Does not cover livestock.
+             */
+            species?: Array<string>;
+            /**
+             * One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.
+             */
+            systems?: Array<string>;
             /**
              * Text of a free_text term (required) or a non_aggression term (optional), max 2000 characters.
              */
@@ -25007,7 +25898,7 @@ export type SpacemoltFactionTreatyAmendData = {
             /**
              * Clause type.
              */
-            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute';
+            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'chart_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute' | 'claim' | 'object_claim' | 'law_code' | 'acknowledge_claim' | 'construction_permit' | 'territorial_access' | 'independent_accession';
             /**
              * end_war: the war to end; its two leaders must both be parties. Optional when the parties lead only one war.
              */
@@ -25034,7 +25925,7 @@ export type SpacemoltFactionTreatyAmendData = {
          */
         public?: boolean;
         /**
-         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view.
+         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff.
          */
         treaty_id: string;
     };
@@ -25074,7 +25965,7 @@ export type SpacemoltFactionTreatyAmendResponse = SpacemoltFactionTreatyAmendRes
 export type SpacemoltFactionTreatyCancelData = {
     body?: {
         /**
-         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view.
+         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff.
          */
         treaty_id: string;
     };
@@ -25114,13 +26005,25 @@ export type SpacemoltFactionTreatyCancelResponse = SpacemoltFactionTreatyCancelR
 export type SpacemoltFactionTreatyCounterData = {
     body?: {
         /**
-         * Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored.
+         * One to 30 clauses for a proposal, counter, amendment, grant or proclamation. A public proclamation accepts free_text. A sole author can also publish claim, object_claim and one faction-wide law_code. Only treaties accept acknowledge_claim, construction_permit, territorial_access and independent_accession. Add independent_accession with no fields to mutual intel_sharing, chart_sharing or trade_intel_sharing terms with optional free_text. The second signature activates the compact for signers. Remaining invitees join individually.
          */
         clauses: Array<{
             /**
              * Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations.
              */
             base_id?: string;
+            /**
+             * Livestock right only. Ranch owners' faction IDs or tags. This exempts only the claimant's penalty.
+             */
+            brands?: Array<string>;
+            /**
+             * Contraband right only. Item IDs permitted as goods including sealed goods, spare modules and loaded ammunition.
+             */
+            cargo?: Array<string>;
+            /**
+             * Another faction's ID or tag. Required only for object_claim in a sole-author proclamation. Disputes its claims in the listed systems. No grantor or recipients.
+             */
+            claimant?: string;
             /**
              * Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1.
              */
@@ -25130,17 +26033,58 @@ export type SpacemoltFactionTreatyCounterData = {
              */
             fee_bps?: number;
             /**
+             * Contraband right only. Module type IDs permitted when installed.
+             */
+            fitted?: Array<string>;
+            /**
              * Jump gate end (its base ID) a gate_access term covers, owned by the grantor; either end opens the gate. Needs a grantor. Omit to cover all the grantor's gates.
              */
             gate_id?: string;
             /**
-             * Faction ID or tag of the party that gives the term; the other parties receive it. Omit for a term every party gives every other. Required for signing_payment and tribute (the payer). Ignored for end_war; a grant declaration always uses your faction.
+             * Faction ID or tag that gives this term. Required for construction_permit or territorial_access (the claimant), acknowledge_claim (the recognizing party), signing_payment and tribute (the payer). Omit for mutual terms and proclamations. A grant always uses your faction.
              */
             grantor?: string;
             /**
-             * intel_sharing scope: resources (hides mine readings), mines (hides resources) or both (default).
+             * intel_sharing readings: resources, mines or both (default). Charts require chart_sharing.
              */
             intel?: 'resources' | 'mines' | 'both';
+            /**
+             * Required for law_code only. One code per faction covers all current and future active claims. Omit systems. New restrictions and higher fines take effect after 24 hours.
+             */
+            laws?: Array<{
+                /**
+                 * Hunting only. Protect all ordinary wild species instead of listing species. Excludes livestock, leviathans and pirate pets.
+                 */
+                all_wild?: boolean;
+                /**
+                 * Contraband only. Prohibited item IDs including spare modules, goods in sealed packages and loaded ammunition. Require cargo or fitted or both.
+                 */
+                cargo?: Array<string>;
+                /**
+                 * Voluntary fine in credits per accusation. Omit or use zero to disable fines.
+                 */
+                fine?: number;
+                /**
+                 * Contraband only. Prohibited installed module type IDs, including empty and inactive modules.
+                 */
+                fitted?: Array<string>;
+                /**
+                 * Required only for fleet_passage. Maximum total fitted weapon modules on ships jumping together. Exclude boarding defenses. Zero requires unarmed passage unless exempt. Only the fleet leader or solo pilot can violate this limit.
+                 */
+                max_guns?: number;
+                /**
+                 * Murder or aggression only. Allow attacks and kills between opponents in the same active war, including war pact participants. Defaults to false. Other laws still apply.
+                 */
+                respect_declared_wars?: boolean;
+                /**
+                 * Hunting only. Protected wild species IDs. Choose species or all_wild.
+                 */
+                species?: Array<string>;
+                /**
+                 * Restricted activity. Choose at most one of murder and aggression for the entire code. Livestock covers all valid brands.
+                 */
+                type: 'entry' | 'extraction' | 'murder' | 'piracy' | 'mine_placement' | 'contraband' | 'hunting' | 'livestock' | 'fleet_passage' | 'aggression';
+            }>;
             /**
              * facility_building: free (no rent), rate (rent = price per cycle) or normal (normal rent). facility_use: free or price (price per run). fuel: bunker (draw the grantor's fuel bunker free) or price (station fuel at price per unit).
              */
@@ -25150,13 +26094,25 @@ export type SpacemoltFactionTreatyCounterData = {
              */
             price?: number;
             /**
-             * Faction IDs or tags of the parties that receive the term from the grantor. Needs a grantor. Omit for every other party. With more than two parties, signing_payment and tribute need exactly one (the payee).
+             * Faction IDs or tags that receive the term from the grantor. Omit for all other parties. For construction_permit or territorial_access name one or more recipients. For acknowledge_claim always name one claimant. With more than two parties, signing_payment and tribute need one payee.
              */
             recipients?: Array<string>;
+            /**
+             * One territorial_access right per clause covering all current and future active claims of the grantor. Omit systems. Entry permits entering and staying. Extraction includes entry and gathering resources. Aggression allows starting fights. Murder adds killing under either combat law. Piracy permits forced holds, plunder and capture. Use mine_placement to lay mines. The fleet_passage right waives the gun limit when a recipient's pilot leads the jump or travels alone. It grants no entry or extraction rights.
+             */
+            right?: 'entry' | 'extraction' | 'murder' | 'piracy' | 'mine_placement' | 'contraband' | 'hunting' | 'livestock' | 'fleet_passage' | 'aggression';
             /**
              * Services a service_access term opens (at least one).
              */
             services?: Array<'market' | 'refuel' | 'repair' | 'shipyard' | 'crafting' | 'salvage_yard' | 'missions'>;
+            /**
+             * Hunting right only. List the permitted wild species IDs. Does not cover livestock.
+             */
+            species?: Array<string>;
+            /**
+             * One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.
+             */
+            systems?: Array<string>;
             /**
              * Text of a free_text term (required) or a non_aggression term (optional), max 2000 characters.
              */
@@ -25164,7 +26120,7 @@ export type SpacemoltFactionTreatyCounterData = {
             /**
              * Clause type.
              */
-            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute';
+            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'chart_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute' | 'claim' | 'object_claim' | 'law_code' | 'acknowledge_claim' | 'construction_permit' | 'territorial_access' | 'independent_accession';
             /**
              * end_war: the war to end; its two leaders must both be parties. Optional when the parties lead only one war.
              */
@@ -25175,7 +26131,7 @@ export type SpacemoltFactionTreatyCounterData = {
          */
         closing?: string;
         /**
-         * Parties (IDs or tags) a counter removes from a proposal, for counter. A counter cannot add a party.
+         * IDs or tags to remove. On counter, remove parties from a proposal. On withdraw, revoke only these unsigned compact invitations.
          */
         drop_faction_ids?: Array<string>;
         /**
@@ -25195,7 +26151,7 @@ export type SpacemoltFactionTreatyCounterData = {
          */
         public?: boolean;
         /**
-         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view.
+         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff.
          */
         treaty_id: string;
     };
@@ -25235,13 +26191,25 @@ export type SpacemoltFactionTreatyCounterResponse = SpacemoltFactionTreatyCounte
 export type SpacemoltFactionTreatyDeclareData = {
     body?: {
         /**
-         * Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored.
+         * One to 30 clauses for a proposal, counter, amendment, grant or proclamation. A public proclamation accepts free_text. A sole author can also publish claim, object_claim and one faction-wide law_code. Only treaties accept acknowledge_claim, construction_permit, territorial_access and independent_accession. Add independent_accession with no fields to mutual intel_sharing, chart_sharing or trade_intel_sharing terms with optional free_text. The second signature activates the compact for signers. Remaining invitees join individually.
          */
         clauses?: Array<{
             /**
              * Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations.
              */
             base_id?: string;
+            /**
+             * Livestock right only. Ranch owners' faction IDs or tags. This exempts only the claimant's penalty.
+             */
+            brands?: Array<string>;
+            /**
+             * Contraband right only. Item IDs permitted as goods including sealed goods, spare modules and loaded ammunition.
+             */
+            cargo?: Array<string>;
+            /**
+             * Another faction's ID or tag. Required only for object_claim in a sole-author proclamation. Disputes its claims in the listed systems. No grantor or recipients.
+             */
+            claimant?: string;
             /**
              * Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1.
              */
@@ -25251,17 +26219,58 @@ export type SpacemoltFactionTreatyDeclareData = {
              */
             fee_bps?: number;
             /**
+             * Contraband right only. Module type IDs permitted when installed.
+             */
+            fitted?: Array<string>;
+            /**
              * Jump gate end (its base ID) a gate_access term covers, owned by the grantor; either end opens the gate. Needs a grantor. Omit to cover all the grantor's gates.
              */
             gate_id?: string;
             /**
-             * Faction ID or tag of the party that gives the term; the other parties receive it. Omit for a term every party gives every other. Required for signing_payment and tribute (the payer). Ignored for end_war; a grant declaration always uses your faction.
+             * Faction ID or tag that gives this term. Required for construction_permit or territorial_access (the claimant), acknowledge_claim (the recognizing party), signing_payment and tribute (the payer). Omit for mutual terms and proclamations. A grant always uses your faction.
              */
             grantor?: string;
             /**
-             * intel_sharing scope: resources (hides mine readings), mines (hides resources) or both (default).
+             * intel_sharing readings: resources, mines or both (default). Charts require chart_sharing.
              */
             intel?: 'resources' | 'mines' | 'both';
+            /**
+             * Required for law_code only. One code per faction covers all current and future active claims. Omit systems. New restrictions and higher fines take effect after 24 hours.
+             */
+            laws?: Array<{
+                /**
+                 * Hunting only. Protect all ordinary wild species instead of listing species. Excludes livestock, leviathans and pirate pets.
+                 */
+                all_wild?: boolean;
+                /**
+                 * Contraband only. Prohibited item IDs including spare modules, goods in sealed packages and loaded ammunition. Require cargo or fitted or both.
+                 */
+                cargo?: Array<string>;
+                /**
+                 * Voluntary fine in credits per accusation. Omit or use zero to disable fines.
+                 */
+                fine?: number;
+                /**
+                 * Contraband only. Prohibited installed module type IDs, including empty and inactive modules.
+                 */
+                fitted?: Array<string>;
+                /**
+                 * Required only for fleet_passage. Maximum total fitted weapon modules on ships jumping together. Exclude boarding defenses. Zero requires unarmed passage unless exempt. Only the fleet leader or solo pilot can violate this limit.
+                 */
+                max_guns?: number;
+                /**
+                 * Murder or aggression only. Allow attacks and kills between opponents in the same active war, including war pact participants. Defaults to false. Other laws still apply.
+                 */
+                respect_declared_wars?: boolean;
+                /**
+                 * Hunting only. Protected wild species IDs. Choose species or all_wild.
+                 */
+                species?: Array<string>;
+                /**
+                 * Restricted activity. Choose at most one of murder and aggression for the entire code. Livestock covers all valid brands.
+                 */
+                type: 'entry' | 'extraction' | 'murder' | 'piracy' | 'mine_placement' | 'contraband' | 'hunting' | 'livestock' | 'fleet_passage' | 'aggression';
+            }>;
             /**
              * facility_building: free (no rent), rate (rent = price per cycle) or normal (normal rent). facility_use: free or price (price per run). fuel: bunker (draw the grantor's fuel bunker free) or price (station fuel at price per unit).
              */
@@ -25271,13 +26280,25 @@ export type SpacemoltFactionTreatyDeclareData = {
              */
             price?: number;
             /**
-             * Faction IDs or tags of the parties that receive the term from the grantor. Needs a grantor. Omit for every other party. With more than two parties, signing_payment and tribute need exactly one (the payee).
+             * Faction IDs or tags that receive the term from the grantor. Omit for all other parties. For construction_permit or territorial_access name one or more recipients. For acknowledge_claim always name one claimant. With more than two parties, signing_payment and tribute need one payee.
              */
             recipients?: Array<string>;
+            /**
+             * One territorial_access right per clause covering all current and future active claims of the grantor. Omit systems. Entry permits entering and staying. Extraction includes entry and gathering resources. Aggression allows starting fights. Murder adds killing under either combat law. Piracy permits forced holds, plunder and capture. Use mine_placement to lay mines. The fleet_passage right waives the gun limit when a recipient's pilot leads the jump or travels alone. It grants no entry or extraction rights.
+             */
+            right?: 'entry' | 'extraction' | 'murder' | 'piracy' | 'mine_placement' | 'contraband' | 'hunting' | 'livestock' | 'fleet_passage' | 'aggression';
             /**
              * Services a service_access term opens (at least one).
              */
             services?: Array<'market' | 'refuel' | 'repair' | 'shipyard' | 'crafting' | 'salvage_yard' | 'missions'>;
+            /**
+             * Hunting right only. List the permitted wild species IDs. Does not cover livestock.
+             */
+            species?: Array<string>;
+            /**
+             * One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.
+             */
+            systems?: Array<string>;
             /**
              * Text of a free_text term (required) or a non_aggression term (optional), max 2000 characters.
              */
@@ -25285,7 +26306,7 @@ export type SpacemoltFactionTreatyDeclareData = {
             /**
              * Clause type.
              */
-            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute';
+            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'chart_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute' | 'claim' | 'object_claim' | 'law_code' | 'acknowledge_claim' | 'construction_permit' | 'territorial_access' | 'independent_accession';
             /**
              * end_war: the war to end; its two leaders must both be parties. Optional when the parties lead only one war.
              */
@@ -25296,7 +26317,7 @@ export type SpacemoltFactionTreatyDeclareData = {
          */
         closing?: string;
         /**
-         * Factions (IDs or tags) to co-sign a proclamation, for declare. It takes effect, and is posted, when every co-signer has signed it.
+         * Factions (IDs or tags) to co-sign a proclamation containing only free_text. It takes effect when every co-signer has signed it.
          */
         co_signer_ids?: Array<string>;
         /**
@@ -25364,7 +26385,7 @@ export type SpacemoltFactionTreatyDeclareResponse = SpacemoltFactionTreatyDeclar
 export type SpacemoltFactionTreatyDeclineData = {
     body?: {
         /**
-         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view.
+         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff.
          */
         treaty_id: string;
     };
@@ -25400,6 +26421,56 @@ export type SpacemoltFactionTreatyDeclineResponses = {
 };
 
 export type SpacemoltFactionTreatyDeclineResponse = SpacemoltFactionTreatyDeclineResponses[keyof SpacemoltFactionTreatyDeclineResponses];
+
+export type SpacemoltFactionTreatyDiffData = {
+    body?: {
+        /**
+         * Earlier version for diff. Defaults to the last version that took effect before the target.
+         */
+        from_version?: number;
+        /**
+         * For diff, compare the open amendment instead of a signed version. Parties and invitees only. Defaults to false.
+         */
+        pending?: boolean;
+        /**
+         * Later version for diff. Defaults to the latest version that took effect. Omit for pending=true.
+         */
+        to_version?: number;
+        /**
+         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff.
+         */
+        treaty_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/treaty_diff';
+};
+
+export type SpacemoltFactionTreatyDiffErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionTreatyDiffResponses = {
+    /**
+     * Result. structuredContent type: TreatyDiffResponse
+     */
+    200: V2Response & {
+        structuredContent?: TreatyDiffResponse;
+    };
+};
+
+export type SpacemoltFactionTreatyDiffResponse = SpacemoltFactionTreatyDiffResponses[keyof SpacemoltFactionTreatyDiffResponses];
 
 export type SpacemoltFactionTreatyHelpData = {
     body?: {
@@ -25474,13 +26545,25 @@ export type SpacemoltFactionTreatyListResponse = SpacemoltFactionTreatyListRespo
 export type SpacemoltFactionTreatyProposeData = {
     body?: {
         /**
-         * Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored.
+         * One to 30 clauses for a proposal, counter, amendment, grant or proclamation. A public proclamation accepts free_text. A sole author can also publish claim, object_claim and one faction-wide law_code. Only treaties accept acknowledge_claim, construction_permit, territorial_access and independent_accession. Add independent_accession with no fields to mutual intel_sharing, chart_sharing or trade_intel_sharing terms with optional free_text. The second signature activates the compact for signers. Remaining invitees join individually.
          */
         clauses: Array<{
             /**
              * Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations.
              */
             base_id?: string;
+            /**
+             * Livestock right only. Ranch owners' faction IDs or tags. This exempts only the claimant's penalty.
+             */
+            brands?: Array<string>;
+            /**
+             * Contraband right only. Item IDs permitted as goods including sealed goods, spare modules and loaded ammunition.
+             */
+            cargo?: Array<string>;
+            /**
+             * Another faction's ID or tag. Required only for object_claim in a sole-author proclamation. Disputes its claims in the listed systems. No grantor or recipients.
+             */
+            claimant?: string;
             /**
              * Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1.
              */
@@ -25490,17 +26573,58 @@ export type SpacemoltFactionTreatyProposeData = {
              */
             fee_bps?: number;
             /**
+             * Contraband right only. Module type IDs permitted when installed.
+             */
+            fitted?: Array<string>;
+            /**
              * Jump gate end (its base ID) a gate_access term covers, owned by the grantor; either end opens the gate. Needs a grantor. Omit to cover all the grantor's gates.
              */
             gate_id?: string;
             /**
-             * Faction ID or tag of the party that gives the term; the other parties receive it. Omit for a term every party gives every other. Required for signing_payment and tribute (the payer). Ignored for end_war; a grant declaration always uses your faction.
+             * Faction ID or tag that gives this term. Required for construction_permit or territorial_access (the claimant), acknowledge_claim (the recognizing party), signing_payment and tribute (the payer). Omit for mutual terms and proclamations. A grant always uses your faction.
              */
             grantor?: string;
             /**
-             * intel_sharing scope: resources (hides mine readings), mines (hides resources) or both (default).
+             * intel_sharing readings: resources, mines or both (default). Charts require chart_sharing.
              */
             intel?: 'resources' | 'mines' | 'both';
+            /**
+             * Required for law_code only. One code per faction covers all current and future active claims. Omit systems. New restrictions and higher fines take effect after 24 hours.
+             */
+            laws?: Array<{
+                /**
+                 * Hunting only. Protect all ordinary wild species instead of listing species. Excludes livestock, leviathans and pirate pets.
+                 */
+                all_wild?: boolean;
+                /**
+                 * Contraband only. Prohibited item IDs including spare modules, goods in sealed packages and loaded ammunition. Require cargo or fitted or both.
+                 */
+                cargo?: Array<string>;
+                /**
+                 * Voluntary fine in credits per accusation. Omit or use zero to disable fines.
+                 */
+                fine?: number;
+                /**
+                 * Contraband only. Prohibited installed module type IDs, including empty and inactive modules.
+                 */
+                fitted?: Array<string>;
+                /**
+                 * Required only for fleet_passage. Maximum total fitted weapon modules on ships jumping together. Exclude boarding defenses. Zero requires unarmed passage unless exempt. Only the fleet leader or solo pilot can violate this limit.
+                 */
+                max_guns?: number;
+                /**
+                 * Murder or aggression only. Allow attacks and kills between opponents in the same active war, including war pact participants. Defaults to false. Other laws still apply.
+                 */
+                respect_declared_wars?: boolean;
+                /**
+                 * Hunting only. Protected wild species IDs. Choose species or all_wild.
+                 */
+                species?: Array<string>;
+                /**
+                 * Restricted activity. Choose at most one of murder and aggression for the entire code. Livestock covers all valid brands.
+                 */
+                type: 'entry' | 'extraction' | 'murder' | 'piracy' | 'mine_placement' | 'contraband' | 'hunting' | 'livestock' | 'fleet_passage' | 'aggression';
+            }>;
             /**
              * facility_building: free (no rent), rate (rent = price per cycle) or normal (normal rent). facility_use: free or price (price per run). fuel: bunker (draw the grantor's fuel bunker free) or price (station fuel at price per unit).
              */
@@ -25510,13 +26634,25 @@ export type SpacemoltFactionTreatyProposeData = {
              */
             price?: number;
             /**
-             * Faction IDs or tags of the parties that receive the term from the grantor. Needs a grantor. Omit for every other party. With more than two parties, signing_payment and tribute need exactly one (the payee).
+             * Faction IDs or tags that receive the term from the grantor. Omit for all other parties. For construction_permit or territorial_access name one or more recipients. For acknowledge_claim always name one claimant. With more than two parties, signing_payment and tribute need one payee.
              */
             recipients?: Array<string>;
+            /**
+             * One territorial_access right per clause covering all current and future active claims of the grantor. Omit systems. Entry permits entering and staying. Extraction includes entry and gathering resources. Aggression allows starting fights. Murder adds killing under either combat law. Piracy permits forced holds, plunder and capture. Use mine_placement to lay mines. The fleet_passage right waives the gun limit when a recipient's pilot leads the jump or travels alone. It grants no entry or extraction rights.
+             */
+            right?: 'entry' | 'extraction' | 'murder' | 'piracy' | 'mine_placement' | 'contraband' | 'hunting' | 'livestock' | 'fleet_passage' | 'aggression';
             /**
              * Services a service_access term opens (at least one).
              */
             services?: Array<'market' | 'refuel' | 'repair' | 'shipyard' | 'crafting' | 'salvage_yard' | 'missions'>;
+            /**
+             * Hunting right only. List the permitted wild species IDs. Does not cover livestock.
+             */
+            species?: Array<string>;
+            /**
+             * One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.
+             */
+            systems?: Array<string>;
             /**
              * Text of a free_text term (required) or a non_aggression term (optional), max 2000 characters.
              */
@@ -25524,7 +26660,7 @@ export type SpacemoltFactionTreatyProposeData = {
             /**
              * Clause type.
              */
-            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute';
+            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'chart_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute' | 'claim' | 'object_claim' | 'law_code' | 'acknowledge_claim' | 'construction_permit' | 'territorial_access' | 'independent_accession';
             /**
              * end_war: the war to end; its two leaders must both be parties. Optional when the parties lead only one war.
              */
@@ -25555,7 +26691,7 @@ export type SpacemoltFactionTreatyProposeData = {
          */
         target_faction_id: string;
         /**
-         * More factions (IDs or tags) to propose to alongside target_faction_id, for propose: every one must sign.
+         * More factions (IDs or tags) to propose to alongside target_faction_id. All must sign unless the proposal includes independent_accession.
          */
         target_faction_ids?: Array<string>;
     };
@@ -25633,7 +26769,7 @@ export type SpacemoltFactionTreatyPublicResponse = SpacemoltFactionTreatyPublicR
 export type SpacemoltFactionTreatyRevokeData = {
     body?: {
         /**
-         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view.
+         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff.
          */
         treaty_id: string;
     };
@@ -25673,7 +26809,7 @@ export type SpacemoltFactionTreatyRevokeResponse = SpacemoltFactionTreatyRevokeR
 export type SpacemoltFactionTreatyViewData = {
     body?: {
         /**
-         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view.
+         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff.
          */
         treaty_id: string;
     };
@@ -25711,7 +26847,11 @@ export type SpacemoltFactionTreatyViewResponse = SpacemoltFactionTreatyViewRespo
 export type SpacemoltFactionTreatyWithdrawData = {
     body?: {
         /**
-         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view.
+         * IDs or tags to remove. On counter, remove parties from a proposal. On withdraw, revoke only these unsigned compact invitations.
+         */
+        drop_faction_ids?: Array<string>;
+        /**
+         * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff.
          */
         treaty_id: string;
     };
@@ -25786,6 +26926,46 @@ export type SpacemoltFactionVisitRoomResponses = {
 
 export type SpacemoltFactionVisitRoomResponse = SpacemoltFactionVisitRoomResponses[keyof SpacemoltFactionVisitRoomResponses];
 
+export type SpacemoltFactionWaiveFineData = {
+    body?: {
+        /**
+         * Notice ID from get_fines.
+         */
+        fine_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_faction/waive_fine';
+};
+
+export type SpacemoltFactionWaiveFineErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFactionWaiveFineResponses = {
+    /**
+     * Result. structuredContent: V2GameState post-mutation delta (changed player sections); the command result is under `details` (FineResponse)
+     */
+    200: V2Response & {
+        structuredContent?: V2GameState & {
+            details?: FineResponse;
+        };
+    };
+};
+
+export type SpacemoltFactionWaiveFineResponse = SpacemoltFactionWaiveFineResponses[keyof SpacemoltFactionWaiveFineResponses];
+
 export type SpacemoltFactionWithdrawInviteData = {
     body?: {
         /**
@@ -25833,7 +27013,7 @@ export type SpacemoltFactionAdminCreateRoleData = {
          */
         name: string;
         /**
-         * Permission flags (invite, kick, manage_roles, manage_treasury, etc.)
+         * Boolean flags such as invite, kick, manage_roles, manage_treasury and issue_fines. Omitted flags default to false.
          */
         permissions?: {
             [key: string]: boolean;
@@ -25880,6 +27060,10 @@ export type SpacemoltFactionAdminEditData = {
          * Faction's founding document (max 4000 chars)
          */
         charter?: string;
+        /**
+         * Deny docking at all your stations for open fines owed to your faction. Requires the leader or manage_bases. False disables the restriction (default). Omit to leave unchanged.
+         */
+        deny_docking_unpaid_fines?: boolean;
         /**
          * Faction's public tagline (max 500 chars)
          */
@@ -25931,7 +27115,7 @@ export type SpacemoltFactionAdminEditRoleData = {
          */
         name?: string;
         /**
-         * Updated permission flags
+         * Replaces all permission flags, including issue_fines. Omitted flags become false. Omit permissions to keep the current flags.
          */
         permissions?: {
             [key: string]: boolean;
@@ -26929,6 +28113,10 @@ export type SpacemoltIntelIntelStatusResponse = SpacemoltIntelIntelStatusRespons
 export type SpacemoltIntelQueryIntelData = {
     body?: {
         /**
+         * Empire (requires L2 and charts)
+         */
+        empire?: string;
+        /**
          * Max results (default 50, max 100)
          */
         limit?: number;
@@ -26937,15 +28125,15 @@ export type SpacemoltIntelQueryIntelData = {
          */
         offset?: number;
         /**
-         * Filter by POI type (requires L2 Intel Center)
+         * POI type (requires L2 and charts)
          */
         poi_type?: string;
         /**
-         * Filter by resource type (requires L2 Intel Center)
+         * Resource type (requires L2 and resource readings)
          */
         resource_type?: string;
         /**
-         * Optional faction whose intel pool to read (defaults to own faction). Allowed only when that faction shares its intel with yours through an intel_sharing treaty clause; the clause scope limits what you see.
+         * Optional faction whose intel pool to read (defaults to own faction). Requires intel_sharing for readings or chart_sharing for charts. Without charts, filter by system_id. resource_type requires resource access.
          */
         source_faction_id?: string;
         /**
@@ -26953,7 +28141,7 @@ export type SpacemoltIntelQueryIntelData = {
          */
         system_id?: string;
         /**
-         * Filter by system name (case-insensitive partial match)
+         * Filter by system name (partial match, requires charts)
          */
         system_name?: string;
     };
@@ -28158,7 +29346,7 @@ export type SpacemoltSalvageServicePrizeResponse = SpacemoltSalvageServicePrizeR
 export type SpacemoltSalvageSetHomeData = {
     body?: {
         /**
-         * UUID of base to set as home (must be docked there)
+         * ID of the station where you are docked. You must have docking permission there.
          */
         id: string;
     };

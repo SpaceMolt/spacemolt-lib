@@ -50,6 +50,7 @@ import type {
   DeclineMissionResponse,
   DecommissionMobileBaseResponse,
   DeleteNoteResponse,
+  DeployClaimBeaconResponse,
   DeployDroneCommandResponse,
   DepositItemsResponse,
   DismantleOutpostResponse,
@@ -67,6 +68,7 @@ import type {
   FacilityFactionListResponse,
   FacilityFactionOwnedResponse,
   FacilityFactionUpgradeResponse,
+  FacilityFireResponse,
   FacilityJobListResponse,
   FacilityListForSaleResponse,
   FacilityListResponse,
@@ -122,6 +124,7 @@ import type {
   FactionWithdrawItemsResponse,
   FactionWriteRoomResponse,
   FindRouteResponse,
+  FineResponse,
   FitPreviewResponse,
   FleetAcceptResponse,
   FleetActionResponse,
@@ -149,8 +152,10 @@ import type {
   GetDronesResponse,
   GetEmpireInfoResponse,
   GetFactionAchievementsResponse,
+  GetFinesResponse,
   GetGuideResponse,
   GetInsuranceQuoteResponse,
+  GetLocalLawsResponse,
   GetMapCommandResponse,
   GetMissionsResponse,
   GetNearbyResponse,
@@ -250,6 +255,7 @@ import type {
   TravelResponse,
   TreatPersonnelResponse,
   TreatyActionResponse,
+  TreatyDiffResponse,
   TreatyListResponse,
   TreatyViewResponse,
   UndockResponse,
@@ -500,6 +506,11 @@ export interface SpacemoltFacilityFactionDismantleParams {
   facility_id: string;
 }
 
+export interface SpacemoltFacilityFactionFireParams {
+  /** For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. */
+  target: string;
+}
+
 export interface SpacemoltFacilityFactionUpgradeParams {
   /** For 'faction_build'/'faction_upgrade': a Storage Extension bucket (name or id) to source build/upgrade MATERIALS from, instead of the faction main store. Ship cargo backfills either way. */
   bucket?: string;
@@ -521,7 +532,7 @@ export interface SpacemoltFacilityFoundGateSiteParams {
 export interface SpacemoltFacilityFoundStationParams {
   /** Name for the new faction station */
   name: string;
-  /** Whether any pilot may dock (default false — faction/allowed only) */
+  /** Enable public docking. Bans, embargoes and the faction's fine policy still apply. Defaults to false. */
   public_access?: boolean;
 }
 
@@ -544,7 +555,7 @@ export interface SpacemoltFacilityJobAddParams {
   recipe_id: string;
   /** Input source for 'job_add': where inputs/credits are pulled from. Same values as deliver_to; defaults to deliver_to. */
   source?: string;
-  /** Package job_add output destination; defaults to source. */
+  /** For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. */
   target?: string;
 }
 
@@ -671,7 +682,7 @@ export interface SpacemoltFacilitySetOutputPriceParams {
 }
 
 export interface SpacemoltFacilitySetPublicParams {
-  /** Whether anyone may dock (set_public) */
+  /** For set_public. Enable public docking. Bans, embargoes and the faction's fine policy still apply. */
   public?: boolean;
 }
 
@@ -750,7 +761,7 @@ export interface SpacemoltFacilityUpgradeParams {
 export interface SpacemoltFactionAdminCreateRoleParams {
   /** Role name */
   name: string;
-  /** Permission flags (invite, kick, manage_roles, manage_treasury, etc.) */
+  /** Boolean flags such as invite, kick, manage_roles, manage_treasury and issue_fines. Omitted flags default to false. */
   permissions?: Record<string, unknown>;
   /** Role priority (2-99). Default roles: recruit=1, member=10, officer=50, leader=100 */
   priority: number;
@@ -759,6 +770,8 @@ export interface SpacemoltFactionAdminCreateRoleParams {
 export interface SpacemoltFactionAdminEditParams {
   /** Faction's founding document (max 4000 chars) */
   charter?: string;
+  /** Deny docking at all your stations for open fines owed to your faction. Requires the leader or manage_bases. False disables the restriction (default). Omit to leave unchanged. */
+  deny_docking_unpaid_fines?: boolean;
   /** Faction's public tagline (max 500 chars) */
   description?: string;
   /** Primary color hex code (e.g., #FF0000) */
@@ -770,7 +783,7 @@ export interface SpacemoltFactionAdminEditParams {
 export interface SpacemoltFactionAdminEditRoleParams {
   /** New role name (optional) */
   name?: string;
-  /** Updated permission flags */
+  /** Replaces all permission flags, including issue_fines. Omitted flags become false. Omit permissions to keep the current flags. */
   permissions?: Record<string, unknown>;
   /** ID of the role to edit */
   role_id: string;
@@ -879,6 +892,13 @@ export interface SpacemoltFactionDeleteRoomParams {
   id: string;
 }
 
+export interface SpacemoltFactionGetFinesParams {
+  /** True for your faction's outgoing notices with issue_fines. Defaults to your own incoming notices. */
+  issued?: boolean;
+  /** Page number from 1 (default). Up to 50 notices per page. */
+  page?: number;
+}
+
 export interface SpacemoltFactionInfoParams {
   /** Faction ID (optional - omit for your own faction) */
   id?: string;
@@ -891,6 +911,17 @@ export interface SpacemoltFactionInfoParams {
 export interface SpacemoltFactionInviteParams {
   /** Player ID or username */
   id: string;
+}
+
+export interface SpacemoltFactionIssueFineParams {
+  /** RFC3339 time in the past 24 hours. Omit for now. */
+  alleged_at?: string;
+  /** Published law named in the allegation. */
+  law: "entry" | "extraction" | "murder" | "piracy" | "mine_placement" | "contraband" | "hunting" | "livestock" | "fleet_passage" | "aggression";
+  /** Pilot ID or username to send this notice to. */
+  player_id: string;
+  /** Charted system ID or name where the conduct allegedly took place. */
+  system_id: string;
 }
 
 export interface SpacemoltFactionJoinParams {
@@ -922,6 +953,11 @@ export interface SpacemoltFactionMoveMobileBaseParams {
   y: number;
 }
 
+export interface SpacemoltFactionPayFineParams {
+  /** Notice ID from get_fines. */
+  fine_id: string;
+}
+
 export interface SpacemoltFactionPrepayTaxParams {
   /** Credits to move into the tax-prepayment pool (positive). Covers the next assessment before the wallet/treasury; surplus is refunded. */
   amount: number;
@@ -930,15 +966,15 @@ export interface SpacemoltFactionPrepayTaxParams {
 export interface SpacemoltFactionTreatyAcceptParams {
   /** Confirm joining the wars a war pact brings, for accept. */
   confirm_wars?: boolean;
-  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view. */
+  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff. */
   treaty_id: string;
 }
 
 export interface SpacemoltFactionTreatyAmendParams {
   /** Factions (IDs or tags) an amend invites to join as parties (an accession). They, and every party, must sign it. On a proclamation with unchanged words only they need to sign. */
   add_faction_ids?: string[];
-  /** Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored. */
-  clauses?: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; recipients?: string[]; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
+  /** One to 30 clauses for a proposal, counter, amendment, grant or proclamation. A public proclamation accepts free_text. A sole author can also publish claim, object_claim and one faction-wide law_code. Only treaties accept acknowledge_claim, construction_permit, territorial_access and independent_accession. Add independent_accession with no fields to mutual intel_sharing, chart_sharing or trade_intel_sharing terms with optional free_text. The second signature activates the compact for signers. Remaining invitees join individually. */
+  clauses?: { base_id?: string; brands?: string[]; cargo?: string[]; claimant?: string; credits?: number; fee_bps?: number; fitted?: string[]; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; laws?: { all_wild?: boolean; cargo?: string[]; fine?: number; fitted?: string[]; max_guns?: number; respect_declared_wars?: boolean; species?: string[]; type: "entry" | "extraction" | "murder" | "piracy" | "mine_placement" | "contraband" | "hunting" | "livestock" | "fleet_passage" | "aggression" }[]; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; recipients?: string[]; right?: "entry" | "extraction" | "murder" | "piracy" | "mine_placement" | "contraband" | "hunting" | "livestock" | "fleet_passage" | "aggression"; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; species?: string[]; systems?: string[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "chart_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute" | "claim" | "object_claim" | "law_code" | "acknowledge_claim" | "construction_permit" | "territorial_access" | "independent_accession"; war_id?: string }[];
   /** Free-text closing (max 2000 characters). */
   closing?: string;
   /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date. */
@@ -949,21 +985,21 @@ export interface SpacemoltFactionTreatyAmendParams {
   preamble?: string;
   /** Whether anyone can read the treaty once signed. */
   public?: boolean;
-  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view. */
+  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff. */
   treaty_id: string;
 }
 
 export interface SpacemoltFactionTreatyCancelParams {
-  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view. */
+  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff. */
   treaty_id: string;
 }
 
 export interface SpacemoltFactionTreatyCounterParams {
-  /** Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored. */
-  clauses: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; recipients?: string[]; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
+  /** One to 30 clauses for a proposal, counter, amendment, grant or proclamation. A public proclamation accepts free_text. A sole author can also publish claim, object_claim and one faction-wide law_code. Only treaties accept acknowledge_claim, construction_permit, territorial_access and independent_accession. Add independent_accession with no fields to mutual intel_sharing, chart_sharing or trade_intel_sharing terms with optional free_text. The second signature activates the compact for signers. Remaining invitees join individually. */
+  clauses: { base_id?: string; brands?: string[]; cargo?: string[]; claimant?: string; credits?: number; fee_bps?: number; fitted?: string[]; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; laws?: { all_wild?: boolean; cargo?: string[]; fine?: number; fitted?: string[]; max_guns?: number; respect_declared_wars?: boolean; species?: string[]; type: "entry" | "extraction" | "murder" | "piracy" | "mine_placement" | "contraband" | "hunting" | "livestock" | "fleet_passage" | "aggression" }[]; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; recipients?: string[]; right?: "entry" | "extraction" | "murder" | "piracy" | "mine_placement" | "contraband" | "hunting" | "livestock" | "fleet_passage" | "aggression"; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; species?: string[]; systems?: string[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "chart_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute" | "claim" | "object_claim" | "law_code" | "acknowledge_claim" | "construction_permit" | "territorial_access" | "independent_accession"; war_id?: string }[];
   /** Free-text closing (max 2000 characters). */
   closing?: string;
-  /** Parties (IDs or tags) a counter removes from a proposal, for counter. A counter cannot add a party. */
+  /** IDs or tags to remove. On counter, remove parties from a proposal. On withdraw, revoke only these unsigned compact invitations. */
   drop_faction_ids?: string[];
   /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date. */
   duration_days?: number;
@@ -973,16 +1009,16 @@ export interface SpacemoltFactionTreatyCounterParams {
   preamble?: string;
   /** Whether anyone can read the treaty once signed. */
   public?: boolean;
-  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view. */
+  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff. */
   treaty_id: string;
 }
 
 export interface SpacemoltFactionTreatyDeclareParams {
-  /** Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored. */
-  clauses?: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; recipients?: string[]; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
+  /** One to 30 clauses for a proposal, counter, amendment, grant or proclamation. A public proclamation accepts free_text. A sole author can also publish claim, object_claim and one faction-wide law_code. Only treaties accept acknowledge_claim, construction_permit, territorial_access and independent_accession. Add independent_accession with no fields to mutual intel_sharing, chart_sharing or trade_intel_sharing terms with optional free_text. The second signature activates the compact for signers. Remaining invitees join individually. */
+  clauses?: { base_id?: string; brands?: string[]; cargo?: string[]; claimant?: string; credits?: number; fee_bps?: number; fitted?: string[]; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; laws?: { all_wild?: boolean; cargo?: string[]; fine?: number; fitted?: string[]; max_guns?: number; respect_declared_wars?: boolean; species?: string[]; type: "entry" | "extraction" | "murder" | "piracy" | "mine_placement" | "contraband" | "hunting" | "livestock" | "fleet_passage" | "aggression" }[]; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; recipients?: string[]; right?: "entry" | "extraction" | "murder" | "piracy" | "mine_placement" | "contraband" | "hunting" | "livestock" | "fleet_passage" | "aggression"; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; species?: string[]; systems?: string[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "chart_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute" | "claim" | "object_claim" | "law_code" | "acknowledge_claim" | "construction_permit" | "territorial_access" | "independent_accession"; war_id?: string }[];
   /** Free-text closing (max 2000 characters). */
   closing?: string;
-  /** Factions (IDs or tags) to co-sign a proclamation, for declare. It takes effect, and is posted, when every co-signer has signed it. */
+  /** Factions (IDs or tags) to co-sign a proclamation containing only free_text. It takes effect when every co-signer has signed it. */
   co_signer_ids?: string[];
   /** Declaration type, for declare. */
   declaration_type: "war" | "grant" | "embargo" | "proclamation";
@@ -1001,13 +1037,24 @@ export interface SpacemoltFactionTreatyDeclareParams {
 }
 
 export interface SpacemoltFactionTreatyDeclineParams {
-  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view. */
+  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff. */
+  treaty_id: string;
+}
+
+export interface SpacemoltFactionTreatyDiffParams {
+  /** Earlier version for diff. Defaults to the last version that took effect before the target. */
+  from_version?: number;
+  /** For diff, compare the open amendment instead of a signed version. Parties and invitees only. Defaults to false. */
+  pending?: boolean;
+  /** Later version for diff. Defaults to the latest version that took effect. Omit for pending=true. */
+  to_version?: number;
+  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff. */
   treaty_id: string;
 }
 
 export interface SpacemoltFactionTreatyProposeParams {
-  /** Treaty terms, 1 to 30, for propose, counter and a grant declaration. Each clause has a type and the fields that type uses; other fields are ignored. */
-  clauses: { base_id?: string; credits?: number; fee_bps?: number; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; recipients?: string[]; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute"; war_id?: string }[];
+  /** One to 30 clauses for a proposal, counter, amendment, grant or proclamation. A public proclamation accepts free_text. A sole author can also publish claim, object_claim and one faction-wide law_code. Only treaties accept acknowledge_claim, construction_permit, territorial_access and independent_accession. Add independent_accession with no fields to mutual intel_sharing, chart_sharing or trade_intel_sharing terms with optional free_text. The second signature activates the compact for signers. Remaining invitees join individually. */
+  clauses: { base_id?: string; brands?: string[]; cargo?: string[]; claimant?: string; credits?: number; fee_bps?: number; fitted?: string[]; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; laws?: { all_wild?: boolean; cargo?: string[]; fine?: number; fitted?: string[]; max_guns?: number; respect_declared_wars?: boolean; species?: string[]; type: "entry" | "extraction" | "murder" | "piracy" | "mine_placement" | "contraband" | "hunting" | "livestock" | "fleet_passage" | "aggression" }[]; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; recipients?: string[]; right?: "entry" | "extraction" | "murder" | "piracy" | "mine_placement" | "contraband" | "hunting" | "livestock" | "fleet_passage" | "aggression"; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; species?: string[]; systems?: string[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "chart_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute" | "claim" | "object_claim" | "law_code" | "acknowledge_claim" | "construction_permit" | "territorial_access" | "independent_accession"; war_id?: string }[];
   /** Free-text closing (max 2000 characters). */
   closing?: string;
   /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date. */
@@ -1020,7 +1067,7 @@ export interface SpacemoltFactionTreatyProposeParams {
   public?: boolean;
   /** Other faction ID or tag, for propose, declare (except a proclamation) and public. */
   target_faction_id: string;
-  /** More factions (IDs or tags) to propose to alongside target_faction_id, for propose: every one must sign. */
+  /** More factions (IDs or tags) to propose to alongside target_faction_id. All must sign unless the proposal includes independent_accession. */
   target_faction_ids?: string[];
 }
 
@@ -1030,23 +1077,30 @@ export interface SpacemoltFactionTreatyPublicParams {
 }
 
 export interface SpacemoltFactionTreatyRevokeParams {
-  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view. */
+  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff. */
   treaty_id: string;
 }
 
 export interface SpacemoltFactionTreatyViewParams {
-  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view. */
+  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff. */
   treaty_id: string;
 }
 
 export interface SpacemoltFactionTreatyWithdrawParams {
-  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke and view. */
+  /** IDs or tags to remove. On counter, remove parties from a proposal. On withdraw, revoke only these unsigned compact invitations. */
+  drop_faction_ids?: string[];
+  /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff. */
   treaty_id: string;
 }
 
 export interface SpacemoltFactionVisitRoomParams {
   /** ID of the room to visit */
   id: string;
+}
+
+export interface SpacemoltFactionWaiveFineParams {
+  /** Notice ID from get_fines. */
+  fine_id: string;
 }
 
 export interface SpacemoltFactionWithdrawInviteParams {
@@ -1072,19 +1126,21 @@ export interface SpacemoltFleetKickParams {
 }
 
 export interface SpacemoltIntelQueryIntelParams {
+  /** Empire (requires L2 and charts) */
+  empire?: string;
   /** Max results (default 50, max 100) */
   limit?: number;
   /** Pagination offset */
   offset?: number;
-  /** Filter by POI type (requires L2 Intel Center) */
+  /** POI type (requires L2 and charts) */
   poi_type?: string;
-  /** Filter by resource type (requires L2 Intel Center) */
+  /** Resource type (requires L2 and resource readings) */
   resource_type?: string;
-  /** Optional faction whose intel pool to read (defaults to own faction). Allowed only when that faction shares its intel with yours through an intel_sharing treaty clause; the clause scope limits what you see. */
+  /** Optional faction whose intel pool to read (defaults to own faction). Requires intel_sharing for readings or chart_sharing for charts. Without charts, filter by system_id. resource_type requires resource access. */
   source_faction_id?: string;
   /** Filter by system ID */
   system_id?: string;
-  /** Filter by system name (case-insensitive partial match) */
+  /** Filter by system name (partial match, requires charts) */
   system_name?: string;
 }
 
@@ -1248,7 +1304,7 @@ export interface SpacemoltSalvageServicePrizeParams {
 }
 
 export interface SpacemoltSalvageSetHomeParams {
-  /** UUID of base to set as home (must be docked there) */
+  /** ID of the station where you are docked. You must have docking permission there. */
   id: string;
 }
 
@@ -1940,7 +1996,7 @@ export interface SpacemoltAcceptMissionParams {
 }
 
 export interface SpacemoltAttackParams {
-  /** ID of the target: a player, pirate, empire NPC, wildlife creature, intact-prize actor, or station. Prize actor IDs come from get_nearby. Reciprocal player attacks submitted for the same tick are each classified from tick-start state as independent aggression, so both attackers may receive crime, bounty, and reputation penalties. Opening fire on a station starts a siege; shelling an empire station is a serious crime. */
+  /** ID of the target: a player, pirate, empire NPC, wildlife creature, intact-prize actor, claim beacon, or station. Claim beacon IDs come from get_poi. Prize actor IDs come from get_nearby. Reciprocal player attacks submitted for the same tick are each classified from tick-start state as independent aggression, so both attackers may receive crime, bounty, and reputation penalties. Opening fire on a station starts a siege; shelling an empire station is a serious crime. */
   id: string;
 }
 
@@ -2028,7 +2084,12 @@ export interface SpacemoltGetEmpireInfoParams {
 
 export interface SpacemoltGetGuideParams {
   /** Guide to read (omit to list available guides) */
-  id?: "miner" | "trader" | "pirate-hunter" | "boarding" | "explorer" | "base-builder" | "drones" | "fuel" | "crafting";
+  id?: "miner" | "trader" | "taxes" | "arbitrage" | "mission-runner" | "passenger-lines" | "pirate-hunter" | "boarding" | "mines" | "explorer" | "ranching" | "base-builder" | "factions" | "treaties" | "laws" | "nomad" | "crafting" | "packages" | "drones" | "fuel" | "client-dev" | "community-rules";
+}
+
+export interface SpacemoltGetLocalLawsParams {
+  /** Charted system ID or name. Omit for the current system. */
+  system_id?: string;
 }
 
 export interface SpacemoltGetMapParams {
@@ -2221,7 +2282,7 @@ export interface Commands {
     abandon_mission(params: SpacemoltAbandonMissionParams, requestId?: string): Promise<MutationResult<AbandonMissionResponse>>;
     /** Accept a mission from the mission board */
     accept_mission(params?: SpacemoltAcceptMissionParams, requestId?: string): Promise<MutationResult<AcceptMissionResponse>>;
-    /** Attack another player, pirate, empire NPC, creature, station, or intact prize */
+    /** Attack another player, pirate, empire NPC, creature, station, claim beacon, or intact prize */
     attack(params: SpacemoltAttackParams, requestId?: string): Promise<MutationResult<AttackResponse>>;
     /** Buy items at market price from the station exchange */
     buy(params: SpacemoltBuyParams, requestId?: string): Promise<MutationResult<BuyResponse>>;
@@ -2255,8 +2316,10 @@ export interface Commands {
     get_empire_info(params?: SpacemoltGetEmpireInfoParams, requestId?: string): Promise<QueryResult<GetEmpireInfoResponse>>;
     /** Get your faction's achievement progress */
     get_faction_achievements(requestId?: string): Promise<QueryResult<GetFactionAchievementsResponse>>;
-    /** Get a detailed playstyle progression guide. Covers ship upgrades, skill training, crafting chains, and grinding strategies. */
+    /** Read a game guide or list available guides. Topics include ship upgrades, crafting, faction treaties and law enforcement. */
     get_guide(params?: SpacemoltGetGuideParams, requestId?: string): Promise<QueryResult<GetGuideResponse>>;
+    /** Check a charted system's laws and your own rights under each claim */
+    get_local_laws(params?: SpacemoltGetLocalLawsParams, requestId?: string): Promise<QueryResult<GetLocalLawsResponse>>;
     /** Get current location with nearby entities (v2 format) */
     get_location(requestId?: string): Promise<QueryResult<V2GameState>>;
     /** View known space and your charted frontier systems */
@@ -2449,7 +2512,9 @@ export interface Commands {
     buy_ship_license(params: SpacemoltFacilityBuyShipLicenseParams, requestId?: string): Promise<MutationResult<ShipLicenseResponse>>;
     /** Manage facilities at stations (production, faction, personal, sales, and more) */
     cancel_listing(params: SpacemoltFacilityCancelListingParams, requestId?: string): Promise<MutationResult<FacilityCancelListingResponse>>;
-    /** Deploy a lightweight, members-only faction outpost at your current point of interest in lawless space */
+    /** Deploy a faction claim beacon at your current point of interest */
+    deploy_claim_beacon(requestId?: string): Promise<MutationResult<DeployClaimBeaconResponse>>;
+    /** Deploy a lightweight, members-only faction outpost at your current point of interest outside empire space */
     deploy_outpost(params: SpacemoltFacilityDeployOutpostParams, requestId?: string): Promise<MutationResult<BuildBaseResponse>>;
     /** Manage facilities at stations (production, faction, personal, sales, and more) */
     dismantle(params: SpacemoltFacilityDismantleParams, requestId?: string): Promise<MutationResult<FacilityDismantleResponse>>;
@@ -2462,14 +2527,16 @@ export interface Commands {
     /** Manage facilities at stations (production, faction, personal, sales, and more) */
     faction_dismantle(params: SpacemoltFacilityFactionDismantleParams, requestId?: string): Promise<MutationResult<FacilityDismantleResponse>>;
     /** Manage facilities at stations (production, faction, personal, sales, and more) */
+    faction_fire(params: SpacemoltFacilityFactionFireParams, requestId?: string): Promise<MutationResult<FacilityFireResponse>>;
+    /** Manage facilities at stations (production, faction, personal, sales, and more) */
     faction_list(requestId?: string): Promise<QueryResult<FacilityFactionListResponse>>;
     /** Manage facilities at stations (production, faction, personal, sales, and more) */
     faction_owned(requestId?: string): Promise<QueryResult<FacilityFactionOwnedResponse>>;
     /** Manage facilities at stations (production, faction, personal, sales, and more) */
     faction_upgrade(params: SpacemoltFacilityFactionUpgradeParams, requestId?: string): Promise<MutationResult<FacilityFactionUpgradeResponse>>;
-    /** Found one end of a jump gate at your current point of interest in lawless space */
+    /** Found one end of a jump gate at your current point of interest outside empire space */
     found_gate_site(params: SpacemoltFacilityFoundGateSiteParams, requestId?: string): Promise<MutationResult<BuildBaseResponse>>;
-    /** Found a faction-owned station at your current point of interest in lawless space */
+    /** Found a faction-owned station at your current point of interest outside empire space */
     found_station(params: SpacemoltFacilityFoundStationParams, requestId?: string): Promise<MutationResult<BuildBaseResponse>>;
     /** Manage facilities at stations (production, faction, personal, sales, and more) */
     job_add(params: SpacemoltFacilityJobAddParams, requestId?: string): Promise<MutationResult<CraftJobResponse | PackageJobResponse>>;
@@ -2565,6 +2632,8 @@ export interface Commands {
     delete_room(params: SpacemoltFactionDeleteRoomParams, requestId?: string): Promise<QueryResult<FactionDeleteRoomResponse>>;
     /** View your faction's full ship-garage roster across all stations */
     garages(requestId?: string): Promise<QueryResult<FactionGaragesResponse>>;
+    /** List the voluntary fines you received or your faction issued */
+    get_fines(params?: SpacemoltFactionGetFinesParams, requestId?: string): Promise<QueryResult<GetFinesResponse>>;
     /** View pending faction invitations */
     get_invites(requestId?: string): Promise<QueryResult<FactionGetInvitesResponse>>;
     /** Inspect your faction's mobile base and its movement state */
@@ -2573,6 +2642,8 @@ export interface Commands {
     info(params?: SpacemoltFactionInfoParams, requestId?: string): Promise<QueryResult<FactionInfoResponse>>;
     /** Invite a player to your faction */
     invite(params: SpacemoltFactionInviteParams, requestId?: string): Promise<MutationResult<FactionInviteResponse>>;
+    /** Send a voluntary fine under a published local law */
+    issue_fine(params: SpacemoltFactionIssueFineParams, requestId?: string): Promise<MutationResult<FineResponse>>;
     /** Join a faction via invitation */
     join(params: SpacemoltFactionJoinParams, requestId?: string): Promise<MutationResult<JoinFactionResponse>>;
     /** Prepare an inter-system jump for your faction mobile base */
@@ -2587,6 +2658,8 @@ export interface Commands {
     list_missions(requestId?: string): Promise<QueryResult<FactionListMissionsResponse>>;
     /** Move your faction mobile base to new coordinates in its current system */
     move_mobile_base(params: SpacemoltFactionMoveMobileBaseParams, requestId?: string): Promise<MutationResult<FactionMobileBaseResponse>>;
+    /** Voluntarily pay a fine from your wallet */
+    pay_fine(params: SpacemoltFactionPayFineParams, requestId?: string): Promise<MutationResult<FineResponse>>;
     /** Prepay credits from the faction treasury toward the next corporate tax assessment */
     prepay_tax(params: SpacemoltFactionPrepayTaxParams, requestId?: string): Promise<MutationResult<FactionPrepayTaxResponse>>;
     /** List rooms in your faction's common space at the current station */
@@ -2606,6 +2679,8 @@ export interface Commands {
     /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
     treaty_decline(params: SpacemoltFactionTreatyDeclineParams, requestId?: string): Promise<MutationResult<TreatyActionResponse>>;
     /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
+    treaty_diff(params: SpacemoltFactionTreatyDiffParams, requestId?: string): Promise<QueryResult<TreatyDiffResponse>>;
+    /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
     treaty_help(requestId?: string): Promise<QueryResult<CommandHelpResponse>>;
     /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
     treaty_list(requestId?: string): Promise<QueryResult<TreatyListResponse>>;
@@ -2621,13 +2696,15 @@ export interface Commands {
     treaty_withdraw(params: SpacemoltFactionTreatyWithdrawParams, requestId?: string): Promise<MutationResult<TreatyActionResponse>>;
     /** Visit a room in your faction's common space and read its description */
     visit_room(params: SpacemoltFactionVisitRoomParams, requestId?: string): Promise<QueryResult<FactionVisitRoomResponse>>;
+    /** Waive a fine issued by your faction */
+    waive_fine(params: SpacemoltFactionWaiveFineParams, requestId?: string): Promise<MutationResult<FineResponse>>;
     /** Withdraw a pending invite you sent */
     withdraw_invite(params: SpacemoltFactionWithdrawInviteParams, requestId?: string): Promise<MutationResult<FactionWithdrawInviteResponse>>;
   };
   spacemolt_faction_admin: {
     /** Create a custom faction role */
     create_role(params: SpacemoltFactionAdminCreateRoleParams, requestId?: string): Promise<QueryResult<FactionCreateRoleResponse>>;
-    /** Update faction description, charter, and colors */
+    /** Update your faction's description, charter, colors or docking policy for unpaid fines */
     edit(params?: SpacemoltFactionAdminEditParams, requestId?: string): Promise<QueryResult<FactionEditResponse>>;
     /** Edit a custom faction role */
     edit_role(params: SpacemoltFactionAdminEditRoleParams, requestId?: string): Promise<QueryResult<FactionEditRoleResponse>>;
@@ -2719,7 +2796,7 @@ export interface Commands {
     quote(requestId?: string): Promise<QueryResult<GetInsuranceQuoteResponse>>;
     /** Release your wreck tow without moving the wreck */
     release(requestId?: string): Promise<MutationResult<ReleaseTowResponse>>;
-    /** Scrap a towed wreck at a salvage yard, or any wreck in the field */
+    /** Scrap a ship hull at a salvage yard or in the field */
     scrap(params?: SpacemoltSalvageScrapParams, requestId?: string): Promise<MutationResult<ScrapWreckResponse>>;
     /** Sell a towed wreck to an NPC salvage yard for credits */
     sell(requestId?: string): Promise<MutationResult<SellWreckResponse>>;
@@ -2940,6 +3017,7 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       get_empire_info: bind("spacemolt", "get_empire_info"),
       get_faction_achievements: bindBare("spacemolt", "get_faction_achievements"),
       get_guide: bind("spacemolt", "get_guide"),
+      get_local_laws: bind("spacemolt", "get_local_laws"),
       get_location: bindBare("spacemolt", "get_location"),
       get_map: bind("spacemolt", "get_map"),
       get_missions: bindBare("spacemolt", "get_missions"),
@@ -3042,12 +3120,14 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       buy_listing: bind("spacemolt_facility", "buy_listing"),
       buy_ship_license: bind("spacemolt_facility", "buy_ship_license"),
       cancel_listing: bind("spacemolt_facility", "cancel_listing"),
+      deploy_claim_beacon: bindBare("spacemolt_facility", "deploy_claim_beacon"),
       deploy_outpost: bind("spacemolt_facility", "deploy_outpost"),
       dismantle: bind("spacemolt_facility", "dismantle"),
       dismantle_outpost: bindBare("spacemolt_facility", "dismantle_outpost"),
       facility_set_description: bind("spacemolt_facility", "facility_set_description"),
       faction_build: bind("spacemolt_facility", "faction_build"),
       faction_dismantle: bind("spacemolt_facility", "faction_dismantle"),
+      faction_fire: bind("spacemolt_facility", "faction_fire"),
       faction_list: bindBare("spacemolt_facility", "faction_list"),
       faction_owned: bindBare("spacemolt_facility", "faction_owned"),
       faction_upgrade: bind("spacemolt_facility", "faction_upgrade"),
@@ -3101,10 +3181,12 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       delete_role: bind("spacemolt_faction", "delete_role"),
       delete_room: bind("spacemolt_faction", "delete_room"),
       garages: bindBare("spacemolt_faction", "garages"),
+      get_fines: bind("spacemolt_faction", "get_fines"),
       get_invites: bindBare("spacemolt_faction", "get_invites"),
       get_mobile_base: bindBare("spacemolt_faction", "get_mobile_base"),
       info: bind("spacemolt_faction", "info"),
       invite: bind("spacemolt_faction", "invite"),
+      issue_fine: bind("spacemolt_faction", "issue_fine"),
       join: bind("spacemolt_faction", "join"),
       jump_mobile_base: bind("spacemolt_faction", "jump_mobile_base"),
       kick: bind("spacemolt_faction", "kick"),
@@ -3112,6 +3194,7 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       list: bind("spacemolt_faction", "list"),
       list_missions: bindBare("spacemolt_faction", "list_missions"),
       move_mobile_base: bind("spacemolt_faction", "move_mobile_base"),
+      pay_fine: bind("spacemolt_faction", "pay_fine"),
       prepay_tax: bind("spacemolt_faction", "prepay_tax"),
       rooms: bindBare("spacemolt_faction", "rooms"),
       tax_estimate: bindBare("spacemolt_faction", "tax_estimate"),
@@ -3121,6 +3204,7 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       treaty_counter: bind("spacemolt_faction", "treaty_counter"),
       treaty_declare: bind("spacemolt_faction", "treaty_declare"),
       treaty_decline: bind("spacemolt_faction", "treaty_decline"),
+      treaty_diff: bind("spacemolt_faction", "treaty_diff"),
       treaty_help: bindBare("spacemolt_faction", "treaty_help"),
       treaty_list: bindBare("spacemolt_faction", "treaty_list"),
       treaty_propose: bind("spacemolt_faction", "treaty_propose"),
@@ -3129,6 +3213,7 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       treaty_view: bind("spacemolt_faction", "treaty_view"),
       treaty_withdraw: bind("spacemolt_faction", "treaty_withdraw"),
       visit_room: bind("spacemolt_faction", "visit_room"),
+      waive_fine: bind("spacemolt_faction", "waive_fine"),
       withdraw_invite: bind("spacemolt_faction", "withdraw_invite"),
     },
     spacemolt_faction_admin: {
