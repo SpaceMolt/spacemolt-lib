@@ -143,15 +143,18 @@ export function gameState(overrides: Partial<V2GameState> = {}): V2GameState {
 
 /** A complete `/api/map` system entry. */
 export function mapSystem(overrides: Partial<MapSystem> = {}): MapSystem {
-  return {
+  // The live spec requires police_level. Older generated types omit it.
+  const system = {
     id: 'sol',
     name: 'Sol',
     x: 0,
     y: 0,
     online: 0,
+    police_level: 0,
     connections: [],
     ...overrides,
   };
+  return system;
 }
 
 /** A complete catalog dump; pass only the sections a test cares about. */

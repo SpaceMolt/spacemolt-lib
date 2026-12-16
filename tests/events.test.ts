@@ -109,6 +109,139 @@ test('events(type) async-iterates buffered payloads', async () => {
 
 // --- market subscription + cache ---
 
+function serveMarkets(socket: MockSocket): void {
+  socket.onClientSend = (frame, s) => {
+    if (frame.action === 'login') {
+      s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+      return;
+    }
+    const id = frame.payload?.base_id ?? 'earth';
+    const base = id === 'mars_poi' ? 'mars' : id;
+    const structuredContent =
+      frame.action === 'subscribe_market'
+        ? { action: frame.action, base_id: base, base_name: base, items: [] }
+        : { action: frame.action, message: 'Unsubscribed' };
+    s.serverSend({ type: 'result', request_id: frame.request_id, payload: { result: 'ok', structuredContent } });
+  };
+}
+
+test('market subscriptions seed remote books and unsubscribe one station or all', async () => {
+  const { account, socket } = await connected();
+  serveMarkets(socket);
+  await account.subscribeMarket();
+  const mars = await account.subscribeMarket('mars_poi');
+  expect(mars.base_id).toBe('mars');
+  expect(account.market('mars')).toBeDefined();
+  await account.unsubscribeMarket('mars_poi');
+  expect(socket.sent.at(-1)?.payload).toEqual({ base_id: 'mars_poi' });
+  expect(account.market('mars')).toBeUndefined();
+  expect(account.market('earth')).toBeDefined();
+  expect(account.marketSubscribed).toBe(true);
+  await account.subscribeMarket('mars');
+  await account.unsubscribeMarket();
+  expect(socket.sent.at(-1)?.payload).toBeUndefined();
+  expect(account.market('earth')).toBeUndefined();
+  expect(account.market('mars')).toBeUndefined();
+  expect(account.marketSubscribed).toBe(false);
+});
+
+test('a market baseline is applied before the next update in the same batch', async () => {
+  const { account, socket } = await connected();
+  socket.onClientSend = (frame, s) => {
+    const structuredContent = { base_id: 'mars', items: [{ item_id: 'water' }] };
+    s.serverSendRaw(
+      [
+        JSON.stringify({ type: 'result', request_id: frame.request_id, payload: { result: 'ok', structuredContent } }),
+        JSON.stringify({ type: 'market_update', payload: { base_id: 'mars', tick: 9, items: [{ item_id: 'iron' }] } }),
+      ].join('\n'),
+    );
+  };
+  await account.subscribeMarket('mars');
+  expect([...requireValue(account.market('mars')).items.keys()]).toEqual(['water', 'iron']);
+});
+
+test('a delayed market baseline cannot restore a watch after a fleet undock', async () => {
+  const { account, socket } = await connected();
+  serveMarkets(socket);
+  const respond = requireValue(socket.onClientSend);
+  socket.onClientSend = (frame, s) => {
+    s.serverSend({ type: 'ok', payload: { action: 'fleet_undock' } });
+    respond(frame, s);
+  };
+  await account.subscribeMarket('mars');
+  expect(account.marketSubscribed).toBe(false);
+});
+
+test('a relocation clears remote books and watches even without a location snapshot', async () => {
+  const { account, socket } = await connected();
+  serveMarkets(socket);
+  await account.subscribeMarket('mars');
+  respondToSubscribeObservation(socket, []);
+  await account.subscribeObservation();
+  socket.serverSend({ type: 'location_update', payload: { system_id: 'sol', poi_id: 'belt', poi_name: 'Belt' } });
+  expect(account.marketSubscribed).toBe(false);
+  expect(account.observationSubscribed).toBe(false);
+});
+
+test('a fleet undock drops remote books even before the first location snapshot', async () => {
+  const { account, socket } = await connected();
+  serveMarkets(socket);
+  await account.subscribeMarket('mars');
+  socket.serverSend({ type: 'ok', payload: { action: 'fleet_undock' } });
+  expect(account.market('mars')).toBeUndefined();
+  expect(account.marketSubscribed).toBe(false);
+});
+
+test('market subscriptions follow the original dock, including a move to a watched station', async () => {
+  const { account, socket } = await connected();
+  serveMarkets(socket);
+  const dock = (docked_at: string | null) =>
+    socket.serverSend({
+      type: 'action_result',
+      payload: { command: 'dock', tick: 2, result: { location: { docked_at } } },
+    });
+  dock('earth');
+  await account.subscribeMarket();
+  await account.subscribeMarket('mars');
+  dock('earth');
+  expect(account.market('mars')).toBeDefined();
+  dock('mars');
+  expect(account.market('earth')).toBeUndefined();
+  expect(account.market('mars')).toBeUndefined();
+  expect(account.marketSubscribed).toBe(false);
+  await account.subscribeMarket('earth');
+  dock(null);
+  socket.serverSend({ type: 'market_update', payload: { base_id: 'earth', tick: 3, items: [] } });
+  expect(account.market('earth')).toBeUndefined();
+});
+
+test('market subscriptions reconnect once per active station and skip unsubscribed books', async () => {
+  const { factory, sockets } = mockFactory();
+  const account = new Account({
+    webSocketFactory: factory,
+    credentials: () => ({ kind: 'login', username: 'Nova', password: 'pw' }),
+    seedState: false,
+    reconnect: false,
+  });
+  const connected = account.connect();
+  const socket = requireValue(sockets[0]);
+  socket.serverSend({ type: 'welcome', payload: welcomePayload() });
+  serveMarkets(socket);
+  await connected;
+  await account.subscribeMarket();
+  await account.subscribeMarket('mars_poi');
+  await account.subscribeMarket('mars');
+  await account.subscribeMarket('venus');
+  await account.unsubscribeMarket('venus');
+  const reconnected = account.reconnectOnce();
+  const next = requireValue(sockets[1]);
+  serveMarkets(next);
+  next.serverSend({ type: 'welcome', payload: welcomePayload() });
+  await reconnected;
+  const subscriptions = next.sent.filter((f) => f.action === 'subscribe_market');
+  expect(subscriptions.map((f) => f.payload?.base_id)).toEqual(['earth', 'mars']);
+});
+
 test('subscription helpers reject responses without structured content', async () => {
   const { account, socket } = await connected();
   socket.onClientSend = (frame, server) => {
@@ -364,6 +497,96 @@ test('observation() clears once the account leaves the subscribed POI — same s
 });
 
 // --- observation cache unit ---
+
+test('a location delta at the watched POI keeps a pending observation subscription', async () => {
+  const { account, socket } = await connected();
+  respondToSubscribeObservation(socket, []);
+  const respond = requireValue(socket.onClientSend);
+  socket.onClientSend = (frame, s) => {
+    s.serverSend({
+      type: 'action_result',
+      payload: { command: 'dock', tick: 3, result: { location: { poi_id: 'earth_station' } } },
+    });
+    respond(frame, s);
+  };
+  await account.subscribeObservation();
+  expect(account.observationSubscribed).toBe(true);
+});
+
+test('an observation reply after relocation cannot re-arm a scan before the first location snapshot', async () => {
+  const { account, socket } = await connected();
+  respondToSubscribeObservation(socket, [], { active_scan: true });
+  const respond = requireValue(socket.onClientSend);
+  socket.onClientSend = (frame, s) => {
+    s.serverSend({ type: 'location_update', payload: { system_id: 'sol', poi_id: 'belt', poi_name: 'Belt' } });
+    respond(frame, s);
+  };
+  await account.subscribeObservation(true);
+  expect(account.observationSubscribed).toBe(false);
+  expect(account.observationActiveScan).toBe(false);
+});
+
+test('a watch ending in the same batch as its baseline stays ended', async () => {
+  const { account, socket } = await connected();
+  respondToSubscribeObservation(socket, [], { active_scan: true });
+  const respond = requireValue(socket.onClientSend);
+  socket.onClientSend = (frame, s) => {
+    respond(frame, s);
+    s.serverSend({ type: 'observation_update', payload: { poi_id: 'earth_station', ended: true } });
+  };
+  await account.subscribeObservation(true);
+  expect(account.observation()).toBeNull();
+  expect(account.observationActiveScan).toBe(false);
+});
+
+test('a late resync from the previous POI cannot switch watches or disarm a new scan', async () => {
+  const { account, socket } = await connected();
+  respondToSubscribeObservation(socket, [], { active_scan: true });
+  await account.subscribeObservation(true);
+  socket.serverSend({
+    type: 'observation_update',
+    payload: { poi_id: 'old_poi', resync: true, active_scan: false, tick: 9 },
+  });
+  expect(account.observation()?.poi_id).toBe('earth_station');
+  expect(account.observationActiveScan).toBe(true);
+});
+
+test('an ended observation clears only its own watch and disarms the active scan', async () => {
+  const { account, socket } = await connected();
+  respondToSubscribeObservation(socket, [], { active_scan: true });
+  await account.subscribeObservation(true);
+  const end = (poi_id: string) =>
+    socket.serverSend({
+      type: 'observation_update',
+      payload: {
+        poi_id,
+        system_id: 'sol',
+        tick: 5,
+        ended: true,
+        unknown_signature: false,
+        active_scan: false,
+      } satisfies NotificationObservationUpdate,
+    });
+  end('old_poi');
+  expect(account.observation()?.poi_id).toBe('earth_station');
+  expect(account.observationActiveScan).toBe(true);
+  end('earth_station');
+  expect(account.observation()).toBeNull();
+  expect(account.observationSubscribed).toBe(false);
+  expect(account.observationActiveScan).toBe(false);
+  end('earth_station');
+  expect(account.observation()).toBeNull();
+});
+
+test('an ended update clears a standalone observation cache even without a location delta', () => {
+  const cache = new ObservationCache();
+  const update = { poi_id: 'sol', system_id: 'sol', tick: 5, active_scan: false, unknown_signature: false };
+  cache.applyUpdate(update);
+  cache.applyUpdate({ ...update, poi_id: 'previous', resync: true });
+  expect(cache.current()?.poi_id).toBe('sol');
+  cache.applyUpdate({ ...update, ended: true });
+  expect(cache.current()).toBeNull();
+});
 
 test('ObservationCache merges presence changes and departures', () => {
   const cache = new ObservationCache();

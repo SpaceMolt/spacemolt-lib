@@ -204,6 +204,8 @@ export class SpacemoltClient {
   /** Times of the starts inside the current `connectBatchWaitMs` window, oldest first. */
   private readonly recentStarts: number[] = [];
   private nextConnectStartAt = 0;
+  /** A 4003 limits socket opens on this IP. Existing sessions can keep playing. */
+  private openAfter = 0;
   /** The latest client-initiated credential write per id; see `persist`. */
   private readonly storeWrites = new Map<string, Promise<void>>();
   private catalogCache?: CatalogCache;
@@ -408,7 +410,8 @@ export class SpacemoltClient {
     const retry = this.connectRetryConfig();
     let lastErr: unknown;
     for (let i = 0; i <= retry.maxRetries; i++) {
-      if (paced) await this.startSlot(signal);
+      // With a host open hook, reserve the slot when the host releases the socket.
+      if (paced && !this.opts.scheduleOpen) await this.startSlot(signal);
       else signal?.throwIfAborted();
       try {
         return await attempt();
@@ -473,14 +476,19 @@ export class SpacemoltClient {
     const stored = await this.store.get(id);
     if (!stored) throw new Error(`no stored credentials for account "${id}"`);
     return this.withConnectRetry(
-      () => this.scheduleConnection(id, () => this.connectCandidate(id, stored, signal), signal),
+      () => this.scheduleConnection(id, () => this.connectCandidate(id, stored, signal, paced), signal),
       { signal, paced },
     );
   }
 
   /** One connect+authenticate attempt with a fresh `Account`. */
-  private async connectCandidate(id: string, stored: StoredAccount, signal: AbortSignal): Promise<Account> {
-    const account = this.createAccount(id);
+  private async connectCandidate(
+    id: string,
+    stored: StoredAccount,
+    signal: AbortSignal,
+    paced: boolean,
+  ): Promise<Account> {
+    const account = this.createAccount(id, paced);
     this.connected.set(id, account);
     // A close that does not reject an await (for example one that lands
     // during credential persistence) still decides whether to retry.
@@ -708,7 +716,7 @@ export class SpacemoltClient {
     const windowMs = this.opts.connectBatchWaitMs ?? 65_000;
     for (let next = this.startQueue.shift(); next; next = this.startQueue.shift()) {
       if (next.signal?.aborted) continue;
-      await this.waitForStartBudget(batchSize, windowMs);
+      await this.waitForStartBudget(batchSize, windowMs, next.signal);
       if (next.signal?.aborted) continue;
       const now = Date.now();
       this.nextConnectStartAt = now + stagger;
@@ -719,15 +727,20 @@ export class SpacemoltClient {
   }
 
   /** Wait until the stagger has passed and the sliding window has room for one more start. */
-  private async waitForStartBudget(batchSize: number, windowMs: number): Promise<void> {
+  private async waitForStartBudget(batchSize: number, windowMs: number, signal?: AbortSignal): Promise<void> {
     for (;;) {
       const now = Date.now();
       while ((this.recentStarts[0] ?? now) <= now - windowMs) this.recentStarts.shift();
       const oldest = this.recentStarts[0] ?? now;
       const windowWait = batchSize > 0 && this.recentStarts.length >= batchSize ? oldest + windowMs - now : 0;
-      const wait = Math.max(this.nextConnectStartAt - now, windowWait);
+      const wait = Math.max(this.nextConnectStartAt - now, this.openAfter - now, windowWait);
       if (wait <= 0) return;
-      await delay(wait);
+      try {
+        await delay(wait, signal);
+      } catch {
+        // startSlot already rejected this waiter on abort. Drain the next one.
+        return;
+      }
     }
   }
 
@@ -861,7 +874,7 @@ export class SpacemoltClient {
       });
   }
 
-  private createAccount(id: string): Account {
+  private createAccount(id: string, paced = false): Account {
     const account = new Account({
       id,
       url: this.opts.url,
@@ -870,7 +883,22 @@ export class SpacemoltClient {
       onReceive: this.opts.onReceive && ((f) => this.opts.onReceive?.(id, f)),
       seedState: this.opts.seedState,
       serializeMutations: this.opts.serializeMutations,
-      scheduleOpen: this.opts.scheduleOpen,
+      scheduleOpen: (request, open) => {
+        // A host can hold a socket across a cooldown. Count its actual open
+        // once, alongside the rest of the fleet.
+        if (this.opts.scheduleOpen && !this.opts.scheduleConnection && (paced || this.reconnects.has(account))) {
+          return this.opts.scheduleOpen(request, async () => {
+            await this.startSlot(request.signal);
+            await open();
+          });
+        }
+        // Direct connects and host-paced attempts still share the retry deadline.
+        const start = (): Promise<void> => {
+          const wait = this.openAfter - Date.now();
+          return wait > 0 ? delay(wait, request.signal).then(start) : open();
+        };
+        return this.opts.scheduleOpen ? this.opts.scheduleOpen(request, start) : start();
+      },
       scheduleSend: this.opts.scheduleSend,
       maxRateLimitRetries: this.opts.maxRateLimitRetries,
       ipBackoff: this.ipBackoff,
@@ -890,6 +918,11 @@ export class SpacemoltClient {
         if (!stored) throw new Error(`no stored credentials for account "${id}"`);
         return stored.credentials;
       },
+    });
+    // Observe every refusal, including a failed registration or final retry.
+    account.onDisconnected((err) => {
+      const wait = retryAfterMsFromClose(err);
+      if (wait !== undefined) this.openAfter = Math.max(this.openAfter, Date.now() + wait);
     });
     callHook(this.opts.onAccountCreated, 'onAccountCreated', account);
     return account;

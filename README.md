@@ -93,6 +93,8 @@ Every game command is one of two kinds, classified straight from the spec
   next tick.
   A `per_ip` rate limit pauses every account on the same client until its
   `retry_after` passes, so sibling accounts do not escalate it to an IP timeout.
+  A WebSocket close with code `4003` and `retry_after` pauses new connections
+  and reconnects across that client. Connected accounts can keep playing.
 
 Call commands three ways — all equivalent, all paced and cached:
 
@@ -201,13 +203,25 @@ new SpacemoltClient({
 
 ### Subscriptions
 
-Subscribe to a station's order book or to presence at your location; the
-baseline snapshot seeds a local cache that the push stream keeps current:
+While docked, you can watch several charted stations. Each subscription
+starts with a snapshot. The client applies `market_update` pushes to that book.
 
 ```ts
-await account.subscribeMarket();                 // current docked station
-account.market(baseId);                          // cached order book, kept live by `market_update`
+await account.subscribeMarket();                 // current station
+const remote = await account.subscribeMarket(baseId);
+account.market(remote.base_id);                  // cached remote order book
+await account.unsubscribeMarket(remote.base_id); // stop watching one station
+await account.unsubscribeMarket();               // stop watching all stations
+```
 
+`marketSubscribed` stays true while you watch any station. The client restores
+active watches on reconnect. Leaving the original dock clears all books.
+If you subscribe by station POI ID, use that same ID or the returned
+`base_id` to unsubscribe.
+
+To watch nearby activity at your current POI, subscribe to observations.
+
+```ts
 await account.subscribeObservation();
 const view = account.observation();              // kept live by `observation_update`
 view?.nearby;                                    // players at your POI, keyed by player_id
@@ -226,6 +240,11 @@ every class except wildlife and arena NPCs is also mirrored into
 `account.state.location`. It is scoped to your POI: there is no system-wide
 player list. With a ship scanner, `shipCounts` gives the count at every other
 POI.
+
+An observation `resync` replaces the contact list. An `ended` update for the
+watched POI clears the watch and its active scan. Subscribe again at the new POI.
+When the server moves your ship, `location_update` updates the cached location
+before your listeners run.
 
 ## Multi-account
 
