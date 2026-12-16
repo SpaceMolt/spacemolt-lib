@@ -109,6 +109,101 @@ test('events(type) async-iterates buffered payloads', async () => {
 
 // --- market subscription + cache ---
 
+function serveMarkets(socket: MockSocket): void {
+  socket.onClientSend = (frame, s) => {
+    if (frame.action === 'login') {
+      s.serverSend({ type: 'logged_in', request_id: frame.request_id, payload: { player: { username: 'Nova' } } });
+      return;
+    }
+    const id = frame.payload?.base_id ?? 'earth';
+    const base = id === 'mars_poi' ? 'mars' : id;
+    const structuredContent =
+      frame.action === 'subscribe_market'
+        ? { action: frame.action, base_id: base, base_name: base, items: [] }
+        : { action: frame.action, message: 'Unsubscribed' };
+    s.serverSend({ type: 'result', request_id: frame.request_id, payload: { result: 'ok', structuredContent } });
+  };
+}
+
+test('market subscriptions seed remote books and unsubscribe one station or all', async () => {
+  const { account, socket } = await connected();
+  serveMarkets(socket);
+  await account.subscribeMarket();
+  const mars = await account.subscribeMarket('mars_poi');
+  expect(mars.base_id).toBe('mars');
+  expect(account.market('mars')).toBeDefined();
+  await account.unsubscribeMarket('mars_poi');
+  expect(socket.sent.at(-1)?.payload).toEqual({ base_id: 'mars_poi' });
+  expect(account.market('mars')).toBeUndefined();
+  expect(account.market('earth')).toBeDefined();
+  expect(account.marketSubscribed).toBe(true);
+  await account.subscribeMarket('mars');
+  await account.unsubscribeMarket();
+  expect(socket.sent.at(-1)?.payload).toBeUndefined();
+  expect(account.market('earth')).toBeUndefined();
+  expect(account.market('mars')).toBeUndefined();
+  expect(account.marketSubscribed).toBe(false);
+});
+
+test('a fleet undock drops remote books even before the first location snapshot', async () => {
+  const { account, socket } = await connected();
+  serveMarkets(socket);
+  await account.subscribeMarket('mars');
+  socket.serverSend({ type: 'ok', payload: { action: 'fleet_undock' } });
+  expect(account.market('mars')).toBeUndefined();
+  expect(account.marketSubscribed).toBe(false);
+});
+
+test('market subscriptions follow the original dock, including a move to a watched station', async () => {
+  const { account, socket } = await connected();
+  serveMarkets(socket);
+  const dock = (docked_at: string | null) =>
+    socket.serverSend({
+      type: 'action_result',
+      payload: { command: 'dock', tick: 2, result: { location: { docked_at } } },
+    });
+  dock('earth');
+  await account.subscribeMarket();
+  await account.subscribeMarket('mars');
+  dock('earth');
+  expect(account.market('mars')).toBeDefined();
+  dock('mars');
+  expect(account.market('earth')).toBeUndefined();
+  expect(account.market('mars')).toBeUndefined();
+  expect(account.marketSubscribed).toBe(false);
+  await account.subscribeMarket('earth');
+  dock(null);
+  socket.serverSend({ type: 'market_update', payload: { base_id: 'earth', tick: 3, items: [] } });
+  expect(account.market('earth')).toBeUndefined();
+});
+
+test('market subscriptions reconnect once per active station and skip unsubscribed books', async () => {
+  const { factory, sockets } = mockFactory();
+  const account = new Account({
+    webSocketFactory: factory,
+    credentials: () => ({ kind: 'login', username: 'Nova', password: 'pw' }),
+    seedState: false,
+    reconnect: false,
+  });
+  const connected = account.connect();
+  const socket = requireValue(sockets[0]);
+  socket.serverSend({ type: 'welcome', payload: welcomePayload() });
+  serveMarkets(socket);
+  await connected;
+  await account.subscribeMarket();
+  await account.subscribeMarket('mars_poi');
+  await account.subscribeMarket('mars');
+  await account.subscribeMarket('venus');
+  await account.unsubscribeMarket('venus');
+  const reconnected = account.reconnectOnce();
+  const next = requireValue(sockets[1]);
+  serveMarkets(next);
+  next.serverSend({ type: 'welcome', payload: welcomePayload() });
+  await reconnected;
+  const subscriptions = next.sent.filter((f) => f.action === 'subscribe_market');
+  expect(subscriptions.map((f) => f.payload?.base_id)).toEqual(['earth', 'mars']);
+});
+
 test('subscription helpers reject responses without structured content', async () => {
   const { account, socket } = await connected();
   socket.onClientSend = (frame, server) => {

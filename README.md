@@ -203,13 +203,25 @@ new SpacemoltClient({
 
 ### Subscriptions
 
-Subscribe to a station's order book or to presence at your location; the
-baseline snapshot seeds a local cache that the push stream keeps current:
+While docked, you can watch several charted stations. Each subscription
+starts with a snapshot. The client applies `market_update` pushes to that book.
 
 ```ts
-await account.subscribeMarket();                 // current docked station
-account.market(baseId);                          // cached order book, kept live by `market_update`
+await account.subscribeMarket();                 // current station
+const remote = await account.subscribeMarket(baseId);
+account.market(remote.base_id);                  // cached remote order book
+await account.unsubscribeMarket(remote.base_id); // stop watching one station
+await account.unsubscribeMarket();               // stop watching all stations
+```
 
+`marketSubscribed` stays true while you watch any station. The client restores
+active watches on reconnect. Leaving the original dock clears all books.
+If you subscribe by station POI ID, use that same ID or the returned
+`base_id` to unsubscribe.
+
+To watch nearby activity at your current POI, subscribe to observations.
+
+```ts
 await account.subscribeObservation();
 const view = account.observation();              // kept live by `observation_update`
 view?.nearby;                                    // players at your POI, keyed by player_id

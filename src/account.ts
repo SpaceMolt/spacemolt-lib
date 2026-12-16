@@ -564,8 +564,9 @@ export class Account {
   private attemptClose: ConnectionClosedError | null = null;
   private mutationLane: Promise<unknown> = Promise.resolve();
   private readonly serializeMutations: boolean;
-  private marketSubscribedState = false;
-  private subscribedMarketBaseId: string | undefined;
+  /** Canonical base ID to the station POI alias, if supplied when subscribing. */
+  private readonly subscribedMarkets = new Map<string, string | undefined>();
+  private marketDock: string | undefined;
   private observationSubscribedState = false;
   private observationActiveScanState = false;
   private subscribedObservationPoiId: string | undefined;
@@ -597,7 +598,10 @@ export class Account {
 
     // Keep the subscription caches current as their pushes arrive. Registered
     // before any user listener so the cache is updated first.
-    this.emitter.on<NotificationMarketUpdate>('market_update', (payload) => this.marketCache.applyUpdate(payload));
+    this.emitter.on<NotificationMarketUpdate>('market_update', (payload) => {
+      // A late delta cannot restore a dropped book without its baseline.
+      if (this.subscribedMarkets.has(payload.base_id)) this.marketCache.applyUpdate(payload);
+    });
     this.emitter.on<NotificationObservationUpdate>('observation_update', (payload) => {
       this.observationCache.applyUpdate(payload);
       // The server turns the costed active tier off on its own (fuel runs out)
@@ -743,14 +747,9 @@ export class Account {
     return this._authenticated;
   }
 
-  /**
-   * Whether `subscribeMarket()` is currently active on this instance —
-   * `resubscribe()` reads this directly to restore the subscription across a
-   * reconnect (this account's own `reconnectLoop`, or `reconnectOnce()`
-   * called by `SpacemoltClient` for a client-managed account).
-   */
+  /** Whether this account watches at least one station's market. */
   get marketSubscribed(): boolean {
-    return this.marketSubscribedState;
+    return this.subscribedMarkets.size > 0;
   }
 
   /** Whether `subscribeObservation()` is currently active — see `marketSubscribed`. */
@@ -1160,35 +1159,36 @@ export class Account {
   // --- subscriptions ---
 
   /**
-   * Subscribe to the order book of the station you're docked at. Returns the
-   * baseline snapshot and seeds the market cache; `market_update` pushes are
-   * merged automatically. Read with `account.market(baseId)`.
-   *
-   * The server subscription is scoped to "wherever you're currently docked"
-   * and has no explicit unsubscribe signal when it lapses: it's silently
-   * dropped server-side the instant you undock (`flushMarketSubscriptions`,
-   * `internal/game/market_subscriptions.go`), with no notification telling
-   * the client this happened. `checkSubscriptionsAgainstLocation` below is
-   * the client-side half of that — it watches for the same docked_at change
-   * and drops the stale book proactively, so `market()` can't keep serving a
-   * book the server has already stopped updating.
+   * Watch your current station or another charted station by base or POI ID.
+   * Read each book with `account.market(snapshot.base_id)`. Leaving the dock
+   * ends all watches, including those for remote stations.
    */
-  async subscribeMarket(): Promise<SubscribeMarketResponse> {
-    const result = await this.commands.spacemolt_market.subscribe_market();
+  async subscribeMarket(baseId?: string): Promise<SubscribeMarketResponse> {
+    const dock = this.location?.docked_at;
+    const result = await this.commands.spacemolt_market.subscribe_market(baseId ? { base_id: baseId } : undefined);
     const snapshot = requireStructuredContent(result, 'spacemolt_market/subscribe_market');
-    this.marketCache.seed(snapshot);
-    this.marketSubscribedState = true;
-    this.subscribedMarketBaseId = snapshot.base_id;
+    if (dock !== this.location?.docked_at && (dock || !this.location?.docked_at)) return snapshot;
+    const id = this.marketCache.seed(snapshot);
+    if (!id) throw new SpacemoltError('invalid_response', 'subscribe_market returned no base_id');
+    this.marketDock ??= this.location?.docked_at ?? (baseId ? undefined : id);
+    const alias = baseId && baseId !== id ? baseId : this.subscribedMarkets.get(id);
+    this.subscribedMarkets.set(id, alias);
     return snapshot;
   }
 
-  /** Unsubscribe from the current station's market and drop its cached book. */
-  async unsubscribeMarket(): Promise<void> {
-    const baseId = this.subscribedMarketBaseId ?? this.location?.docked_at ?? this.marketCache.bases()[0];
-    this.marketSubscribedState = false;
-    this.subscribedMarketBaseId = undefined;
-    await this.query('spacemolt_market', 'unsubscribe_market');
-    if (baseId) this.marketCache.drop(baseId);
+  /** Stop one watch by base ID or the POI ID used to subscribe. Omit to stop all. */
+  async unsubscribeMarket(baseId?: string): Promise<void> {
+    await this.commands.spacemolt_market.unsubscribe_market(baseId ? { base_id: baseId } : undefined);
+    this.dropMarkets(baseId);
+  }
+
+  private dropMarkets(baseId?: string): void {
+    for (const [id, alias] of this.subscribedMarkets) {
+      if (baseId && id !== baseId && alias !== baseId) continue;
+      this.marketCache.drop(id);
+      this.subscribedMarkets.delete(id);
+    }
+    if (!this.marketSubscribed) this.marketDock = undefined;
   }
 
   /** The cached order book for a base, if subscribed. */
@@ -1342,25 +1342,13 @@ export class Account {
     return this.observationCache.current();
   }
 
-  /**
-   * Detects a docked/POI change away from an active market or observation
-   * subscription and proactively drops the now-dead cache entry, mirroring
-   * the server's own silent unsubscribe-on-move (see the notes on
-   * `subscribeMarket`/`subscribeObservation`). Without this, `market()`/
-   * `observation()` would keep serving whatever was last cached — frozen,
-   * with nothing distinguishing it from a genuinely live book — for as long
-   * as nothing else happens to touch that specific base/POI again. Called
-   * after every state update that could carry a `location` change.
-   */
+  /** Market watches end when we leave the dock. Observation ends when we leave the POI. */
   private checkSubscriptionsAgainstLocation(): void {
-    if (
-      this.marketSubscribedState &&
-      this.subscribedMarketBaseId !== undefined &&
-      this.location?.docked_at !== this.subscribedMarketBaseId
-    ) {
-      this.marketCache.drop(this.subscribedMarketBaseId);
-      this.marketSubscribedState = false;
-      this.subscribedMarketBaseId = undefined;
+    if (this.marketSubscribed) {
+      const dock = this.location?.docked_at;
+      // With seedState:false a remote watch can precede the first location.
+      if (dock && !this.marketDock) this.marketDock = dock;
+      if (!dock || dock !== this.marketDock) this.dropMarkets();
     }
     if (
       this.observationSubscribedState &&
@@ -1465,6 +1453,8 @@ export class Account {
         break;
       }
       case 'fleet_undock':
+        // Without a location baseline, the patch cannot trigger the dock check.
+        if (!this.location) this.dropMarkets();
         changed = this.cache.patchSection('location', { docked_at: null });
         break;
       case 'fleet_dock':
@@ -1981,11 +1971,12 @@ export class Account {
   }
 
   private async resubscribe(): Promise<void> {
-    if (this.marketSubscribedState) {
+    for (const baseId of this.subscribedMarkets.keys()) {
       try {
-        await this.subscribeMarket();
-      } catch {
-        /* best-effort */
+        await this.subscribeMarket(baseId);
+      } catch (err) {
+        if (err instanceof ConnectionClosedError) return;
+        this.dropMarkets(baseId);
       }
     }
     if (this.observationSubscribedState) {
