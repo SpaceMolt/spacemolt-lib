@@ -64,6 +64,15 @@ test('re-seeding an equal snapshot reports no change and keeps section objects',
   expect(cache.ship?.fuel).toBe(90);
 });
 
+test('a ship read during the first refresh still lets it seed cargo for the same ship', async () => {
+  const cache = new StateCache();
+  const before = { ...cache.snapshot() };
+  cache.seed({ ship: ship({ fuel: 75 }) }, before, true);
+  cache.seed(SNAPSHOT, before);
+  expect(cache.ship?.fuel).toBe(75);
+  expect(cache.cargo).toEqual(SNAPSHOT.cargo);
+});
+
 test('applyDelta replaces present sections and leaves absent ones untouched', () => {
   const cache = new StateCache();
   cache.seed(SNAPSHOT);
@@ -801,6 +810,141 @@ test('a mobile capital transit delta replaces the whole location section', async
   // Sol's neighbours must not survive under Markeb's system_id.
   expect(account.location?.connections).toEqual(['sol']);
   expect(statusCalls).toBe(0);
+});
+
+test('refresh repairs fuel and cargo while an active scan updates nearby players', async () => {
+  const { account, socket } = await seededAccount();
+  const poi = { poi_id: 'earth_station', system_id: 'sol', active_scan: true, unknown_signature: false };
+  socket.onClientSend = (frame, s) => {
+    s.serverSend({
+      type: 'result',
+      request_id: frame.request_id,
+      payload: { result: 'ok', structuredContent: { ...poi, nearby: [] } },
+    });
+  };
+  await account.subscribeObservation(true);
+  const changes: StateSection[][] = [];
+  account.onStateChange((sections) => changes.push(sections));
+  socket.onClientSend = (frame, s) => {
+    s.serverSend({ type: 'observation_update', payload: { ...poi, tick: 5, nearby_changed: [nearbyPlayer()] } });
+    s.serverSend({
+      type: 'result',
+      request_id: frame.request_id,
+      payload: { result: 'ok', structuredContent: { ...SNAPSHOT, ship: ship({ fuel: 85 }), cargo: [] } },
+    });
+  };
+  const state = await account.refresh();
+  expect(state.ship?.fuel).toBe(85);
+  expect(state.cargo).toEqual([]);
+  expect(state.location?.nearby_players).toEqual([nearbyPlayer()]);
+  // A scan tick with no change to presence must leave location alone.
+  const previousLocation = account.location;
+  socket.serverSend({ type: 'observation_update', payload: { ...poi, tick: 6, ship_counts: { earth_station: 3 } } });
+  expect(account.location).toBe(previousLocation);
+  expect(changes).toEqual([['location'], ['ship', 'cargo']]);
+});
+
+test('active ship and cargo reads repair the cache without switching to a parked ship', async () => {
+  const { account, socket } = await seededAccount();
+  const changes: StateSection[][] = [];
+  account.onStateChange((sections) => changes.push(sections));
+  socket.onClientSend = (frame, s) => {
+    const structuredContent =
+      frame.action === 'get_cargo'
+        ? { ship: ship({ fuel: 70 }), cargo: [], credits: 0 }
+        : { ship: ship({ id: frame.payload?.id ? 'parked' : 'ship_1', fuel: 80 }), modules: [] };
+    s.serverSend({ type: 'result', request_id: frame.request_id, payload: { result: 'ok', structuredContent } });
+  };
+  await account.commands.spacemolt.get_ship();
+  expect(account.ship?.fuel).toBe(80);
+  expect(account.state.modules).toEqual([]);
+  await account.query('spacemolt', 'get_cargo');
+  expect(account.ship?.fuel).toBe(70);
+  expect(account.cargo).toEqual([]);
+  expect(account.credits).toBe(0);
+  await account.commands.spacemolt.get_ship({ id: 'parked' });
+  expect(account.ship?.id).toBe('ship_1');
+  expect(account.ship?.fuel).toBe(70);
+  expect(account.location).toEqual(SNAPSHOT.location);
+  expect(changes).toEqual([
+    ['ship', 'modules'],
+    ['player', 'ship', 'cargo'],
+  ]);
+});
+
+test('a full read clears omitted ship sections when the pilot becomes a passenger', async () => {
+  const { account, socket } = await seededAccount();
+  const changes: StateSection[][] = [];
+  account.onStateChange((sections) => changes.push(sections));
+  socket.onClientSend = (frame, s) => {
+    const { ship, cargo, ...passenger } = SNAPSHOT;
+    s.serverSend({
+      type: 'result',
+      request_id: frame.request_id,
+      payload: { result: 'ok', structuredContent: passenger },
+    });
+  };
+  await account.commands.spacemolt.get_state();
+  expect(account.ship).toBeUndefined();
+  expect(account.cargo).toBeUndefined();
+  expect(changes).toEqual([['ship', 'cargo']]);
+});
+
+test('a late ship read cannot attach the old modules to a newly selected ship', async () => {
+  const { account, socket } = await seededAccount();
+  socket.onClientSend = (frame, s) => {
+    s.serverSend({
+      type: 'action_result',
+      payload: { command: 'switch_ship', tick: 2, result: { ship: ship({ id: 'ship_2' }) } },
+    });
+    s.serverSend({
+      type: 'result',
+      request_id: frame.request_id,
+      payload: { result: 'ok', structuredContent: { ship: ship(), modules: [] } },
+    });
+  };
+  await account.commands.spacemolt.get_ship();
+  expect(account.ship?.id).toBe('ship_2');
+  expect(account.state.modules).toBeUndefined();
+});
+
+test('a late cargo read repairs fuel without reverting a newer manifest or trade balance', async () => {
+  const { account, socket } = await seededAccount();
+  socket.onClientSend = (frame, s) => {
+    s.serverSend({
+      type: 'action_result',
+      payload: { command: 'mine', tick: 2, result: { cargo: [cargoItem({ quantity: 12 })] } },
+    });
+    s.serverSend({ type: 'trade_complete', payload: { trade_id: 't1', your_credits: 20, message: 'Done' } });
+    s.serverSend({
+      type: 'result',
+      request_id: frame.request_id,
+      payload: { result: 'ok', structuredContent: { ship: ship({ fuel: 98 }), cargo: [], credits: 50 } },
+    });
+  };
+  const result = await account.commands.spacemolt.get_cargo();
+  expect(result.structuredContent?.cargo).toEqual([]);
+  expect(account.cargo?.[0]?.quantity).toBe(12);
+  expect(account.credits).toBe(20);
+  expect(account.ship?.fuel).toBe(98);
+});
+
+test('jump and trade pushes update absolute balances without extra reads', async () => {
+  const { account, socket } = await seededAccount();
+  const sent = socket.sent.length;
+  const changes: StateSection[][] = [];
+  account.onStateChange((sections) => changes.push(sections));
+  socket.serverSend({
+    type: 'ok',
+    payload: { action: 'jump', destination: 'markeb', arrival_tick: 60, is_wormhole: false, fuel: 0 },
+  });
+  expect(account.ship?.fuel).toBe(0);
+  expect(account.location?.in_transit).toBe(true);
+  socket.serverSend({ type: 'trade_complete', payload: { trade_id: 't1', your_credits: 0, message: 'Done' } });
+  expect(account.credits).toBe(0);
+  expect(account.cargo).toEqual(SNAPSHOT.cargo);
+  expect(changes).toEqual([['ship', 'location'], ['player']]);
+  expect(socket.sent).toHaveLength(sent);
 });
 
 test('refresh does not roll the cache back when a newer delta lands before its snapshot', async () => {

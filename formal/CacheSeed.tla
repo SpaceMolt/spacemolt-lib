@@ -8,21 +8,21 @@
 (* Client: refresh() sends get_status and seeds the cache from the reply;  *)
 (* routeFrame applies each delta as it arrives.                            *)
 (*                                                                         *)
-(* State is abstracted to a version number; a delta or a snapshot carries  *)
-(* the server version it describes.                                        *)
+(* Model one section independently. Its version stands for the section's  *)
+(* object identity. Writes to other sections leave that identity intact.   *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences
 
-CONSTANTS MaxActions, Fixed  \* Fixed: drop a snapshot if a delta landed meanwhile
+CONSTANTS MaxActions, Fixed  \* Fixed: skip this section if it received a delta
 
 VARIABLES
   srv,      \* server state version
   wire,     \* frames in flight, in order
   cache,    \* client cache version
-  rev,      \* client stateRevision
+  rev,      \* client section revision
   pcQ,      \* refresh(): "idle","sent","snap","done"
   snap,     \* version the server snapshot captured
-  revAtSend \* stateRevision when refresh() sent get_status
+  revAtSend \* section revision when refresh() sent get_status
 
 vars == <<srv, wire, cache, rev, pcQ, snap, revAtSend>>
 

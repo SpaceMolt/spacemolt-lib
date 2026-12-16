@@ -87,8 +87,14 @@ account.credits, account.ship, account.location, account.cargo, account.skills;
 account.on('mining_yield', (y) => console.log(y.quantity, y.resource_id));
 ```
 
-Do not poll `get_status` (or `get_ship`, `get_cargo`, storage reads) to watch
-state: the cache already holds it. Game state changes once per 10-second tick.
+Some events omit the new totals. After a trade, a Field Workshop deposit or
+fuel use without a ship update, one `get_cargo()` updates both cargo and fuel.
+`get_ship()` updates the active ship and modules. A lookup by ID leaves the
+cache alone. For a full update, use `account.refresh()`. Each read preserves
+sections that changed during the request.
+
+Do not poll `get_status`, `get_ship`, `get_cargo` or storage reads.
+Game state changes once per 10-second tick.
 A second read of one of these in a tick, repeated for unchanged data, fails
 with `read_repeat_limited`. It is not retried for you: read the cache, or try
 again next tick.

@@ -23,22 +23,25 @@ export class StateCache {
   private state: GameState = {};
 
   /**
-   * Replace the cache from a canonical full snapshot (e.g. `get_status`).
-   * Returns only the sections whose content differs from the cache; an equal
-   * section keeps its old object, so a periodic refresh that finds nothing new
-   * wakes no listener (and no listener re-reads the server for it).
+   * Merge a query response. A full snapshot clears omitted sections, while
+   * a partial read leaves them alone. Pass a shallow copy of the cache from
+   * before the request to protect newer writes: every patch and delta replaces
+   * its section object. Equal sections keep their identity and wake no listener.
    */
-  seed(snapshot: V2GameState): StateSection[] {
-    const next: GameState = {};
+  seed(snapshot: V2GameState, before?: Readonly<GameState>, partial = false): StateSection[] {
+    const next = { ...this.state };
     const changed: StateSection[] = [];
+    const switchedShip = before && before.ship?.id !== this.state.ship?.id && snapshot.ship?.id !== this.state.ship?.id;
     for (const section of STATE_SECTIONS) {
-      if (!copySection(next, snapshot, section)) continue;
       const prev = this.state[section];
-      if (prev !== undefined && JSON.stringify(prev) === JSON.stringify(next[section])) {
-        Object.assign(next, { [section]: prev });
-      } else {
-        changed.push(section);
-      }
+      if (before && before[section] !== prev) continue;
+      // Even an unchanged manifest or fit belongs to the previous ship.
+      if (switchedShip && (section === 'cargo' || section === 'modules')) continue;
+      const value = snapshot[section];
+      if (partial && value === undefined) continue;
+      if (prev === value || (prev && value && JSON.stringify(prev) === JSON.stringify(value))) continue;
+      if (!copySection(next, snapshot, section)) delete next[section];
+      changed.push(section);
     }
     this.state = next;
     return changed;

@@ -133,9 +133,10 @@ reuse after its request timed out can settle on the wrong response.
 
 ### Local state cache
 
-Seeded from `get_status` after auth and updated from the delta on every
-mutation outcome. The `gift_received`, `refueled_by` and `repaired_by` pushes
-also update credits, fuel and hull. Read it locally:
+After login, the library seeds the cache from `get_status`. Mutation deltas
+update the sections they include. Gifts, refuels and repairs also update the
+cache. Jump departure updates fuel when the server reports it. A completed
+trade updates the offerer's credits when it includes `your_credits`.
 
 ```ts
 // the 9 sections: player, ship, modules, cargo, location, missions, queue, skills, prize_recoveries
@@ -144,8 +145,22 @@ account.player, account.ship, account.location, account.cargo, account.skills, a
 account.prizeRecoveries;   // active intact-ship recovery operations
 account.hasPendingAction;  // true while a tick-deferred action is queued
 account.onStateChange((sections) => console.log('changed:', sections));
-await account.refresh();   // force a fresh snapshot — only after an event that sends no delta, never in a loop
+await account.refresh();   // request a full snapshot and return the updated cache
 ```
+
+Each read keeps any section that changed while the request was in flight.
+For example, a nearby player update during `refresh()` preserves that location
+update and still lets the snapshot correct fuel and cargo.
+
+- `refresh()`, `get_status()` and `get_state()` update the full cache.
+- `get_ship()` updates your ship and modules. A lookup by ID leaves the cache alone.
+- `get_cargo()` updates your ship and cargo. Both ship and cargo reads also
+  update your cached credit balance when the server includes it.
+
+Travel, cloaking, active scans and linked field generators can consume fuel
+without a ship update. A Field Workshop deposit or a trade can change cargo
+without sending the full manifest. When you need exact values, use one
+`get_cargo()` for both fuel and cargo. The library does not poll or estimate costs.
 
 ### Live events
 
