@@ -6,6 +6,7 @@ import { MemoryCredentialStore } from '../src/auth/credentials.ts';
 import type { WelcomeFrame } from '../src/protocol.ts';
 import { mockFactory, type MockSocket } from './mock-socket.ts';
 import { requireValue } from './require-value.ts';
+import { gameState, player } from './fixtures.ts';
 
 function welcomePayload(): WelcomeFrame['payload'] {
   return {
@@ -55,7 +56,10 @@ function autoServeToken(socket: MockSocket, username: string): void {
       s.serverSend({
         type: 'result',
         request_id: frame.request_id,
-        payload: { result: 'ok', structuredContent: { player: { id: `plr_${username}`, username } } },
+        payload: {
+          result: 'ok',
+          structuredContent: gameState({ player: player({ id: `plr_${username}`, username }) }),
+        },
       });
     }
   };

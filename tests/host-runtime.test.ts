@@ -7,6 +7,7 @@ import type { InboundFrame, WelcomeFrame } from '../src/protocol.ts';
 import { ConnectionClosedError } from '../src/errors.ts';
 import { mockFactory, MockSocket } from './mock-socket.ts';
 import { requireValue } from './require-value.ts';
+import { gameState, player } from './fixtures.ts';
 
 const welcome: WelcomeFrame['payload'] = {
   version: 'test',
@@ -36,7 +37,10 @@ function wire(serve?: (frame: InboundFrame, socket: MockSocket) => void) {
             s.serverSend({
               type: 'result',
               request_id: frame.request_id,
-              payload: { result: 'ok', structuredContent: { player: { id: 'player', username: 'pilot' } } },
+              payload: {
+                result: 'ok',
+                structuredContent: gameState({ player: player({ id: 'player', username: 'pilot' }) }),
+              },
             });
         });
       queueMicrotask(() => socket.serverSend({ type: 'welcome', payload: welcome }));

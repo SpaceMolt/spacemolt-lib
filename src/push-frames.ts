@@ -69,6 +69,8 @@ export interface OkJumpStarted extends PushBase {
   arrival_tick: number;
   /** True when the jump routes through a wormhole rather than a lane. */
   is_wormhole: boolean;
+  /** Fuel left after the jump cost, when the server reports it. */
+  fuel?: number;
 }
 
 /** Your fleet leader started an in-system travel and pulled you along. */

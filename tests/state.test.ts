@@ -64,6 +64,17 @@ test('re-seeding an equal snapshot reports no change and keeps section objects',
   expect(cache.ship?.fuel).toBe(90);
 });
 
+test('a ship read during the first refresh still lets it seed cargo for the same ship', async () => {
+  const cache = new StateCache();
+  const before = cache.beginRead();
+  cache.seed({ ship: ship({ fuel: 75 }), credits: 37 }, cache.beginRead(), true);
+  cache.seed(SNAPSHOT, before);
+  expect(cache.ship?.fuel).toBe(75);
+  expect(cache.cargo).toEqual(SNAPSHOT.cargo);
+  expect(cache.player?.username).toBe('Nova');
+  expect(cache.credits).toBe(37);
+});
+
 test('applyDelta replaces present sections and leaves absent ones untouched', () => {
   const cache = new StateCache();
   cache.seed(SNAPSHOT);
@@ -244,6 +255,8 @@ test('a fleet jump drops system-level location fields it cannot refresh', async 
   expect(account.location?.docked_at).toBe('sol_station');
   expect(account.location?.connections).toEqual(['alpha_centauri']);
 
+  // Hold the status reply until we inspect the arrival push on its own.
+  socket.onClientSend = undefined;
   socket.serverSend({
     type: 'ok',
     payload: { action: 'jumped', system: 'Markeb', system_id: 'markeb', from_system: 'Sol', navigation_xp: 3 },
@@ -257,12 +270,22 @@ test('a fleet jump drops system-level location fields it cannot refresh', async 
   expect(account.location?.security_status).toBeUndefined();
   // Arriving anywhere means no longer docked; the server reports that as null.
   expect(account.location?.docked_at).toBeNull();
+  socket.serverSend({
+    type: 'result',
+    request_id: socket.lastRequestId(),
+    payload: {
+      result: 'ok',
+      structuredContent: { ...SNAPSHOT, location: location({ system_id: 'markeb', connections: ['sol'] }) },
+    },
+  });
+  expect(account.location?.connections).toEqual(['sol']);
 });
 
 // Travel stays inside one system, so the system-level fields remain true and
 // are deliberately kept — only the POI-scoped data is invalidated.
 test('an intra-system arrival keeps the system-level location fields', async () => {
   const { account, socket } = await seededAccount();
+  socket.onClientSend = undefined;
   socket.serverSend({
     type: 'ok',
     payload: { action: 'arrived', poi: 'Sol Asteroid Belt', poi_id: 'sol_belt' },
@@ -275,6 +298,12 @@ test('an intra-system arrival keeps the system-level location fields', async () 
   // POI-scoped data describes the POI just left.
   expect(account.location?.resources).toBeUndefined();
   expect(account.location?.nearby_players).toBeUndefined();
+  socket.serverSend({
+    type: 'result',
+    request_id: socket.lastRequestId(),
+    payload: { result: 'ok', structuredContent: { ...SNAPSHOT, location: location({ poi_id: 'sol_belt' }) } },
+  });
+  expect(account.location?.nearby_players).toEqual([]);
 });
 
 test('fleet follower travel pushes update transit and arrival location', async () => {
@@ -801,6 +830,298 @@ test('a mobile capital transit delta replaces the whole location section', async
   // Sol's neighbours must not survive under Markeb's system_id.
   expect(account.location?.connections).toEqual(['sol']);
   expect(statusCalls).toBe(0);
+});
+
+function replyWithState(socket: MockSocket, request_id: string | undefined, structuredContent: V2GameState): void {
+  socket.serverSend({ type: 'result', request_id, payload: { result: 'ok', structuredContent } });
+}
+
+test('a gift in the same batch as a balance read adds to the returned balance', async () => {
+  const { account, socket } = await seededAccount();
+  socket.onClientSend = (frame, s) =>
+    s.serverSendRaw(
+      [
+        JSON.stringify({
+          type: 'result',
+          request_id: frame.request_id,
+          payload: { result: 'ok', structuredContent: { ship: ship(), credits: 6000 } },
+        }),
+        JSON.stringify({ type: 'gift_received', payload: { sender: 'Friend', credits: 250 } }),
+      ].join('\n'),
+    );
+  await account.commands.spacemolt.get_ship();
+  expect(account.credits).toBe(6250);
+});
+
+test('a malformed status response leaves the cached sections intact', async () => {
+  const { account, socket } = await seededAccount();
+  socket.onClientSend = (frame, s) => replyWithState(s, frame.request_id, {});
+  const result = await account.commands.spacemolt.get_status();
+  expect(result.structuredContent).toEqual({});
+  await expect(account.refresh()).rejects.toMatchObject({ code: 'invalid_response' });
+  expect(account.state).toEqual(SNAPSHOT);
+});
+
+test('overlapping reads accept newer values even when the earlier reply lands first', async () => {
+  const { account, socket } = await seededAccount();
+  socket.onClientSend = undefined;
+  const first = account.commands.spacemolt.get_ship(undefined, 'first');
+  const second = account.commands.spacemolt.get_cargo('second');
+  const reply = (request_id: string, fuel: number) =>
+    socket.serverSend({
+      type: 'result',
+      request_id,
+      payload: { result: 'ok', structuredContent: { ship: ship({ fuel }), credits: fuel } },
+    });
+  reply('first', 90);
+  await first;
+  reply('second', 89);
+  await second;
+  expect(account.ship?.fuel).toBe(89);
+  expect(account.credits).toBe(89);
+
+  // An unchanged newer reply also fences off a delayed older value.
+  const older = account.commands.spacemolt.get_ship(undefined, 'older');
+  const newer = account.commands.spacemolt.get_cargo('newer');
+  reply('newer', 89);
+  await newer;
+  reply('older', 90);
+  await older;
+  expect(account.ship?.fuel).toBe(89);
+  expect(account.credits).toBe(89);
+});
+
+test('a partial read of a different active ship clears the previous hold', async () => {
+  const { account, socket } = await seededAccount();
+  socket.onClientSend = (frame, s) => replyWithState(s, frame.request_id, { ship: ship({ id: 'new' }), modules: [] });
+  await account.commands.spacemolt.get_ship();
+  expect(account.ship?.id).toBe('new');
+  expect(account.cargo).toBeUndefined();
+});
+
+test('an intervening refuel cannot put cargo from another ship into the current hold', async () => {
+  const { account, socket } = await seededAccount();
+  socket.onClientSend = (frame, s) => {
+    s.serverSend({ type: 'refueled_by', payload: { fuel_now: 120, fuel_max: 150 } });
+    replyWithState(s, frame.request_id, { ship: ship({ id: 'other' }), cargo: [] });
+  };
+  await account.commands.spacemolt.get_cargo();
+  expect(account.ship?.fuel).toBe(120);
+  expect(account.cargo).toEqual(SNAPSHOT.cargo);
+});
+
+test('editing a command result does not mutate the cached ship or cargo', async () => {
+  const { account, socket } = await seededAccount();
+  socket.onClientSend = (frame, s) =>
+    replyWithState(s, frame.request_id, { ship: ship({ fuel: 42 }), cargo: [cargoItem({ quantity: 12 })] });
+  const { structuredContent } = await account.commands.spacemolt.get_cargo();
+  requireValue(structuredContent?.ship).fuel = 0;
+  structuredContent?.cargo?.pop();
+  expect(account.ship?.fuel).toBe(42);
+  expect(account.cargo?.[0]?.quantity).toBe(12);
+});
+
+test('movement during the first status read prevents a stale location seed', async () => {
+  const { factory, sockets } = mockFactory();
+  const account = new Account({ webSocketFactory: factory, seedState: false });
+  const connected = account.connect();
+  const socket = requireValue(sockets[0]);
+  socket.serverSend({ type: 'welcome', payload: welcomePayload() });
+  await connected;
+  socket.onClientSend = (frame, s) => {
+    s.serverSend({ type: 'ok', payload: { action: 'fleet_undock' } });
+    replyWithState(s, frame.request_id, { ...SNAPSHOT, location: location({ docked_at: 'old' }) });
+  };
+  await account.refresh();
+  expect(account.location?.docked_at).not.toBe('old');
+  expect(account.ship?.fuel).toBe(100);
+});
+
+test('a legacy dock invalidates a status request before its own reply arrives', async () => {
+  const { account, socket } = await seededAccount();
+  socket.onClientSend = undefined;
+  const older = account.commands.spacemolt.get_status('older');
+  socket.serverSend({ type: 'ok', payload: { action: 'fleet_dock', base: 'Earth Station' } });
+  const reply = (request_id: string, docked_at: string) =>
+    socket.serverSend({
+      type: 'result',
+      request_id,
+      payload: { result: 'ok', structuredContent: { ...SNAPSHOT, location: location({ docked_at }) } },
+    });
+  reply('older', 'old');
+  await older;
+  expect(account.location?.docked_at).not.toBe('old');
+  reply(requireValue(socket.lastRequestId()), 'earth_station');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(account.location?.docked_at).toBe('earth_station');
+});
+
+test('a refresh preserves the full observation list and an empty resync clears it', async () => {
+  const { account, socket } = await seededAccount();
+  const poi = { poi_id: 'earth_station', system_id: 'sol', active_scan: false, unknown_signature: false };
+  const pirates = Array.from({ length: 25 }, (_, i) => ({
+    pirate_id: String(i),
+    name: 'Raider',
+    tier: 'raider',
+    is_boss: false,
+    status: 'hostile',
+    hull: 80,
+    max_hull: 100,
+    shield: 5,
+    max_shield: 10,
+  }));
+  socket.onClientSend = (frame, s) => {
+    const structuredContent =
+      frame.action === 'subscribe_observation'
+        ? { ...poi, nearby: [], pirates }
+        : {
+            ...SNAPSHOT,
+            location: location({ nearby_pirates: pirates.slice(0, 20), nearby_pirate_count: 25, docked_at: 'here' }),
+          };
+    s.serverSend({ type: 'result', request_id: frame.request_id, payload: { result: 'ok', structuredContent } });
+  };
+  await account.subscribeObservation();
+  await account.refresh();
+  socket.serverSend({ type: 'observation_update', payload: { ...poi, tick: 6, ship_counts: { earth_station: 3 } } });
+  expect(account.location?.docked_at).toBe('here');
+  expect(account.location?.nearby_pirates).toHaveLength(25);
+  socket.serverSend({ type: 'observation_update', payload: { ...poi, tick: 7, resync: true } });
+  expect(account.observation()?.pirates.size).toBe(0);
+  expect(account.location?.nearby_pirates).toEqual([]);
+});
+
+test('a parked ship lookup by raw ID cannot replace the active ship', async () => {
+  const { account, socket } = await seededAccount();
+  socket.onClientSend = (frame, s) => replyWithState(s, frame.request_id, { ship: ship({ id: 'parked' }) });
+  await account.query('spacemolt', 'get_ship', { SHIP_ID: 'parked' });
+  expect(account.ship?.id).toBe('ship_1');
+});
+
+test('an equal read keeps the live state view connected to later updates', async () => {
+  const { account, socket } = await seededAccount();
+  const view = account.state;
+  await account.refresh();
+  socket.serverSend({ type: 'action_result', payload: { command: 'mine', tick: 2, result: { cargo: [] } } });
+  expect(view.cargo).toEqual([]);
+});
+
+test('refresh repairs fuel and cargo while an active scan updates nearby players', async () => {
+  const { account, socket } = await seededAccount();
+  const poi = { poi_id: 'earth_station', system_id: 'sol', active_scan: true, unknown_signature: false };
+  socket.onClientSend = (frame, s) => {
+    s.serverSend({
+      type: 'result',
+      request_id: frame.request_id,
+      payload: { result: 'ok', structuredContent: { ...poi, nearby: [] } },
+    });
+  };
+  await account.subscribeObservation(true);
+  const changes: StateSection[][] = [];
+  account.onStateChange((sections) => changes.push(sections));
+  socket.onClientSend = (frame, s) => {
+    s.serverSend({ type: 'observation_update', payload: { ...poi, tick: 5, nearby_changed: [nearbyPlayer()] } });
+    replyWithState(s, frame.request_id, { ...SNAPSHOT, ship: ship({ fuel: 85 }), cargo: [] });
+  };
+  const state = await account.refresh();
+  expect(state.ship?.fuel).toBe(85);
+  expect(state.cargo).toEqual([]);
+  expect(state.location?.nearby_players).toEqual([nearbyPlayer()]);
+  // A scan tick with no change to presence must leave location alone.
+  const previousLocation = account.location;
+  socket.serverSend({ type: 'observation_update', payload: { ...poi, tick: 6, ship_counts: { earth_station: 3 } } });
+  expect(account.location).toBe(previousLocation);
+  expect(changes).toEqual([['location'], ['ship', 'cargo']]);
+});
+
+test('active ship and cargo reads repair the cache without switching to a parked ship', async () => {
+  const { account, socket } = await seededAccount();
+  const changes: StateSection[][] = [];
+  account.onStateChange((sections) => changes.push(sections));
+  socket.onClientSend = (frame, s) => {
+    const structuredContent =
+      frame.action === 'get_cargo'
+        ? { ship: ship({ fuel: 70 }), cargo: [], credits: 0 }
+        : { ship: ship({ id: frame.payload?.id ? 'parked' : 'ship_1', fuel: 80 }), modules: [] };
+    s.serverSend({ type: 'result', request_id: frame.request_id, payload: { result: 'ok', structuredContent } });
+  };
+  await account.commands.spacemolt.get_ship();
+  expect(account.ship?.fuel).toBe(80);
+  expect(account.state.modules).toEqual([]);
+  await account.query('spacemolt', 'get_cargo');
+  expect(account.ship?.fuel).toBe(70);
+  expect(account.cargo).toEqual([]);
+  expect(account.credits).toBe(0);
+  await account.commands.spacemolt.get_ship({ id: 'parked' });
+  expect(account.ship?.id).toBe('ship_1');
+  expect(account.ship?.fuel).toBe(70);
+  expect(account.location).toEqual(SNAPSHOT.location);
+  expect(changes).toEqual([
+    ['ship', 'modules'],
+    ['player', 'ship', 'cargo'],
+  ]);
+});
+
+test('a full read clears omitted ship sections when the pilot becomes a passenger', async () => {
+  const { account, socket } = await seededAccount();
+  const changes: StateSection[][] = [];
+  account.onStateChange((sections) => changes.push(sections));
+  socket.onClientSend = (frame, s) => {
+    const { ship, cargo, ...passenger } = SNAPSHOT;
+    replyWithState(s, frame.request_id, passenger);
+  };
+  await account.commands.spacemolt.get_state();
+  expect(account.ship).toBeUndefined();
+  expect(account.cargo).toBeUndefined();
+  expect(changes).toEqual([['ship', 'cargo']]);
+});
+
+test('a late ship read cannot attach the old modules to a newly selected ship', async () => {
+  const { account, socket } = await seededAccount();
+  socket.onClientSend = (frame, s) => {
+    s.serverSend({
+      type: 'action_result',
+      payload: { command: 'switch_ship', tick: 2, result: { ship: ship({ id: 'ship_2' }) } },
+    });
+    replyWithState(s, frame.request_id, { ship: ship(), modules: [] });
+  };
+  await account.commands.spacemolt.get_ship();
+  expect(account.ship?.id).toBe('ship_2');
+  expect(account.state.modules).toBeUndefined();
+});
+
+test('a late cargo read repairs fuel without reverting a newer manifest or trade balance', async () => {
+  const { account, socket } = await seededAccount();
+  socket.onClientSend = (frame, s) => {
+    s.serverSend({
+      type: 'action_result',
+      payload: { command: 'mine', tick: 2, result: { cargo: [cargoItem({ quantity: 12 })] } },
+    });
+    s.serverSend({ type: 'trade_complete', payload: { trade_id: 't1', your_credits: 20, message: 'Done' } });
+    replyWithState(s, frame.request_id, { ship: ship({ fuel: 98 }), cargo: [], credits: 50 });
+  };
+  const result = await account.commands.spacemolt.get_cargo();
+  expect(result.structuredContent?.cargo).toEqual([]);
+  expect(account.cargo?.[0]?.quantity).toBe(12);
+  expect(account.credits).toBe(20);
+  expect(account.ship?.fuel).toBe(98);
+});
+
+test('jump and trade pushes update absolute balances without extra reads', async () => {
+  const { account, socket } = await seededAccount();
+  const sent = socket.sent.length;
+  const changes: StateSection[][] = [];
+  account.onStateChange((sections) => changes.push(sections));
+  socket.serverSend({
+    type: 'ok',
+    payload: { action: 'jump', destination: 'markeb', arrival_tick: 60, is_wormhole: false, fuel: 0 },
+  });
+  expect(account.ship?.fuel).toBe(0);
+  expect(account.location?.in_transit).toBe(true);
+  socket.serverSend({ type: 'trade_complete', payload: { trade_id: 't1', your_credits: 0, message: 'Done' } });
+  expect(account.credits).toBe(0);
+  expect(account.cargo).toEqual(SNAPSHOT.cargo);
+  expect(changes).toEqual([['ship', 'location'], ['player']]);
+  expect(socket.sent).toHaveLength(sent);
 });
 
 test('refresh does not roll the cache back when a newer delta lands before its snapshot', async () => {
