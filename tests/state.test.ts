@@ -168,6 +168,66 @@ test('action_result deltas update the cache and fire onStateChange', async () =>
   expect(changes.at(-1)?.sort()).toEqual(['cargo', 'queue'] satisfies StateSection[]);
 });
 
+test('location_update moves the ship and clears the old POI before listeners run', async () => {
+  const { account, socket } = await seededAccount();
+  socket.serverSend({ type: 'ok', payload: { action: 'fleet_dock', base_id: 'earth_base' } });
+  socket.onClientSend = (frame, s) =>
+    s.serverSend({
+      type: 'result',
+      request_id: frame.request_id,
+      payload: {
+        result: 'ok',
+        structuredContent:
+          frame.action === 'subscribe_market'
+            ? { base_id: 'remote', items: [] }
+            : { poi_id: 'earth_station', system_id: 'sol', nearby: [nearbyPlayer()] },
+      },
+    });
+  await account.subscribeObservation();
+  await account.subscribeMarket('remote');
+  expect(account.marketSubscribed).toBe(true);
+  const sent = socket.sent.length;
+  const changes: StateSection[][] = [];
+  account.onStateChange((sections) => changes.push(sections));
+  let observedPoi: string | undefined;
+  account.on('location_update', () => {
+    observedPoi = account.location?.poi_id;
+  });
+  socket.serverSend({
+    type: 'location_update',
+    payload: { system_id: 'sol', poi_id: 'sol_belt', poi_name: 'Sol Belt', message: 'Your ship drifted clear.' },
+  });
+  expect(observedPoi).toBe('sol_belt');
+  expect(account.location?.poi_name).toBe('Sol Belt');
+  expect(account.location?.system_name).toBe('Sol');
+  expect(account.location?.connections).toEqual(['alpha_centauri']);
+  expect(account.location?.docked_at).toBeNull();
+  expect(account.location?.nearby_players).toBeUndefined();
+  expect(account.location?.resources).toBeUndefined();
+  expect(account.observation()).toBeNull();
+  expect(account.market('remote')).toBeUndefined();
+  expect(changes).toEqual([['location']]);
+  expect(socket.sent).toHaveLength(sent);
+});
+
+test('location_update clears stale transit and system data only for a valid move', async () => {
+  const { account, socket } = await seededAccount();
+  socket.serverSend({ type: 'ok', payload: { action: 'travel', destination: 'sol_belt', arrival_tick: 9 } });
+  const transit = account.location;
+  socket.serverSend({ type: 'location_update', payload: { system_id: 'markeb', poi_id: 'eddy' } });
+  expect(account.location).toBe(transit);
+  socket.serverSend({
+    type: 'location_update',
+    payload: { system_id: 'markeb', poi_id: 'eddy', poi_name: 'Quantum Eddy', message: 'Moved.' },
+  });
+  expect(account.location?.system_id).toBe('markeb');
+  expect(account.location?.system_name).toBeUndefined();
+  expect(account.location?.connections).toBeUndefined();
+  expect(account.location?.security_status).toBeUndefined();
+  expect(account.location?.in_transit).toBe(false);
+  expect(account.location?.transit_arrival_tick).toBeUndefined();
+});
+
 test('fleet follower movement pushes keep the local location cache current', async () => {
   const { account, socket } = await seededAccount();
   socket.onClientSend = (frame, s) => {

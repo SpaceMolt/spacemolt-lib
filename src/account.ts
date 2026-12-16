@@ -252,6 +252,7 @@ const ARRIVED: Partial<V2Location> = {
   poi_name: undefined,
   poi_type: undefined,
   resources: undefined,
+  star_sightings: undefined,
   nearby_players: undefined,
   nearby_player_count: undefined,
   nearby_prizes: undefined,
@@ -279,6 +280,7 @@ const ARRIVED: Partial<V2Location> = {
  */
 const ARRIVED_IN_NEW_SYSTEM: Partial<V2Location> = {
   ...ARRIVED,
+  system_name: undefined,
   connections: undefined,
   frontier_tier: undefined,
   empire: undefined,
@@ -1362,10 +1364,10 @@ export class Account {
   }
 
   /**
-   * Movement that the state delta does not cover arrives as a plain `ok` push.
-   * Bridge its location data into the cache.
+   * Bridge a server relocation (`location_update`) or an `ok` movement push
+   * into the cache when no state delta covers the move.
    *
-   * Two kinds of movement land here. **Transit start** (`travel`/`jump`, and
+   * Two kinds of `ok` land here. **Transit start** (`travel`/`jump`, and
    * their `fleet_` variants) is never delivered as a delta by design: the
    * server holds one `action_result` back for the arrival so it can settle the
    * mutation on the same `request_id`, and sends this push in the meantime.
@@ -1380,12 +1382,35 @@ export class Account {
    * carries a complete `location` and is applied with `applyDelta`.
    */
   private applyMovementPush(frame: RawFrame): void {
-    if (frame.type !== 'ok' || !isRecord(frame.payload) || typeof frame.payload.action !== 'string') return;
+    if ((frame.type !== 'ok' && frame.type !== 'location_update') || !isRecord(frame.payload)) return;
 
     const payload = frame.payload;
+    const action = frame.type === 'location_update' ? frame.type : payload.action;
+    if (typeof action !== 'string') return;
     let changed: StateSection[] = [];
     let reconcile = false;
-    switch (payload.action) {
+    switch (action) {
+      case 'location_update': {
+        // A collapsed wormhole moves the ship to a safe POI without an arrival delta.
+        const { system_id, poi_id, poi_name } = payload;
+        if (
+          typeof system_id !== 'string' ||
+          !system_id ||
+          typeof poi_id !== 'string' ||
+          !poi_id ||
+          typeof poi_name !== 'string'
+        ) {
+          this.warnMalformedFrame(frame);
+          return;
+        }
+        changed = this.cache.patchSection('location', {
+          ...(system_id === this.location?.system_id ? ARRIVED : ARRIVED_IN_NEW_SYSTEM),
+          system_id,
+          poi_id,
+          poi_name,
+        });
+        break;
+      }
       case 'jump':
       case 'fleet_jump': {
         if (typeof payload.destination !== 'string' || typeof payload.arrival_tick !== 'number') {
@@ -1401,7 +1426,7 @@ export class Account {
           transit_type: 'jump',
         });
         const fuel = payload.fuel;
-        if (payload.action === 'jump' && typeof fuel === 'number' && Number.isSafeInteger(fuel) && fuel >= 0) {
+        if (action === 'jump' && typeof fuel === 'number' && Number.isSafeInteger(fuel) && fuel >= 0) {
           changed.unshift(...this.cache.patchSection('ship', { fuel }));
         }
         break;
@@ -1420,7 +1445,7 @@ export class Account {
         });
         // The server follows a Pathfinder arrival with a full state delta on
         // every transport, so a snapshot read here would only be discarded.
-        reconcile = payload.action === 'jumped';
+        reconcile = action === 'jumped';
         break;
       }
       case 'travel':
@@ -1473,7 +1498,7 @@ export class Account {
 
     if (changed.includes('location')) this.checkSubscriptionsAgainstLocation();
     if (changed.length) this.emitStateChange(changed);
-    if (reconcile) void this.reconcileFleetState(payload.action);
+    if (reconcile) void this.reconcileFleetState(action);
   }
 
   /**
