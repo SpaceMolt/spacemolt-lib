@@ -90,8 +90,8 @@ account.on('mining_yield', (y) => console.log(y.quantity, y.resource_id));
 Some events omit the new totals. After a trade, a Field Workshop deposit or
 fuel use without a ship update, one `get_cargo()` updates both cargo and fuel.
 `get_ship()` updates the active ship and modules. A lookup by ID leaves the
-cache alone. For a full update, use `account.refresh()`. Each read preserves
-sections that changed during the request.
+cache alone. For a full update, use `account.refresh()`. If reads overlap,
+the last request sent wins for each section. Newer pushes still take priority.
 
 Do not poll `get_status`, `get_ship`, `get_cargo` or storage reads.
 Game state changes once per 10-second tick.

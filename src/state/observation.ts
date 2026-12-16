@@ -9,8 +9,8 @@
  * Not a players-only feed: the baseline and every update also carry the
  * pirate, empire-NPC, wildlife, intact-prize, arena-NPC and frontier Repeater
  * presence at the watched POI, each with the same changed/departed delta shape
- * as players — all seven of `get_nearby`'s classes. The player list matches `get_nearby`:
- * above 10 players, offline ones collapse into `offlineCollapsed`.
+ * as players — all seven of `get_nearby`'s classes. The watch has no 50-player
+ * cap, but above 10 players, offline ones collapse into `offlineCollapsed`.
  *
  * Nothing here is system-wide except `shipCounts`: with a working ship
  * scanner, the per-POI ship count for every charted POI in the system. The
@@ -112,7 +112,8 @@ export class ObservationCache {
 
   /** Merge an observation_update push into the watch. */
   applyUpdate(update: NotificationObservationUpdate): void {
-    if (!this.view) {
+    // A resync lists all current contacts. Omitted lists are empty.
+    if (!this.view || update.resync) {
       this.view = {
         poi_id: update.poi_id,
         system_id: update.system_id,

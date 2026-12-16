@@ -148,14 +148,21 @@ account.onStateChange((sections) => console.log('changed:', sections));
 await account.refresh();   // request a full snapshot and return the updated cache
 ```
 
-Each read keeps any section that changed while the request was in flight.
-For example, a nearby player update during `refresh()` preserves that location
-update and still lets the snapshot correct fuel and cargo.
+If reads overlap, the last request sent wins for each section it returns.
+An intervening push protects the section it updates. For example, a nearby
+player update during `refresh()` keeps the new location data and still lets
+the reply correct fuel and cargo. The cache updates before the next frame,
+even when the server batches replies and pushes.
 
 - `refresh()`, `get_status()` and `get_state()` update the full cache.
 - `get_ship()` updates your ship and modules. A lookup by ID leaves the cache alone.
 - `get_cargo()` updates your ship and cargo. Both ship and cargo reads also
   update your cached credit balance when the server includes it.
+
+If a read discovers a ship switch, the cache clears the previous ship's
+cargo or modules until the server supplies them for the new ship.
+If a full reply lacks a player or location, the cache stays intact and
+`refresh()` rejects with `invalid_response`.
 
 Travel, cloaking, active scans and linked field generators can consume fuel
 without a ship update. A Field Workshop deposit or a trade can change cargo

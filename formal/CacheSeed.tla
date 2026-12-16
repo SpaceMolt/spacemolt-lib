@@ -8,8 +8,8 @@
 (* Client: refresh() sends get_status and seeds the cache from the reply;  *)
 (* routeFrame applies each delta as it arrives.                            *)
 (*                                                                         *)
-(* Model one section independently. Its version stands for the section's  *)
-(* object identity. Writes to other sections leave that identity intact.   *)
+(* Model one read of one section. Writes to other sections do not change  *)
+(* its revision. Overlapping reads are covered by the TypeScript tests.   *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences
 

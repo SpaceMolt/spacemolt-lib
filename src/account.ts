@@ -506,6 +506,10 @@ function redactForOnReceive(frame: RawFrame): RawFrame {
   return frame;
 }
 
+function isFullState(snapshot: V2GameState): snapshot is V2GameState & { location: V2Location } {
+  return isRecord(snapshot.player) && isRecord(snapshot.location);
+}
+
 function requireStructuredContent<T>(result: QueryResult<T>, command: string): T {
   if (result.structuredContent === undefined) {
     throw new SpacemoltError('invalid_response', `${command} returned no structured content`);
@@ -611,7 +615,8 @@ export class Account {
     });
     this.emitter.on<NotificationPayloads['trade_complete']>('trade_complete', ({ your_credits }) => {
       if (typeof your_credits === 'number' && Number.isSafeInteger(your_credits) && your_credits >= 0) {
-        this.patchFromPush('player', { credits: your_credits });
+        const changed = this.cache.seed({ credits: your_credits }, this.cache.beginRead(), true);
+        if (changed.length) this.emitStateChange(changed);
       }
     });
     this.emitter.on<NotificationRefueledBy>('refueled_by', (payload) => {
@@ -919,22 +924,26 @@ export class Account {
    */
   async refresh(): Promise<Readonly<GameState>> {
     const result = await this.commands.spacemolt.get_status();
-    requireStructuredContent(result, 'spacemolt/get_status');
+    if (!isFullState(requireStructuredContent(result, 'spacemolt/get_status'))) {
+      throw new SpacemoltError('invalid_response', 'spacemolt/get_status returned incomplete state');
+    }
     return this.cache.snapshot();
   }
 
-  private applyStateRead(snapshot: V2GameState, before: GameState, partial: boolean): void {
+  private applyStateRead(snapshot: V2GameState, order: number, partial: boolean): void {
     if (partial) {
       const { ship, modules, cargo, credits } = snapshot;
       snapshot = {};
       if (isRecord(ship)) snapshot.ship = ship;
       if (Array.isArray(modules)) snapshot.modules = modules;
       if (Array.isArray(cargo)) snapshot.cargo = cargo;
-      if (before.player && typeof credits === 'number' && credits !== before.player.credits) {
-        snapshot.player = { ...before.player, credits };
-      }
+      if (typeof credits === 'number') snapshot.credits = credits;
+    } else {
+      // A full read clears omitted sections. An incomplete response must not wipe the cache.
+      if (!isFullState(snapshot)) return;
+      snapshot = { ...snapshot, location: this.withObservation(snapshot.location) };
     }
-    const changed = this.cache.seed(snapshot, before, partial);
+    const changed = this.cache.seed(snapshot, order, partial);
     if (changed.includes('location')) this.checkSubscriptionsAgainstLocation();
     if (changed.length) this.emitStateChange(changed);
   }
@@ -968,26 +977,29 @@ export class Account {
    * drops it rather than erroring) fails cleanly instead of hanging forever.
    */
   query(tool: string, action: string, payload?: Record<string, unknown>, requestId?: string): Promise<QueryResult> {
-    // A ship lookup by ID can describe a parked ship or a faction garage.
-    const partial = action === 'get_cargo' || (action === 'get_ship' && !payload?.id && !payload?.ship_id);
+    const partial = action === 'get_cargo' || action === 'get_ship';
     const stateRead = tool === 'spacemolt' && (partial || action === 'get_status' || action === 'get_state');
     return this.withRateLimitRetry(`${tool}.${action}`, async () => {
       const id = this.claimRequestId(requestId);
-      const promise = this.correlator.awaitQuery(id);
+      // Apply the read before the next frame, even in a batch with an additive push.
+      let order: number | undefined;
+      const promise = this.correlator.awaitQuery(id, ({ structuredContent }) => {
+        if (order !== undefined && structuredContent) this.applyStateRead(structuredContent, order, partial);
+      });
       void promise.catch(() => {});
       try {
-        // Capture section references at the actual send, after pacing and on each retry.
-        let before: GameState | undefined;
+        // Order reads at the actual send, after pacing and on each retry.
         await this.sendFrame(tool, action, payload, id, () => {
-          if (stateRead) before = { ...this.cache.snapshot() };
+          if (!stateRead) return;
+          // Only an untargeted ship read is guaranteed to describe the active ship.
+          if (action === 'get_ship' && payload && Object.values(payload).some((value) => value !== undefined)) return;
+          order = this.cache.beginRead();
         });
-        const result = await withTimeout(
+        return await withTimeout(
           promise,
           this.queryTimeoutMs,
           `No response to ${tool}/${action} within ${this.queryTimeoutMs}ms`,
         );
-        if (before && result.structuredContent) this.applyStateRead(result.structuredContent, before, partial);
-        return result;
       } catch (err) {
         this.correlator.cancel(id);
         throw err;
@@ -1222,6 +1234,51 @@ export class Account {
     this.observationCache.clear();
   }
 
+  /** Keep an uncapped watch list only where a same-POI snapshot cut it short. */
+  private withObservation(location: V2Location): V2Location {
+    const view = this.observationCache.current();
+    if (!this.observationSubscribedState || !view || view.poi_id !== location.poi_id) return location;
+
+    // If the totals or IDs disagree, trust the snapshot. Otherwise keep its
+    // fresh entries and fill the missing ones from the watch.
+    function complete<T>(items: T[], total: number, watch: Map<string, T>, key: (item: T) => string): T[] {
+      if (!items || items.length >= total || watch.size !== total) return items;
+      const all = new Map(watch);
+      for (const item of items) all.set(key(item), item);
+      return all.size === total ? [...all.values()] : items;
+    }
+
+    // Player count reports the listed size, unlike the other pre-cap totals.
+    let players = location.nearby_players;
+    if (players?.length === 50 && view.nearby.size > 50) {
+      players = complete(players, view.nearby.size, view.nearby, (p) => p.player_id);
+      if (players !== location.nearby_players) players.sort(this.comparePlayers);
+    }
+    return {
+      ...location,
+      nearby_players: players,
+      nearby_player_count: players?.length ?? location.nearby_player_count,
+      nearby_pirates: complete(location.nearby_pirates, location.nearby_pirate_count, view.pirates, (p) => p.pirate_id),
+      nearby_empire_npcs: complete(
+        location.nearby_empire_npcs,
+        location.nearby_empire_npc_count,
+        view.empireNpcs,
+        (n) => n.npc_id,
+      ),
+      nearby_prizes: complete(location.nearby_prizes, location.nearby_prize_count, view.prizes, (p) => p.prize_id),
+      offline_collapsed: location.offline_collapsed ?? 0,
+      unknown_signature: location.unknown_signature ?? false,
+    };
+  }
+
+  // Plain string comparison, not localeCompare: the server sorts by bytes.
+  private comparePlayers(a: V2Location['nearby_players'][number], b: V2Location['nearby_players'][number]): number {
+    return (
+      Number(a.offline ?? false) - Number(b.offline ?? false) ||
+      (a.username < b.username ? -1 : a.username > b.username ? 1 : 0)
+    );
+  }
+
   /**
    * Mirrors the observation watch's POI-scoped presence into the matching
    * `location` fields in the base state cache, so code reading
@@ -1232,17 +1289,9 @@ export class Account {
    * `account.observation()`. The feed carries no leviathans, so
    * `nearby_leviathans` keeps whatever the server last said.
    *
-   * The player list matches `get_nearby` and `get_status`: the server already
-   * applies the offline collapse above 10 players and the 50-player cap, and
-   * the bridge restores the order (online first, then by username) that
-   * delta merging loses. `nearby_player_count` is the listed count, as in
-   * `get_status`.
-   *
-   * One way the bridged values differ from what `get_status` would return
-   * for the same POI: the pirate, empire-NPC and prize arrays are uncapped.
-   * `get_status` truncates them (20 each) while reporting the pre-cap total in
-   * the count, so a bridged array can be longer than the server would ever
-   * send. The counts mean the same thing either way.
+   * The watch has no cap. `get_status` caps players at 50 and pirates,
+   * empire NPCs and prizes at 20 each. Both collapse offline players above
+   * 10 players. Restore the player order that delta merging loses.
    *
    * `unknown_signature` is written even when false, and `offline_collapsed`
    * even when 0, where `get_status` omits the key; the bridge has to write
@@ -1252,48 +1301,40 @@ export class Account {
   private bridgeObservationToLocation(update?: NotificationObservationUpdate): void {
     const view = this.observationCache.current();
     const location = this.location;
-    if (!view || !location) return;
-    // Scan ticks and system-wide ship counts alone do not change local presence.
-    // Leave the location object intact so an in-flight refresh can update it.
-    if (
-      update &&
-      !update.nearby_changed?.length &&
-      !update.nearby_departed?.length &&
-      !update.pirates_changed?.length &&
-      !update.pirates_departed?.length &&
-      !update.empire_npcs_changed?.length &&
-      !update.empire_npcs_departed?.length &&
-      !update.prizes_changed?.length &&
-      !update.prizes_departed?.length &&
-      !update.repeaters_changed?.length &&
-      !update.repeaters_departed?.length &&
-      view.offlineCollapsed === (location.offline_collapsed ?? 0) &&
-      view.unknownSignature === (location.unknown_signature ?? false)
-    ) {
-      return;
+    if (!view || !location || view.poi_id !== location.poi_id) return;
+    // A scan tick alone changes no presence. A baseline or resync replaces
+    // every list, even those omitted because the last contact left.
+    const full = !update || update.resync;
+    const patch: Partial<V2Location> = {};
+    if (full || update.nearby_changed?.length || update.nearby_departed?.length) {
+      patch.nearby_players = [...view.nearby.values()].sort(this.comparePlayers);
+      patch.nearby_player_count = view.nearby.size;
     }
-    // The feed and `location` share the NearbyPlayer, PirateInfo,
-    // EmpireNpcInfo, PrizeInfo and RepeaterInfo schemas, so entries pass through.
-    // Plain string comparison, not localeCompare: the server sorts by bytes.
-    const nearbyPlayers = [...view.nearby.values()].sort(
-      (a, b) =>
-        Number(a.offline ?? false) - Number(b.offline ?? false) ||
-        (a.username < b.username ? -1 : a.username > b.username ? 1 : 0),
-    );
-    const changed = this.cache.patchSection('location', {
-      nearby_players: nearbyPlayers,
-      nearby_player_count: nearbyPlayers.length,
-      nearby_pirates: [...view.pirates.values()],
-      nearby_pirate_count: view.pirates.size,
-      nearby_empire_npcs: [...view.empireNpcs.values()],
-      nearby_empire_npc_count: view.empireNpcs.size,
-      nearby_prizes: [...view.prizes.values()],
-      nearby_prize_count: view.prizes.size,
-      nearby_repeaters: [...view.repeaters.values()],
-      offline_collapsed: view.offlineCollapsed,
-      unknown_signature: view.unknownSignature,
-    });
-    if (changed.length) this.emitStateChange(changed);
+    if (full || update.pirates_changed?.length || update.pirates_departed?.length) {
+      patch.nearby_pirates = [...view.pirates.values()];
+      patch.nearby_pirate_count = view.pirates.size;
+    }
+    if (full || update.empire_npcs_changed?.length || update.empire_npcs_departed?.length) {
+      patch.nearby_empire_npcs = [...view.empireNpcs.values()];
+      patch.nearby_empire_npc_count = view.empireNpcs.size;
+    }
+    if (full || update.prizes_changed?.length || update.prizes_departed?.length) {
+      patch.nearby_prizes = [...view.prizes.values()];
+      patch.nearby_prize_count = view.prizes.size;
+    }
+    if (full || update.repeaters_changed?.length || update.repeaters_departed?.length) {
+      patch.nearby_repeaters = [...view.repeaters.values()];
+    }
+    if (
+      full ||
+      (update.offline_collapsed !== undefined && view.offlineCollapsed !== (location.offline_collapsed ?? 0))
+    ) {
+      patch.offline_collapsed = view.offlineCollapsed;
+    }
+    if (full || view.unknownSignature !== (location.unknown_signature ?? false)) {
+      patch.unknown_signature = view.unknownSignature;
+    }
+    if (Object.keys(patch).length) this.patchFromPush('location', patch);
   }
 
   /** The current observation watch view, if subscribed. */
@@ -1432,6 +1473,7 @@ export class Account {
         if (typeof payload.base_id === 'string') {
           changed = this.cache.patchSection('location', { docked_at: payload.base_id });
         } else {
+          this.cache.invalidate('location');
           reconcile = true;
         }
         break;
@@ -1705,7 +1747,11 @@ export class Account {
         }
         const delta = frame.payload.result;
         if (delta) {
-          const changed = this.cache.applyDelta(delta);
+          const changed = this.cache.applyDelta(
+            delta.location && this.observationSubscribedState
+              ? { ...delta, location: this.withObservation(delta.location) }
+              : delta,
+          );
           if (changed.includes('location')) this.checkSubscriptionsAgainstLocation();
           // A throwing consumer must never block mutation correlation below —
           // that would strand the awaiting mutate()/query() call until its

@@ -67,6 +67,7 @@ interface PendingBase {
 interface PendingQuery extends PendingBase {
   kind: 'query';
   resolve: (value: QueryResult) => void;
+  onResult?: (result: QueryResult) => void;
 }
 interface PendingMutation extends PendingBase {
   kind: 'mutation';
@@ -81,9 +82,9 @@ export class Correlator {
   private readonly pending = new Map<string, Pending>();
 
   /** Register a query request; resolves on its `result` frame. */
-  awaitQuery(requestId: string): Promise<QueryResult> {
+  awaitQuery(requestId: string, onResult?: (result: QueryResult) => void): Promise<QueryResult> {
     return new Promise<QueryResult>((resolve, reject) => {
-      this.pending.set(requestId, { kind: 'query', resolve, reject });
+      this.pending.set(requestId, { kind: 'query', resolve, reject, onResult });
     });
   }
 
@@ -120,7 +121,13 @@ export class Correlator {
         const payload = frame.payload;
         if (pending.kind === 'query') {
           this.pending.delete(requestId);
-          pending.resolve({ result: payload.result, structuredContent: payload.structuredContent });
+          const result = { result: payload.result, structuredContent: payload.structuredContent };
+          try {
+            pending.onResult?.(result);
+            pending.resolve(result);
+          } catch (err) {
+            pending.reject(err instanceof Error ? err : new Error(String(err)));
+          }
           return true;
         }
         const structured = payload.structuredContent;

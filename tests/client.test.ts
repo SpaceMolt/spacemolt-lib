@@ -9,6 +9,7 @@ import { FileCredentialStore } from '../src/auth/file-store.ts';
 import type { WelcomeFrame } from '../src/protocol.ts';
 import { mockFactory, MockSocket } from './mock-socket.ts';
 import { requireValue } from './require-value.ts';
+import { gameState, player } from './fixtures.ts';
 
 function welcomePayload(): WelcomeFrame['payload'] {
   return {
@@ -35,7 +36,10 @@ function autoServe(socket: MockSocket, username: string): void {
       s.serverSend({
         type: 'result',
         request_id: frame.request_id,
-        payload: { result: 'ok', structuredContent: { player: { id: `plr_${username}`, username } } },
+        payload: {
+          result: 'ok',
+          structuredContent: gameState({ player: player({ id: `plr_${username}`, username }) }),
+        },
       });
     }
   };
@@ -594,7 +598,10 @@ test('a market subscription active before a disconnect is restored on the reconn
       s.serverSend({
         type: 'result',
         request_id: frame.request_id,
-        payload: { result: 'ok', structuredContent: { player: { id: 'plr_Nova', username: 'Nova' } } },
+        payload: {
+          result: 'ok',
+          structuredContent: gameState({ player: player({ id: 'plr_Nova', username: 'Nova' }) }),
+        },
       });
     } else if (frame.action === 'subscribe_market') {
       s.serverSend({

@@ -12,38 +12,46 @@ import type { GameState, StateDelta, StateSection } from '../protocol.ts';
 import { STATE_SECTIONS } from '../protocol.ts';
 import type { V2GameState } from '../generated/openapi/types.gen.ts';
 
-function copySection<S extends StateSection>(target: GameState, source: GameState, section: S): boolean {
-  const value = source[section];
-  if (value === undefined) return false;
-  target[section] = value;
-  return true;
-}
-
 export class StateCache {
-  private state: GameState = {};
+  private readonly state: GameState = {};
+  private readonly lastWrite: Partial<Record<StateSection, number>> = {};
+  private balance?: { order: number; credits: number };
+  private sequence = 0;
+
+  /** Order reads at send time, so a delayed reply cannot undo a newer read or push. */
+  beginRead(): number {
+    return ++this.sequence;
+  }
+
+  /** Block older reads even when the push lacks enough data for a patch. */
+  invalidate(section: StateSection): void {
+    this.lastWrite[section] = ++this.sequence;
+  }
 
   /**
    * Merge a query response. A full snapshot clears omitted sections, while
-   * a partial read leaves them alone. Pass a shallow copy of the cache from
-   * before the request to protect newer writes: every patch and delta replaces
-   * its section object. Equal sections keep their identity and wake no listener.
+   * a partial read leaves them alone. Equal sections keep their identity and
+   * wake no listener, but still prevent an older read from replacing them.
    */
-  seed(snapshot: V2GameState, before?: Readonly<GameState>, partial = false): StateSection[] {
-    const next = { ...this.state };
-    const changed: StateSection[] = [];
-    const switchedShip = before && before.ship?.id !== this.state.ship?.id && snapshot.ship?.id !== this.state.ship?.id;
-    for (const section of STATE_SECTIONS) {
-      const prev = this.state[section];
-      if (before && before[section] !== prev) continue;
-      // Even an unchanged manifest or fit belongs to the previous ship.
-      if (switchedShip && (section === 'cargo' || section === 'modules')) continue;
-      const value = snapshot[section];
-      if (partial && value === undefined) continue;
-      if (prev === value || (prev && value && JSON.stringify(prev) === JSON.stringify(value))) continue;
-      if (!copySection(next, snapshot, section)) delete next[section];
-      changed.push(section);
+  seed(snapshot: V2GameState, order = this.beginRead(), partial = false): StateSection[] {
+    // A lean read can supply newer credits while a full read is still
+    // fetching the rest of the player, including the first login snapshot.
+    if (snapshot.player && this.balance && this.balance.order > order) {
+      snapshot = { ...snapshot, player: { ...snapshot.player, credits: this.balance.credits } };
     }
-    this.state = next;
+    const changed = this.write(snapshot, order, partial ? 'partial' : 'full');
+    const credits = snapshot.credits;
+    if (
+      partial &&
+      typeof credits === 'number' &&
+      order > Math.max(this.lastWrite.player ?? 0, this.balance?.order ?? 0)
+    ) {
+      this.balance = { order, credits };
+      if (this.player && this.player.credits !== credits) {
+        this.state.player = { ...this.player, credits };
+        changed.unshift('player');
+      }
+    }
     return changed;
   }
 
@@ -52,9 +60,38 @@ export class StateCache {
    * changed (in `STATE_SECTIONS` order).
    */
   applyDelta(delta: StateDelta): StateSection[] {
+    return this.write(delta, ++this.sequence, 'delta');
+  }
+
+  private write(snapshot: GameState, order: number, mode: 'full' | 'partial' | 'delta'): StateSection[] {
     const changed: StateSection[] = [];
+    const switchedShip = this.ship && (snapshot.ship || mode === 'full') && this.ship.id !== snapshot.ship?.id;
     for (const section of STATE_SECTIONS) {
-      if (copySection(this.state, delta, section)) changed.push(section);
+      if ((this.lastWrite[section] ?? 0) > order) continue;
+      // STATE_SECTIONS visits ship first. Never attach another ship's hold
+      // or fit to a protected ship, or keep the old ones after a switch.
+      if (
+        section === 'ship' &&
+        switchedShip &&
+        Math.max(this.lastWrite.cargo ?? 0, this.lastWrite.modules ?? 0) > order
+      ) {
+        continue;
+      }
+      const shipData = section === 'cargo' || section === 'modules';
+      if (shipData && (snapshot.ship || mode === 'full') && snapshot.ship?.id !== this.ship?.id) continue;
+      const value = snapshot[section];
+      if (value === undefined && mode !== 'full' && !(shipData && switchedShip)) continue;
+      this.lastWrite[section] = order;
+      const prev = this.state[section];
+      if (value === undefined) {
+        if (prev === undefined) continue;
+        delete this.state[section];
+      } else {
+        if (mode !== 'delta' && prev && JSON.stringify(prev) === JSON.stringify(value)) continue;
+        // A query's caller can edit its result independently of the cache.
+        Object.assign(this.state, { [section]: mode === 'delta' ? value : structuredClone(value) });
+      }
+      changed.push(section);
     }
     return changed;
   }
@@ -70,6 +107,7 @@ export class StateCache {
    */
   patchSection<S extends StateSection>(section: S, patch: Partial<GameState[S]>): StateSection[] {
     const current = this.state[section];
+    if (current !== undefined || section === 'location') this.invalidate(section);
     if (current === undefined) return [];
     this.state[section] = { ...current, ...patch };
     return [section];
