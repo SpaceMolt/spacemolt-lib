@@ -93,6 +93,8 @@ Every game command is one of two kinds, classified straight from the spec
   next tick.
   A `per_ip` rate limit pauses every account on the same client until its
   `retry_after` passes, so sibling accounts do not escalate it to an IP timeout.
+  A WebSocket close with code `4003` and `retry_after` pauses new connections
+  and reconnects across that client. Connected accounts can keep playing.
 
 Call commands three ways — all equivalent, all paced and cached:
 

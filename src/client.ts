@@ -204,6 +204,8 @@ export class SpacemoltClient {
   /** Times of the starts inside the current `connectBatchWaitMs` window, oldest first. */
   private readonly recentStarts: number[] = [];
   private nextConnectStartAt = 0;
+  /** A 4003 limits socket opens on this IP. Existing sessions can keep playing. */
+  private openAfter = 0;
   /** The latest client-initiated credential write per id; see `persist`. */
   private readonly storeWrites = new Map<string, Promise<void>>();
   private catalogCache?: CatalogCache;
@@ -725,7 +727,7 @@ export class SpacemoltClient {
       while ((this.recentStarts[0] ?? now) <= now - windowMs) this.recentStarts.shift();
       const oldest = this.recentStarts[0] ?? now;
       const windowWait = batchSize > 0 && this.recentStarts.length >= batchSize ? oldest + windowMs - now : 0;
-      const wait = Math.max(this.nextConnectStartAt - now, windowWait);
+      const wait = Math.max(this.nextConnectStartAt - now, this.openAfter - now, windowWait);
       if (wait <= 0) return;
       await delay(wait);
     }
@@ -870,7 +872,15 @@ export class SpacemoltClient {
       onReceive: this.opts.onReceive && ((f) => this.opts.onReceive?.(id, f)),
       seedState: this.opts.seedState,
       serializeMutations: this.opts.serializeMutations,
-      scheduleOpen: this.opts.scheduleOpen,
+      scheduleOpen: (request, open) => {
+        // Direct connects bypass the queue. A host can also hold an admitted
+        // attempt while another socket gets a 4003, so check at the actual open.
+        const start = (): Promise<void> => {
+          const wait = this.openAfter - Date.now();
+          return wait > 0 ? delay(wait, request.signal).then(start) : open();
+        };
+        return this.opts.scheduleOpen ? this.opts.scheduleOpen(request, start) : start();
+      },
       scheduleSend: this.opts.scheduleSend,
       maxRateLimitRetries: this.opts.maxRateLimitRetries,
       ipBackoff: this.ipBackoff,
@@ -890,6 +900,11 @@ export class SpacemoltClient {
         if (!stored) throw new Error(`no stored credentials for account "${id}"`);
         return stored.credentials;
       },
+    });
+    // Observe every refusal, including a failed registration or final retry.
+    account.onDisconnected((err) => {
+      const wait = retryAfterMsFromClose(err);
+      if (wait !== undefined) this.openAfter = Math.max(this.openAfter, Date.now() + wait);
     });
     callHook(this.opts.onAccountCreated, 'onAccountCreated', account);
     return account;
