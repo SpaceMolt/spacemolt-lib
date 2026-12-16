@@ -112,6 +112,11 @@ export class ObservationCache {
 
   /** Merge an observation_update push into the watch. */
   applyUpdate(update: NotificationObservationUpdate): void {
+    // A final frame for the previous POI can arrive after a new subscription.
+    if (update.ended) {
+      if (this.view?.poi_id === update.poi_id) this.clear();
+      return;
+    }
     // A resync lists all current contacts. Omitted lists are empty.
     if (!this.view || update.resync) {
       this.view = {

@@ -241,6 +241,11 @@ every class except wildlife and arena NPCs is also mirrored into
 player list. With a ship scanner, `shipCounts` gives the count at every other
 POI.
 
+An observation `resync` replaces the contact list. An `ended` update for the
+watched POI clears the watch and its active scan. Subscribe again at the new POI.
+When the server moves your ship, `location_update` updates the cached location
+before your listeners run.
+
 ## Multi-account
 
 `SpacemoltClient` manages many accounts, staggers connects to respect login

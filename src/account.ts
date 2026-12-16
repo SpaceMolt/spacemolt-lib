@@ -606,6 +606,10 @@ export class Account {
     });
     this.emitter.on<NotificationObservationUpdate>('observation_update', (payload) => {
       this.observationCache.applyUpdate(payload);
+      if (payload.ended) {
+        if (!this.observationCache.current()) this.clearObservation();
+        return;
+      }
       // The server turns the costed active tier off on its own (fuel runs out)
       // and reports it here; a reconnect must not re-arm a tier that lapsed.
       if (payload.active_scan === false) this.observationActiveScanState = false;
@@ -1211,11 +1215,8 @@ export class Account {
    * `account.state.location` reflects live data too once subscribed, instead of
    * only refreshing on the next `get_status`/mutation delta.
    *
-   * Scoped to your current POI the same way `subscribeMarket` is scoped to
-   * your current dock — see the docked_at note there; the same silent
-   * server-side drop on leaving the POI applies here
-   * (`internal/game/observation_subscriptions.go`), and
-   * `checkSubscriptionsAgainstLocation` guards against it the same way.
+   * The watch ends when you leave the POI. Either the movement itself
+   * or the final `observation_update` clears the watch and active scan.
    */
   async subscribeObservation(activeScan = false): Promise<SubscribeObservationResponse> {
     const result = await this.commands.spacemolt.subscribe_observation(activeScan ? { active_scan: true } : undefined);
@@ -1230,10 +1231,15 @@ export class Account {
 
   /** Unsubscribe from the observation watch and clear its cache. */
   async unsubscribeObservation(): Promise<void> {
-    this.observationSubscribedState = false;
-    this.subscribedObservationPoiId = undefined;
     await this.query('spacemolt', 'unsubscribe_observation');
+    this.clearObservation();
+  }
+
+  private clearObservation(): void {
     this.observationCache.clear();
+    this.observationSubscribedState = false;
+    this.observationActiveScanState = false;
+    this.subscribedObservationPoiId = undefined;
   }
 
   /** Keep an uncapped watch list only where a same-POI snapshot cut it short. */
@@ -1357,9 +1363,7 @@ export class Account {
       this.subscribedObservationPoiId !== undefined &&
       this.location?.poi_id !== this.subscribedObservationPoiId
     ) {
-      this.observationCache.clear();
-      this.observationSubscribedState = false;
-      this.subscribedObservationPoiId = undefined;
+      this.clearObservation();
     }
   }
 

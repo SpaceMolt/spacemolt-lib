@@ -460,6 +460,41 @@ test('observation() clears once the account leaves the subscribed POI — same s
 
 // --- observation cache unit ---
 
+test('an ended observation clears only its own watch and disarms the active scan', async () => {
+  const { account, socket } = await connected();
+  respondToSubscribeObservation(socket, [], { active_scan: true });
+  await account.subscribeObservation(true);
+  const end = (poi_id: string) =>
+    socket.serverSend({
+      type: 'observation_update',
+      payload: {
+        poi_id,
+        system_id: 'sol',
+        tick: 5,
+        ended: true,
+        unknown_signature: false,
+        active_scan: false,
+      } satisfies NotificationObservationUpdate,
+    });
+  end('old_poi');
+  expect(account.observation()?.poi_id).toBe('earth_station');
+  expect(account.observationActiveScan).toBe(true);
+  end('earth_station');
+  expect(account.observation()).toBeNull();
+  expect(account.observationSubscribed).toBe(false);
+  expect(account.observationActiveScan).toBe(false);
+  end('earth_station');
+  expect(account.observation()).toBeNull();
+});
+
+test('an ended update clears a standalone observation cache even without a location delta', () => {
+  const cache = new ObservationCache();
+  const update = { poi_id: 'sol', system_id: 'sol', tick: 5, active_scan: false, unknown_signature: false };
+  cache.applyUpdate(update);
+  cache.applyUpdate({ ...update, ended: true });
+  expect(cache.current()).toBeNull();
+});
+
 test('ObservationCache merges presence changes and departures', () => {
   const cache = new ObservationCache();
   cache.seed({
