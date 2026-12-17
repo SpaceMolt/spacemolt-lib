@@ -6007,6 +6007,10 @@ export type Fill = {
     counterparty?: string;
     price_each: number;
     quantity: number;
+    /**
+     * Extra Galactic Reserve credits paid to the seller for supplying a shortage. Excluded from subtotal and sale proceeds. Omitted when zero.
+     */
+    reserve_bonus?: number;
     source?: string;
     subtotal: number;
 };
@@ -6814,6 +6818,9 @@ export type GetBaseResponse = {
     faction_fuel_capacity?: number;
     faction_fuel_reserve?: number;
     fuel_price?: number;
+    /**
+     * Credits for one unit including empire tax before treaty discounts. Refuel applies reserve pricing and rounds the total once. Omitted when the station has no fuel capacity. Check services for refuel availability.
+     */
     fuel_price_all_in?: number;
     fuel_tax_per_unit?: number;
     /**
@@ -7103,6 +7110,9 @@ export type GetPoiResponse = {
     faction_fuel_capacity?: number;
     faction_fuel_reserve?: number;
     fuel_price?: number;
+    /**
+     * Credits for one unit including empire tax before treaty discounts. Refuel applies reserve pricing and rounds the total once. Omitted when the station has no fuel capacity. Check services for refuel availability.
+     */
     fuel_price_all_in?: number;
     fuel_tax_per_unit?: number;
     /**
@@ -8156,6 +8166,10 @@ export type LoadPassengersResponse = {
     count: number;
     loaded: Array<PassengerView>;
     message: string;
+    /**
+     * Extra Galactic Reserve credits guaranteed for on-time delivery of all loaded passengers. Excluded from total_fare and omitted when zero.
+     */
+    reserve_bonus?: number;
     skipped_unfunded?: number;
     total_fare: number;
 };
@@ -9835,6 +9849,10 @@ export type NotificationExchangeFill = {
      */
     quantity: number;
     /**
+     * Extra Galactic Reserve credits paid to the seller or selling faction for supplying a shortage. Excluded from total. Omitted when zero.
+     */
+    reserve_bonus?: number;
+    /**
      * quantity * price_each, in credits. Excludes sales tax.
      */
     total: number;
@@ -11256,6 +11274,10 @@ export type PassengerArrivalSummary = {
     reputation_changes?: {
         [key: string]: number;
     };
+    /**
+     * Total Galactic Reserve credits paid in addition to fare_collected. Omitted when zero.
+     */
+    reserve_bonus?: number;
     stranded?: Array<PassengerView>;
 };
 
@@ -11270,6 +11292,10 @@ export type PassengerView = {
     destination_name: string;
     destination_system?: string;
     name: string;
+    /**
+     * Extra Galactic Reserve credits fixed at boarding for on-time delivery. Omitted when zero or forfeited.
+     */
+    reserve_bonus?: number;
     speed_bonus?: number;
     ticks_remaining: number;
 };
@@ -12555,6 +12581,10 @@ export type RefuelResponse = {
     piloting_xp?: number;
     rescue_completed?: boolean;
     rescue_reward?: number;
+    /**
+     * Galactic Reserve credits paid directly to the empire station. Already deducted from market_cost and cost. Tax is unchanged. Omitted when zero.
+     */
+    reserve_subsidy?: number;
     source: string;
     target_fuel_max?: number;
     target_fuel_now?: number;
@@ -12694,6 +12724,11 @@ export type ReportResponse = {
      * Always present id of the report. A repeat report of the same content returns the first report's id.
      */
     report_id: string;
+};
+
+export type ReserveTrip = {
+    deadline_tick: number;
+    loaded_tick: number;
 };
 
 export type ResourceInfo = {
@@ -13643,7 +13678,7 @@ export type ShipmentContract = {
      */
     breached_at?: string;
     /**
-     * Credits paid to the carrier for an on-time delivery: reward_escrow + the speed bonus earned at the delivery tick. Absent before settlement and on every other outcome, including a late delivery.
+     * Credits paid to the carrier for an on-time delivery: base_reward + reserve_bonus + the speed bonus earned at the delivery tick. Absent before settlement and on every other outcome, including a late delivery.
      */
     carrier_payout?: number;
     /**
@@ -13758,6 +13793,10 @@ export type ShipmentContract = {
      * True when the sealed package holds refined radioactive material. The carrier must fly a ship with a lead_lined_cargo_i or lead_lined_cargo_ii module to withdraw it from storage or carry it. Set when the contract posts. Absent or false: no hazmat hold is needed.
      */
     requires_hazmat?: boolean;
+    /**
+     * Galactic Reserve credits for an on-time station supply run. After 30 minutes on the board this estimate rises toward the shortfall in freight costs over six hours total. Acceptance locks the available amount. Paid only on time and never charged to the station. Absent when zero.
+     */
+    reserve_bonus?: number;
     /**
      * Liability in credits this contract adds to the carrier's active_liability while in transit. Equal to appraised_value when insurable is true. 1000000 when insurable is false. Checked against the carrier tier's single-package and aggregate limits at acceptance.
      */
@@ -13940,7 +13979,7 @@ export type ShippingActiveContract = {
      */
     package_in_your_cargo: boolean;
     /**
-     * Credits the carrier gets for a deliver at the current tick: contract.reward_escrow plus the speed bonus earned now (full max_speed_bonus at or before target_tick, decaying linearly and rounded down to 0 at deadline_tick). 0 while posted, once late and for a defaulted contract.
+     * Credits the carrier gets for a deliver at the current tick: contract.reward_escrow plus contract.reserve_bonus and the speed bonus earned now (full max_speed_bonus at or before target_tick, decaying linearly and rounded down to 0 at deadline_tick). 0 while posted, once late and for a defaulted contract.
      */
     payout_if_delivered_now: number;
     /**
@@ -14310,7 +14349,7 @@ export type ShippingSettlementResponse = {
      */
     action: 'deliver' | 'return' | 'cancel' | 'reclaim';
     /**
-     * Credits paid to the carrier (the contractor) for an on-time deliver: base_reward plus the speed bonus earned at the delivery tick. The bonus is the full max_speed_bonus at or before target_tick and decays linearly (rounded down) to 0 at deadline_tick. Same value as contract.carrier_payout. Omitted (0) for a late deliver, for return and for cancel.
+     * Credits paid to the carrier (the contractor) for an on-time deliver: base_reward plus reserve_bonus and the speed bonus earned at the delivery tick. The bonus is the full max_speed_bonus at or before target_tick and decays linearly (rounded down) to 0 at deadline_tick. Same value as contract.carrier_payout. Omitted (0) for a late deliver, for return and for cancel.
      */
     carrier_payout?: number;
     /**
@@ -16283,7 +16322,7 @@ export type TreatyInfo = {
      */
     version: number;
     /**
-     * War a war declaration started.
+     * War a war declaration started, or added its target to.
      */
     war_id?: string;
 };
@@ -16508,6 +16547,10 @@ export type UnloadAllPassengersResponse = {
     reputation_changes?: {
         [key: string]: number;
     };
+    /**
+     * Total Galactic Reserve credits paid in addition to fare_collected. Omitted when zero.
+     */
+    reserve_bonus?: number;
     stranded: Array<PassengerView>;
 };
 
@@ -16549,6 +16592,10 @@ export type UnloadPassengerResponse = {
     kind: 'single';
     message: string;
     name: string;
+    /**
+     * Galactic Reserve credits paid in addition to fare_collected. Omitted when zero.
+     */
+    reserve_bonus?: number;
     speed_bonus?: number;
 };
 
@@ -17437,6 +17484,10 @@ export type WaitingPassengerView = {
     destination_name: string;
     destination_system?: string;
     estimated_fare?: number;
+    /**
+     * Extra Galactic Reserve credits available now for on-time delivery. Fixed at boarding and omitted when zero.
+     */
+    estimated_reserve_bonus?: number;
     name: string;
 };
 
@@ -26348,6 +26399,10 @@ export type SpacemoltFactionTreatyDeclareData = {
          * Other faction ID or tag, for propose, declare (except a proclamation) and public.
          */
         target_faction_id?: string;
+        /**
+         * For a war declaration: an active war your faction declared. Adds target_faction_id to that war as another target, at no fee; name is then optional.
+         */
+        war_id?: string;
     };
     path?: never;
     query?: never;

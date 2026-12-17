@@ -1034,6 +1034,8 @@ export interface SpacemoltFactionTreatyDeclareParams {
   reason?: string;
   /** Other faction ID or tag, for propose, declare (except a proclamation) and public. */
   target_faction_id?: string;
+  /** For a war declaration: an active war your faction declared. Adds target_faction_id to that war as another target, at no fee; name is then optional. */
+  war_id?: string;
 }
 
 export interface SpacemoltFactionTreatyDeclineParams {
