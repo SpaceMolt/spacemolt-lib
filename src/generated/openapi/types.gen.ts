@@ -13586,7 +13586,7 @@ export type ShipClass = {
          */
         flag?: string;
         /**
-         * Capability type: ore_yield_bonus, ice_yield_bonus, gas_yield_bonus, integrated_cloak, integrated_scanner, scan_resistance, mine_detection, integrated_survey_scanner, ship_bay_capacity, passenger_economy_berths, passenger_business_berths, passenger_first_berths, passenger_dining_points, passenger_leisure_points, passenger_comfort, fleet_command_capacity, personnel_casualty_multiplier_pct, remote_medical_treatment, medical_treatment_bonus, fleet_triage_bonus_pct, special_flag
+         * Capability type: ore_yield_bonus, ice_yield_bonus, gas_yield_bonus, integrated_cloak, integrated_scanner, scan_resistance, cargo_shielding, mine_detection, integrated_survey_scanner, ship_bay_capacity, passenger_economy_berths, passenger_business_berths, passenger_first_berths, passenger_dining_points, passenger_leisure_points, passenger_comfort, fleet_command_capacity, personnel_casualty_multiplier_pct, remote_medical_treatment, medical_treatment_bonus, fleet_triage_bonus_pct, special_flag
          */
         type?: string;
         /**
@@ -13867,7 +13867,7 @@ export type ShipmentContract = {
      */
     reputation_eligible?: boolean;
     /**
-     * True when the sealed package holds refined radioactive material. The carrier must fly a ship with a lead_lined_cargo_i or lead_lined_cargo_ii module to withdraw it from storage or carry it. Set when the contract posts. Absent or false: no hazmat hold is needed.
+     * True when the sealed package holds refined radioactive material. The carrier must fly a Hazmat Freighter or a ship with a lead_lined_cargo_i or lead_lined_cargo_ii module to withdraw it from storage or carry it. Set when the contract posts. Absent or false: no hazmat hold is needed.
      */
     requires_hazmat?: boolean;
     /**
@@ -14222,7 +14222,7 @@ export type ShippingListing = {
      */
     target_ticks: number;
     /**
-     * A problem with this run for the ship you fly now that you can fix before you accept. Present when contract.requires_hazmat is true and your active ship has no lead_lined_cargo_i or lead_lined_cargo_ii module. Absent when nothing blocks you.
+     * A problem with this run for the ship you fly now that you can fix before you accept. Present when contract.requires_hazmat is true and your active ship is not a Hazmat Freighter and has no lead_lined_cargo_i or lead_lined_cargo_ii module. Absent when nothing blocks you.
      */
     warning?: string;
 };
@@ -14344,7 +14344,7 @@ export type ShippingQuote = {
      */
     required_carrier_tier: 'probationary' | 'licensed' | 'trusted' | 'prime';
     /**
-     * True when the sealed package holds refined radioactive material. The contract posts with the same requires_hazmat value: the carrier must fly a ship with a lead_lined_cargo_i or lead_lined_cargo_ii module to withdraw or carry it. Absent or false: no hazmat hold is needed.
+     * True when the sealed package holds refined radioactive material. The contract posts with the same requires_hazmat value: the carrier must fly a Hazmat Freighter or a ship with a lead_lined_cargo_i or lead_lined_cargo_ii module to withdraw or carry it. Absent or false: no hazmat hold is needed.
      */
     requires_hazmat?: boolean;
     /**
