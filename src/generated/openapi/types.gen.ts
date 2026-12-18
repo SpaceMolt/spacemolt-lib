@@ -1119,6 +1119,10 @@ export type Base = {
      */
     refuel_price_each?: number;
     /**
+     * Owner-set daily rent per tenant facility by facility level, index 0 = level 1 (player station); a 0 or missing entry = default
+     */
+    rent_per_day_by_level?: Array<number>;
+    /**
      * Owner-set per-hull-point repair price (player station); 0 = default
      */
     repair_price_per_hull?: number;
@@ -1512,7 +1516,7 @@ export type BattleTopDamage = {
 
 export type BerthCount = {
     /**
-     * Berths of this class still free once citizens aboard are seated
+     * Berths of this class still free once riding pilots without a bay seat and the citizens aboard are seated
      */
     free: number;
     /**
@@ -2451,6 +2455,14 @@ export type CatalogRecipe = {
      * Ids of the facility definitions that can run this recipe forward, each matching an entry in the catalog's facilities list. Sorted by facility level then name. Always present, never omitted. An empty list means no facility definition runs it: the Station Workshop is then the only venue, unless the recipe is facility_only (no player-reachable venue) or in the 'Ship Passive' category (it runs itself aboard a ship built for it). Owning or renting one of these facilities is what craft auto-routes to.
      */
     produced_by_facility_ids: Array<string>;
+    /**
+     * Station specialization required by the recipe's sole production line. Omitted if no single requirement applies. Check individual venues for restrictions.
+     */
+    required_station_role?: string;
+    /**
+     * Minimum supplied specialization tier (1–3) for this recipe. Separate from facility level. Omitted when required_station_role is absent.
+     */
+    required_station_tier?: number;
     /**
      * True when a pilot must first earn this recipe from a quest: crafting it fails with recipe_locked until a completed mission's unlock_recipes reward grants it. Absent on every recipe anyone can craft.
      */
@@ -4058,6 +4070,14 @@ export type FacilityDefSummary = {
      * Rent quote in credits per facility cycle (100 ticks) for the requesting player at this station. 0 at their own faction's player station or outpost, where members pay no rent, and at an allied station whose build_access is allies; an outsider there is quoted the tenant rent paid to the owning faction.
      */
     rent_per_cycle: number;
+    /**
+     * Station role required to build and run this line. Only the station owner can build it. Omitted for unrestricted roles.
+     */
+    required_station_role?: string;
+    /**
+     * Minimum supplied station role tier (1–3) for this line. Omitted if no role is required.
+     */
+    required_station_tier?: number;
     type_id: string;
 };
 
@@ -4093,6 +4113,10 @@ export type FacilityDefinition = {
     faction_service_type?: string;
     fleet_upkeep?: boolean;
     fuel_capacity?: number;
+    /**
+     * True when each run takes its fuel_reserve inputs from a fuel tank (the station tank or your faction bunker at the base) instead of from storage. Omitted when false.
+     */
+    fuel_input?: boolean;
     fuel_output?: boolean;
     id: string;
     is_recycler?: boolean;
@@ -4126,6 +4150,14 @@ export type FacilityDefinition = {
     recipe_id?: string;
     repair_hull_per_item?: number;
     repair_item?: string;
+    /**
+     * Station role required to build and run this line. Only the station owner can build it. Omitted for unrestricted roles.
+     */
+    required_station_role?: string;
+    /**
+     * Minimum supplied station role tier (1–3) for this line. Omitted if no role is required.
+     */
+    required_station_tier?: number;
     required_xenobiology?: number;
     requires_service_type?: string;
     satisfied_description?: string;
@@ -4318,6 +4350,10 @@ export type FacilityEntry = {
      */
     service?: string;
     /**
+     * True when the station lacks the active supplied specialization tier this line needs. Production and rentals pause. Omitted means false.
+     */
+    specialization_unavailable?: boolean;
+    /**
      * Game ticks left until construction finishes. Present only on player_facilities and faction_facilities entries while under_construction is true; omitted otherwise.
      */
     ticks_until_complete?: number;
@@ -4383,7 +4419,11 @@ export type FacilityFactionEntry = {
     rental_fee_per_run?: number;
     repair_complete_tick?: number;
     /**
-     * Only active facilities produce or provide their service; damaged ones need facility action repair; repairing ones are already paid for and come back at repair_complete_tick. Dismantling facilities are offline and will be removed. Rent is paused for every status except active. An active facility with missed_rent_cycles above 0 also does not work until the arrears are paid, except storage, fuel bunkers and ship garages.
+     * True when the station lacks the active supplied specialization tier this line needs. Production and rentals pause. Omitted means false.
+     */
+    specialization_unavailable?: boolean;
+    /**
+     * An active line with specialization_unavailable also pauses production. Only active facilities produce or provide their service; damaged ones need facility action repair; repairing ones are already paid for and come back at repair_complete_tick. Dismantling facilities are offline and will be removed. Rent is paused for every status except active. An active facility with missed_rent_cycles above 0 also does not work until the arrears are paid, except storage, fuel bunkers and ship garages.
      */
     status: 'under_construction' | 'damaged' | 'repairing' | 'active' | 'dismantling';
     ticks_until_complete?: number;
@@ -4494,7 +4534,7 @@ export type FacilityListResponse = {
      */
     action: 'list';
     /**
-     * Facilities here owned by a faction whose facility_use treaty clause covers your faction. You queue jobs on them at the treaty price: production.rental_fee_per_run is that price (omitted when free) and no output price is quoted, even when the facility is also publicly rentable to strangers. Your jobs still queue behind the owner's own work like a renter's. A treaty facility is listed here and never under public_facilities. Omitted when there are none.
+     * Facilities here owned by a faction whose facility_use treaty clause covers your faction. You queue jobs on them at the treaty price: production.rental_fee_per_run is that price (omitted when free or when specialization_unavailable is true) and no output price is quoted, even when the facility is also publicly rentable to strangers. Your jobs still queue behind the owner's own work like a renter's. A treaty facility is listed here and never under public_facilities. Omitted when there are none.
      */
     ally_facilities?: Array<FacilityEntry>;
     /**
@@ -4530,7 +4570,7 @@ export type FacilityListResponse = {
      */
     power?: StationPowerStatus;
     /**
-     * Other players' facilities here with public access, plus other factions' publicly rentable facilities, so you can compare throughput, backlog and rental_fee_per_run before you queue a job. A disguised faction facility also appears here under its cover identity whether or not it is rentable. Owner rent fields are withheld. Omitted when there are none.
+     * Other players' facilities here with public access, plus other factions' public facilities including lines paused for specialization_unavailable, so you can compare throughput, backlog and rental_fee_per_run before you queue a job. A disguised faction facility also appears here under its cover identity whether or not it is rentable. Owner rent fields are withheld. Omitted when there are none.
      */
     public_facilities?: Array<FacilityEntry>;
     /**
@@ -4643,7 +4683,7 @@ export type FacilityProduction = {
      */
     pack_operations_per_hour?: number;
     /**
-     * True when outside players can rent this facility's spare capacity: a generic station facility, or one whose owner set access to public. Station infrastructure that is unique or empire-restricted is never public. Omitted means false.
+     * False during a specialization outage. Otherwise true when outside players can rent this facility's spare capacity: a generic station facility, or one whose owner set access to public. Station infrastructure that is unique or empire-restricted is never public. Omitted means false.
      */
     public?: boolean;
     /**
@@ -4659,11 +4699,11 @@ export type FacilityProduction = {
      */
     recipe?: string;
     /**
-     * Credits charged per run to queue a job here as an outside renter. Present for publicly rentable facilities, including your own and your faction's so you can confirm the price you set. On an ally_facilities entry it is the per-run price a facility_use treaty clause sets. Omitted (0) when the facility is not publicly rentable, when the owner rents it out free, and on an ally_facilities entry whose treaty grant is free.
+     * Credits charged per run to queue a job here as an outside renter. Present for publicly rentable facilities, including your own and your faction's so you can confirm the price you set. On an ally_facilities entry it is the per-run price a facility_use treaty clause sets. Omitted (0) during a specialization outage or when the facility is not publicly rentable, when the owner rents it out free, and on an ally_facilities entry whose treaty grant is free.
      */
     rental_fee_per_run?: number;
     /**
-     * Ticks one run takes at the facility's current speed: the recipe's crafting time divided by level throughput, station power efficiency and any faction admin bonus. For Logistics it is one pack operation. Omitted for recyclers and while the facility cannot run (under construction or no station power). Still reported while damaged, although a damaged facility does not run.
+     * Ticks one run takes at the facility's current speed: the recipe's crafting time divided by level throughput, station power efficiency and any faction admin bonus. For Logistics it is one pack operation. Omitted for recyclers and while the facility cannot run (under construction or missing power or specialization). Still reported while damaged, although a damaged facility does not run.
      */
     ticks_per_run?: number;
     /**
@@ -4782,6 +4822,14 @@ export type FacilityTypeDetailResponse = {
      * Rent quote in credits per facility cycle (100 ticks) for the requesting player at their docked station. 0 at their own faction's player station or outpost, where members pay no rent, and at an allied station whose build_access is allies; an outsider there is quoted the tenant rent paid to the owning faction.
      */
     rent_per_cycle: number;
+    /**
+     * Station role required to build and run this line. Only the station owner can build it. Omitted for unrestricted roles.
+     */
+    required_station_role?: string;
+    /**
+     * Minimum supplied station role tier (1–3) for this line. Omitted if no role is required.
+     */
+    required_station_tier?: number;
     requires_service_name?: string;
     requires_service_type?: string;
     satisfied_description?: string;
@@ -4841,6 +4889,14 @@ export type FacilityTypeSummary = {
     name: string;
     personal_service?: string;
     recipe_id?: string;
+    /**
+     * Station role required to build and run this line. Only the station owner can build it. Omitted for unrestricted roles.
+     */
+    required_station_role?: string;
+    /**
+     * Minimum supplied station role tier (1–3) for this line. Omitted if no role is required.
+     */
+    required_station_tier?: number;
     service?: string;
 };
 
@@ -5489,6 +5545,10 @@ export type FactionOwnedFacilityEntry = {
     rent_per_cycle: number;
     rental_fee_per_run?: number;
     repair_complete_tick?: number;
+    /**
+     * True when the station lacks the active supplied specialization tier this line needs. Production and rentals pause. Omitted means false.
+     */
+    specialization_unavailable?: boolean;
     system_id?: string;
     /**
      * Game ticks left until construction finishes. Present only while under_construction is true; omitted otherwise.
@@ -7930,9 +7990,9 @@ export type JobView = {
      */
     package_id?: string;
     /**
-     * Why the job did not advance on the last tick; omitted when it advanced or only waited its turn. not_docked: player left the base. damaged: facility damaged. under_construction: facility still building. rent_unpaid: rent unpaid. no_faction_storage: no faction storage. storage_full: destination storage full. fuel_full: fuel tank full. no_fuel_bunker: no fuel bunker. mint_cap: reserve at mint cap. no_workers: no station workforce. owner_unavailable: owner cannot be paid. not_active, docked, moving, in_battle, no_crew, pilot_action, cargo_full: Field Workshop pauses; see get_ship field_workshop.pause_reason.
+     * Why the job did not advance on the last tick; omitted when it advanced or only waited its turn. not_docked: player left the base. damaged: facility damaged. under_construction: facility still building. rent_unpaid: rent unpaid. no_faction_storage: no faction storage. storage_full: destination storage full. fuel_full: fuel tank full. no_fuel_bunker: no fuel bunker. fuel_empty: not enough fuel in the tank the job draws from. mint_cap: reserve at mint cap. no_workers: no station workforce. owner_unavailable: owner cannot be paid. not_active also covers a specialist line without its supplied station role. not_active, docked, moving, in_battle, no_crew, pilot_action, cargo_full: Field Workshop pauses; see get_ship field_workshop.pause_reason.
      */
-    pause_reason?: 'not_docked' | 'damaged' | 'under_construction' | 'rent_unpaid' | 'no_faction_storage' | 'storage_full' | 'fuel_full' | 'no_fuel_bunker' | 'mint_cap' | 'no_workers' | 'owner_unavailable' | 'not_active' | 'docked' | 'moving' | 'in_battle' | 'no_crew' | 'pilot_action' | 'cargo_full';
+    pause_reason?: 'not_docked' | 'damaged' | 'under_construction' | 'rent_unpaid' | 'no_faction_storage' | 'storage_full' | 'fuel_full' | 'no_fuel_bunker' | 'fuel_empty' | 'mint_cap' | 'no_workers' | 'owner_unavailable' | 'not_active' | 'docked' | 'moving' | 'in_battle' | 'no_crew' | 'pilot_action' | 'cargo_full';
     /**
      * Queue order within the venue. A lower position runs first.
      */
@@ -12438,9 +12498,26 @@ export type RecipeAnalysis = {
 };
 
 export type RecipeFacility = {
+    /**
+     * Facility type ID. Use facility action=types facility_type=<id> to see construction costs and materials.
+     */
     definition_id: string;
+    /**
+     * Production facility level. This is independent of the station's specialization tier.
+     */
     level: number;
+    /**
+     * Display name of this facility type.
+     */
     name: string;
+    /**
+     * Station specialization required for this line. Omitted if the line needs no specialization.
+     */
+    required_station_role?: string;
+    /**
+     * Minimum supplied specialization tier (1–3) for this line. Omitted when required_station_role is absent.
+     */
+    required_station_tier?: number;
 };
 
 export type RecipeInput = {
@@ -14684,6 +14761,10 @@ export type StationConfigResponse = {
      */
     refuel_price_each?: number;
     /**
+     * Owner-set daily rent per tenant facility, in credits, by facility level (index 0 = level 1; levels above 4 use the level-4 entry). A 0 or missing entry means the default rate. Omitted when no rate is set.
+     */
+    rent_per_day_by_level?: Array<number>;
+    /**
      * Repair price in credits per hull point (max 10000) before any Damage Control Station discount. Omitted (0) when the station uses the default repair price.
      */
     repair_price_per_hull?: number;
@@ -16483,6 +16564,10 @@ export type TrimmedBase = {
     fuel: number;
     hull: number;
     id: string;
+    /**
+     * Daily rent in credits per unit of rated life support draw for a production facility at this empire or pirate station. Omitted at player stations and where the station has no life support plant.
+     */
+    life_support_rent_per_day?: number;
     market_fee_bps?: number;
     max_fuel: number;
     max_hull: number;
@@ -16492,8 +16577,16 @@ export type TrimmedBase = {
     owner_id?: string;
     pirate_rep_required?: number;
     poi_id: string;
+    /**
+     * Daily rent in credits per unit of rated power draw for a production facility at this empire or pirate station. Omitted at player stations and where the station has no power plant.
+     */
+    power_rent_per_day?: number;
     public_access: boolean;
     refuel_price_each?: number;
+    /**
+     * Owner-set daily rent per tenant facility at this player station, in credits, by facility level (index 0 = level 1; levels above 4 use the level-4 entry). A 0 or missing entry means the default rate. Omitted when no rate is set.
+     */
+    rent_per_day_by_level?: Array<number>;
     repair_price_per_hull?: number;
     service_access?: {
         [key: string]: string;
@@ -24199,7 +24292,7 @@ export type SpacemoltFacilitySetPublicResponse = SpacemoltFacilitySetPublicRespo
 export type SpacemoltFacilitySetRefuelPriceData = {
     body?: {
         /**
-         * Price for set_refuel_price (per unit), set_repair_price (per hull point) or set_toll (credits per ship for pilots outside your faction)
+         * Price for set_refuel_price (per unit), set_repair_price (per hull point), set_rent (credits per tenant facility per day) or set_toll (credits per ship for pilots outside your faction)
          */
         price?: number;
     };
@@ -24236,10 +24329,54 @@ export type SpacemoltFacilitySetRefuelPriceResponses = {
 
 export type SpacemoltFacilitySetRefuelPriceResponse = SpacemoltFacilitySetRefuelPriceResponses[keyof SpacemoltFacilitySetRefuelPriceResponses];
 
+export type SpacemoltFacilitySetRentData = {
+    body?: {
+        /**
+         * Facility level 1-4 for set_rent
+         */
+        level: number;
+        /**
+         * Price for set_refuel_price (per unit), set_repair_price (per hull point), set_rent (credits per tenant facility per day) or set_toll (credits per ship for pilots outside your faction)
+         */
+        price?: number;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_facility/set_rent';
+};
+
+export type SpacemoltFacilitySetRentErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFacilitySetRentResponses = {
+    /**
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
+     */
+    200: V2Response & {
+        structuredContent?: V2GameState & {
+            details?: StationConfigResponse;
+        };
+    };
+};
+
+export type SpacemoltFacilitySetRentResponse = SpacemoltFacilitySetRentResponses[keyof SpacemoltFacilitySetRentResponses];
+
 export type SpacemoltFacilitySetRepairPriceData = {
     body?: {
         /**
-         * Price for set_refuel_price (per unit), set_repair_price (per hull point) or set_toll (credits per ship for pilots outside your faction)
+         * Price for set_refuel_price (per unit), set_repair_price (per hull point), set_rent (credits per tenant facility per day) or set_toll (credits per ship for pilots outside your faction)
          */
         price?: number;
     };
@@ -24323,7 +24460,7 @@ export type SpacemoltFacilitySetServiceAccessResponse = SpacemoltFacilitySetServ
 export type SpacemoltFacilitySetTollData = {
     body?: {
         /**
-         * Price for set_refuel_price (per unit), set_repair_price (per hull point) or set_toll (credits per ship for pilots outside your faction)
+         * Price for set_refuel_price (per unit), set_repair_price (per hull point), set_rent (credits per tenant facility per day) or set_toll (credits per ship for pilots outside your faction)
          */
         price: number;
     };

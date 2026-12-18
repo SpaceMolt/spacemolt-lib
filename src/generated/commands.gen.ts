@@ -687,12 +687,19 @@ export interface SpacemoltFacilitySetPublicParams {
 }
 
 export interface SpacemoltFacilitySetRefuelPriceParams {
-  /** Price for set_refuel_price (per unit), set_repair_price (per hull point) or set_toll (credits per ship for pilots outside your faction) */
+  /** Price for set_refuel_price (per unit), set_repair_price (per hull point), set_rent (credits per tenant facility per day) or set_toll (credits per ship for pilots outside your faction) */
+  price?: number;
+}
+
+export interface SpacemoltFacilitySetRentParams {
+  /** Facility level 1-4 for set_rent */
+  level: number;
+  /** Price for set_refuel_price (per unit), set_repair_price (per hull point), set_rent (credits per tenant facility per day) or set_toll (credits per ship for pilots outside your faction) */
   price?: number;
 }
 
 export interface SpacemoltFacilitySetRepairPriceParams {
-  /** Price for set_refuel_price (per unit), set_repair_price (per hull point) or set_toll (credits per ship for pilots outside your faction) */
+  /** Price for set_refuel_price (per unit), set_repair_price (per hull point), set_rent (credits per tenant facility per day) or set_toll (credits per ship for pilots outside your faction) */
   price?: number;
 }
 
@@ -704,7 +711,7 @@ export interface SpacemoltFacilitySetServiceAccessParams {
 }
 
 export interface SpacemoltFacilitySetTollParams {
-  /** Price for set_refuel_price (per unit), set_repair_price (per hull point) or set_toll (credits per ship for pilots outside your faction) */
+  /** Price for set_refuel_price (per unit), set_repair_price (per hull point), set_rent (credits per tenant facility per day) or set_toll (credits per ship for pilots outside your faction) */
   price: number;
 }
 
@@ -2593,6 +2600,8 @@ export interface Commands {
     /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
     set_refuel_price(params?: SpacemoltFacilitySetRefuelPriceParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
     /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
+    set_rent(params: SpacemoltFacilitySetRentParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
+    /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
     set_repair_price(params?: SpacemoltFacilitySetRepairPriceParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
     /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
     set_service_access(params: SpacemoltFacilitySetServiceAccessParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
@@ -3161,6 +3170,7 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       set_output_price: bind("spacemolt_facility", "set_output_price"),
       set_public: bind("spacemolt_facility", "set_public"),
       set_refuel_price: bind("spacemolt_facility", "set_refuel_price"),
+      set_rent: bind("spacemolt_facility", "set_rent"),
       set_repair_price: bind("spacemolt_facility", "set_repair_price"),
       set_service_access: bind("spacemolt_facility", "set_service_access"),
       set_toll: bind("spacemolt_facility", "set_toll"),
