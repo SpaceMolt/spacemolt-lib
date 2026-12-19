@@ -2250,7 +2250,7 @@ export interface SpacemoltSellParams {
 }
 
 export interface SpacemoltSubscribeObservationParams {
-  /** Also run a continuous active sensor sweep that resolves cloaked ships (requires a scanner, must be undocked, burns 1 fuel/tick, alerts cloakers). Omit or false for the passive presence feed only. */
+  /** Also run a continuous active sensor sweep that resolves cloaked ships (requires a scanner, must be undocked, burns 1 fuel/tick, alerts cloaked players). Omit or false for the passive presence feed only. */
   active_scan?: boolean;
 }
 

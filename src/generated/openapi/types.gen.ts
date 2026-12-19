@@ -915,6 +915,13 @@ export type AttackLogEntry = {
     mine_duration?: number;
     off_buff_pct?: number;
     raw_damage: number;
+    /**
+     * Raw retaliation damage from reflected energy before defenses. Omitted when zero or unrecorded in older logs.
+     */
+    reflected_energy?: number;
+    /**
+     * Secondary effect that caused this hit. A retaliation follows its triggering hit immediately with attacker and target reversed. Omitted for direct hits.
+     */
     secondary_kind?: string;
     shield_damage: number;
     shield_drain_requested?: number;
@@ -922,6 +929,10 @@ export type AttackLogEntry = {
     shield_resist_pct?: number;
     shield_transfer_pct?: number;
     shield_transferred?: number;
+    /**
+     * Raw retaliation damage from shock before defenses. Omitted when zero or unrecorded in older logs.
+     */
+    shock_damage?: number;
     splash?: boolean;
     stance_mult?: number;
     system_disable_ticks?: number;
@@ -12684,6 +12695,10 @@ export type RegenLogEntry = {
     passive_repair?: number;
     player_id: string;
     remote_repair?: number;
+    /**
+     * Contributions in application order. Their amounts sum to remote_repair. Omitted for older logs or when no ally restored hull.
+     */
+    remote_repair_sources?: Array<RemoteRepairSource>;
     shield_after: number;
     shield_before: number;
     shield_regen: number;
@@ -12731,6 +12746,17 @@ export type ReloadResponse = {
     rounds_discarded?: number;
     weapon_id: string;
     weapon_name: string;
+};
+
+export type RemoteRepairSource = {
+    /**
+     * Positive hull points restored after stacking penalties and the hull cap.
+     */
+    amount: number;
+    /**
+     * Battle participant ID of the allied repairer.
+     */
+    source_id: string;
 };
 
 export type RepairResponse = {
@@ -20156,7 +20182,7 @@ export type SpacemoltSellResponse = SpacemoltSellResponses[keyof SpacemoltSellRe
 export type SpacemoltSubscribeObservationData = {
     body?: {
         /**
-         * Also run a continuous active sensor sweep that resolves cloaked ships (requires a scanner, must be undocked, burns 1 fuel/tick, alerts cloakers). Omit or false for the passive presence feed only.
+         * Also run a continuous active sensor sweep that resolves cloaked ships (requires a scanner, must be undocked, burns 1 fuel/tick, alerts cloaked players). Omit or false for the passive presence feed only.
          */
         active_scan?: boolean;
     };

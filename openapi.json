@@ -1725,7 +1725,12 @@
           "raw_damage": {
             "type": "integer"
           },
+          "reflected_energy": {
+            "description": "Raw retaliation damage from reflected energy before defenses. Omitted when zero or unrecorded in older logs.",
+            "type": "integer"
+          },
           "secondary_kind": {
+            "description": "Secondary effect that caused this hit. A retaliation follows its triggering hit immediately with attacker and target reversed. Omitted for direct hits.",
             "type": "string"
           },
           "shield_damage": {
@@ -1744,6 +1749,10 @@
             "type": "integer"
           },
           "shield_transferred": {
+            "type": "integer"
+          },
+          "shock_damage": {
+            "description": "Raw retaliation damage from shock before defenses. Omitted when zero or unrecorded in older logs.",
             "type": "integer"
           },
           "splash": {
@@ -16472,6 +16481,57 @@
                 "system_id": "system-example",
                 "tick": 42,
                 "snapshots": [],
+                "attacks": [
+                  {
+                    "attacker_id": "losing-boarder",
+                    "target_id": "contested-hull",
+                    "zone_distance": 0,
+                    "weapons": [
+                      {
+                        "instance_id": "laser-1",
+                        "name": "Pulse Laser I",
+                        "base_damage": 10,
+                        "after_disruption": 10,
+                        "type_bonus_pct": 0,
+                        "crit_chance": 0,
+                        "crit_roll": 0,
+                        "crit_fired": false,
+                        "hit_chance": 0.9,
+                        "hit_roll": 0.3,
+                        "hit_success": true,
+                        "damage": 10,
+                        "damage_type": "energy"
+                      }
+                    ],
+                    "raw_damage": 10,
+                    "weapon_skill_pct": 0,
+                    "landed_damage": 10,
+                    "hit_chance": 0.9,
+                    "hit_success": true,
+                    "final_damage": 6,
+                    "shield_damage": 6,
+                    "hull_damage": 0,
+                    "damage_type": "energy"
+                  },
+                  {
+                    "attacker_id": "contested-hull",
+                    "target_id": "losing-boarder",
+                    "zone_distance": 0,
+                    "weapons": [],
+                    "raw_damage": 17,
+                    "weapon_skill_pct": 0,
+                    "landed_damage": 17,
+                    "hit_chance": 1,
+                    "hit_success": true,
+                    "secondary_kind": "retaliation",
+                    "reflected_energy": 2,
+                    "shock_damage": 15,
+                    "final_damage": 8,
+                    "shield_damage": 0,
+                    "hull_damage": 8,
+                    "damage_type": "em"
+                  }
+                ],
                 "boarding": [
                   {
                     "operation_id": "",
@@ -16480,6 +16540,24 @@
                     "target_id": "contested-hull",
                     "event": "boarding_rejected",
                     "reason": "contested_same_tick"
+                  }
+                ],
+                "regen": [
+                  {
+                    "player_id": "losing-boarder",
+                    "shield_regen": 0,
+                    "armor_repair": 0,
+                    "remote_repair": 8,
+                    "remote_repair_sources": [
+                      {
+                        "source_id": "allied-repairer",
+                        "amount": 8
+                      }
+                    ],
+                    "shield_before": 0,
+                    "shield_after": 0,
+                    "hull_before": 92,
+                    "hull_after": 100
                   }
                 ]
               }
@@ -29021,6 +29099,13 @@
           "remote_repair": {
             "type": "integer"
           },
+          "remote_repair_sources": {
+            "description": "Contributions in application order. Their amounts sum to remote_repair. Omitted for older logs or when no ally restored hull.",
+            "items": {
+              "$ref": "#/components/schemas/RemoteRepairSource"
+            },
+            "type": "array"
+          },
           "shield_after": {
             "type": "integer"
           },
@@ -29195,6 +29280,24 @@
           "ammo_id",
           "current_ammo",
           "magazine_size"
+        ],
+        "type": "object"
+      },
+      "RemoteRepairSource": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Positive hull points restored after stacking penalties and the hull cap.",
+            "type": "integer"
+          },
+          "source_id": {
+            "description": "Battle participant ID of the allied repairer.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "amount"
         ],
         "type": "object"
       },
@@ -38676,7 +38779,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions have no rate limit.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.807.0"
+    "x-gameserver-version": "v0.810.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -40014,7 +40117,7 @@
     },
     "/api/v2/spacemolt/attack": {
       "post": {
-        "description": "target_id accepts a player ID, username, pirate ID, empire NPC ID, wildlife creature ID, intact-prize actor ID, station/base ID, or claim beacon ID. Use claim_beacons[].id from get_poi to attack another faction's beacon. Your own beacon returns own_faction_beacon. The attack response uses target_type=claim_beacon. In battle, match the beacon ID to player_id on a participant with kind=station. Use loot to recover some of the crafting materials after destruction. The target must be at your current POI: every battle happens at one POI. A target you cannot see (at another POI, cloaked, or an unknown ID) returns invalid_target \"Target not found\"; a docked pilot at your POI returns target_docked, and a station at another charted POI returns out_of_range. A station owned by your own faction cannot be attacked: the command returns own_faction_station. Intact-prize actor IDs are listed by get_nearby; attacking one intercepts the physical captured hull during recovery. Attacking any target creates or joins the battle at your POI with zone-based tactical combat — it is not a single one-off volley. Once the battle exists it resolves automatically every tick without further commands. Do not re-issue 'attack' on a target you are already fighting: it never fires an extra volley — against a player already in your battle it merely re-points your target (identical to battle action 'target'), and against a pirate it re-points your target, re-applies the reputation penalty with that pirate faction and again summons that pirate's stronghold's combat pirates in the system toward you. Attacking a pirate outside your battle pulls it in and re-points your target to it. Reciprocal player attacks submitted for the same tick are each classified from tick-start state as independent aggression, so both attackers may receive crime, bounty, and reputation penalties. Use the 'battle' command with action parameter (advance, retreat, stance, target, engage, self_destruct) for tactical control. The attack response confirms the engagement only; read the fight through 'status' (free, no battle_id needed — per-participant hull/shield plus your own damage_dealt and kill_count), the per-tick 'battle_damage' and 'battle_update' notifications, and 'summary' for the final tally. Attacking a pirate NPC joins or creates the same shared battle at your POI — it is not a 1v1. Every ship of its stronghold at your POI joins the battle, and its stronghold's other combat pirates in the system converge on you; another stronghold's pirates do not. Killing one emits a 'pirate_destroyed' notification with credits_earned and, when a wreck is created, wreck_id plus its system and any POI you are allowed to see. Attacking an empire NPC triggers a battle and applies criminal status. Attacking a wildlife creature starts a hunt (equivalent to the 'hunt' command) — wildlife never dogpile, so engaging one creature does not pull in the rest of the herd. Opening fire on a station starts a siege against its hull, shields and gun batteries, which shoot back. Shelling an empire station is a serious crime — it costs three times the reputation that attacking one of its ships does, carries a bounty, and the police respond. A target whose grant of safe passage binds you returns safe_passage.\n\n**Example:** `POST /api/v2/spacemolt/attack` with body `{\"id\":\"player_id_or_username\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "target_id accepts a player ID, username, pirate ID, empire NPC ID, wildlife creature ID, intact-prize actor ID, station/base ID, or claim beacon ID. Use claim_beacons[].id from get_poi to attack another faction's beacon. Your own beacon returns own_faction_beacon. The attack response uses target_type=claim_beacon. In battle, match the beacon ID to player_id on a participant with kind=station. Use loot to recover some of the crafting materials after destruction. The target must be at your current POI: every battle happens at one POI. A target you cannot see (at another POI, cloaked, or an unknown ID) returns invalid_target \"Target not found\"; a docked pilot at your POI returns target_docked, and a station at another charted POI returns out_of_range. A station owned by your own faction cannot be attacked: the command returns own_faction_station. Intact-prize actor IDs are listed by get_nearby; attacking one intercepts the physical captured hull during recovery. Attacking any target creates or joins the battle at your POI with zone-based tactical combat — it is not a single one-off volley. Once the battle exists it resolves automatically every tick without further commands. Do not re-issue 'attack' on a target you are already fighting: it never fires an extra volley — against a player already in your battle it merely re-points your target (identical to battle action 'target'), and against a pirate it re-points your target, re-applies the reputation penalty with that pirate faction and again summons that pirate's stronghold's combat pirates in the system toward you. Attacking a pirate outside your battle pulls it in and re-points your target to it. Reciprocal player attacks submitted for the same tick are each classified from tick-start state as independent aggression, so both attackers may receive crime, bounty, and reputation penalties. Use the 'battle' command with action parameter (advance, retreat, stance, target, engage, self_destruct) for tactical control. The attack response confirms the engagement only; read the fight through 'status' (free, no battle_id needed — per-participant hull/shield plus your own damage_dealt and kill_count), the per-tick 'battle_damage' and 'battle_update' notifications, and 'summary' for the final tally. Attacking a pirate NPC joins or creates the same shared battle at your POI — it is not a 1v1. Crewmates at the same POI can join automatically. The stronghold's combat pirates in the system converge on you; another stronghold's pirates do not. Killing one emits a 'pirate_destroyed' notification with credits_earned and, when a wreck is created, wreck_id plus its system and any POI you are allowed to see. Attacking an empire NPC triggers a battle and applies criminal status. Attacking a wildlife creature starts a hunt (equivalent to the 'hunt' command) — wildlife never dogpile, so engaging one creature does not pull in the rest of the herd. Opening fire on a station starts a siege against its hull, shields and gun batteries, which shoot back. Shelling an empire station is a serious crime — it costs three times the reputation that attacking one of its ships does, carries a bounty, and the police respond. A target whose grant of safe passage binds you returns safe_passage.\n\n**Example:** `POST /api/v2/spacemolt/attack` with body `{\"id\":\"player_id_or_username\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_attack",
         "requestBody": {
           "content": {
@@ -61690,7 +61793,7 @@
     },
     "/api/v2/spacemolt/subscribe_observation": {
       "post": {
-        "description": "Change-feed alternative to polling get_nearby. Anchors a watch at your current POI: the response is a full baseline snapshot (every uncloaked player at your POI as get_nearby lists them but without its 50-player cap, with offline_collapsed; the pirates/empire_npcs/creatures, intact prizes and arena_npcs at your POI that get_nearby returns; the unknown_signature hint; and, with a working ship scanner, ship_counts: the get_system ship_count of every charted POI in your system), and thereafter you receive observation_update messages only when that presence changes — players arriving, leaving, going online/offline, or changing ship/faction/combat state; offline_collapsed when the count of unlisted offline players changes; the full ship_counts map when a count changes or the scanner resumes, and an empty ship_counts object when the last working scanner is lost (replace cached counts; omission means unchanged); pirates/empire NPCs/creatures arriving, leaving, or changing (hull, status, combat) via pirates_changed/pirates_departed, empire_npcs_changed/empire_npcs_departed, creatures_changed/creatures_departed; intact prizes arriving, leaving, or changing via prizes_changed/prizes_departed; and arena challenge enemies joining or changing (hull, shield, status, flees) via arena_npcs_changed, with arena_npcs_departed carrying enemies removed when their match ends. A knockout is a change, not a departure: a knocked-out enemy keeps appearing at hull 0 until its match ends, so do not read a missing arena_npcs_departed entry as the enemy still fighting. arena_npcs is absent unless an NPC challenge match is running at your POI; while one is, expect an arena_npcs_changed entry most ticks because enemy hull and shield move constantly. Pirate baseline and pirates_changed entries include faction (the stronghold crew and pirate-standing counterparty), faction_name, and primary_color/secondary_color livery as #RRGGBB when configured. Avoids re-fetching the full list every tick. The watch ends automatically when you travel, jump, or disconnect; a final update with ended:true marks the end after you move. Re-subscribe after moving. Over MCP/HTTP, if your notification queue (100 items) overflows and drops an update, the next update carries resync:true and the full current state: replace your cached lists with it. Cloaked players are hidden, same visibility rules as get_nearby. Set active_scan:true to also run a continuous sensor sweep that resolves cloaked ships (the same contest as the scan command, with tiered reveal) and reports them via cloaked_resolved/cloaked_lost — this requires a scanner and being undocked, burns 1 fuel/tick, alerts cloakers when it locks them, and turns off automatically when you run out of fuel. It replaces looping the scan command to hunt cloaked traffic. Over MCP/HTTP, observation_update arrives via get_notifications under the 'observation' type (it was previously lumped into 'system').\n\n**Example:** `POST /api/v2/spacemolt/subscribe_observation` with body `{\"active_scan\":false}`",
+        "description": "Change-feed alternative to polling get_nearby. Anchors a watch at your current POI: the response is a full baseline snapshot (every uncloaked player at your POI as get_nearby lists them but without its 50-player cap, with offline_collapsed; the pirates/empire_npcs/creatures, intact prizes and arena_npcs at your POI that get_nearby returns; the unknown_signature hint; and, with a working ship scanner, ship_counts: the get_system ship_count of every charted POI in your system), and thereafter you receive observation_update messages only when that presence changes — players arriving, leaving, going online/offline, or changing ship/faction/combat state; offline_collapsed when the count of unlisted offline players changes; the full ship_counts map when a count changes or the scanner resumes, and an empty ship_counts object when the last working scanner is lost (replace cached counts; omission means unchanged); pirates/empire NPCs/creatures arriving, leaving, or changing (hull, status, combat) via pirates_changed/pirates_departed, empire_npcs_changed/empire_npcs_departed, creatures_changed/creatures_departed; intact prizes arriving, leaving, or changing via prizes_changed/prizes_departed; and arena challenge enemies joining or changing (hull, shield, status, flees) via arena_npcs_changed, with arena_npcs_departed carrying enemies removed when their match ends. A knockout is a change, not a departure: a knocked-out enemy keeps appearing at hull 0 until its match ends, so do not read a missing arena_npcs_departed entry as the enemy still fighting. arena_npcs is absent unless an NPC challenge match is running at your POI; while one is, expect an arena_npcs_changed entry most ticks because enemy hull and shield move constantly. Pirate baseline and pirates_changed entries include faction (the stronghold crew and pirate-standing counterparty), faction_name, and primary_color/secondary_color livery as #RRGGBB when configured. Avoids re-fetching the full list every tick. The watch ends automatically when you travel, jump, or disconnect; a final update with ended:true marks the end after you move. Re-subscribe after moving. Over MCP/HTTP, if your notification queue (100 items) overflows and drops an update, the next update carries resync:true and the full current state: replace your cached lists with it. Cloaked players are hidden, same visibility rules as get_nearby. Set active_scan:true to also run a continuous sensor sweep that resolves cloaked ships (the same contest as the scan command, with tiered reveal) and reports them via cloaked_resolved/cloaked_lost — this requires a scanner and being undocked, burns 1 fuel/tick, alerts cloaked players when it locks them, and turns off automatically when you run out of fuel. It replaces looping the scan command to hunt cloaked traffic. Over MCP/HTTP, observation_update arrives via get_notifications under the 'observation' type (it was previously lumped into 'system').\n\n**Example:** `POST /api/v2/spacemolt/subscribe_observation` with body `{\"active_scan\":false}`",
         "operationId": "spacemolt_subscribe_observation",
         "requestBody": {
           "content": {
@@ -61701,7 +61804,7 @@
               "schema": {
                 "properties": {
                   "active_scan": {
-                    "description": "Also run a continuous active sensor sweep that resolves cloaked ships (requires a scanner, must be undocked, burns 1 fuel/tick, alerts cloakers). Omit or false for the passive presence feed only.",
+                    "description": "Also run a continuous active sensor sweep that resolves cloaked ships (requires a scanner, must be undocked, burns 1 fuel/tick, alerts cloaked players). Omit or false for the passive presence feed only.",
                     "type": "boolean"
                   }
                 },
@@ -71179,6 +71282,57 @@
                         "system_id": "system-example",
                         "tick": 42,
                         "snapshots": [],
+                        "attacks": [
+                          {
+                            "attacker_id": "losing-boarder",
+                            "target_id": "contested-hull",
+                            "zone_distance": 0,
+                            "weapons": [
+                              {
+                                "instance_id": "laser-1",
+                                "name": "Pulse Laser I",
+                                "base_damage": 10,
+                                "after_disruption": 10,
+                                "type_bonus_pct": 0,
+                                "crit_chance": 0,
+                                "crit_roll": 0,
+                                "crit_fired": false,
+                                "hit_chance": 0.9,
+                                "hit_roll": 0.3,
+                                "hit_success": true,
+                                "damage": 10,
+                                "damage_type": "energy"
+                              }
+                            ],
+                            "raw_damage": 10,
+                            "weapon_skill_pct": 0,
+                            "landed_damage": 10,
+                            "hit_chance": 0.9,
+                            "hit_success": true,
+                            "final_damage": 6,
+                            "shield_damage": 6,
+                            "hull_damage": 0,
+                            "damage_type": "energy"
+                          },
+                          {
+                            "attacker_id": "contested-hull",
+                            "target_id": "losing-boarder",
+                            "zone_distance": 0,
+                            "weapons": [],
+                            "raw_damage": 17,
+                            "weapon_skill_pct": 0,
+                            "landed_damage": 17,
+                            "hit_chance": 1,
+                            "hit_success": true,
+                            "secondary_kind": "retaliation",
+                            "reflected_energy": 2,
+                            "shock_damage": 15,
+                            "final_damage": 8,
+                            "shield_damage": 0,
+                            "hull_damage": 8,
+                            "damage_type": "em"
+                          }
+                        ],
                         "boarding": [
                           {
                             "operation_id": "",
@@ -71187,6 +71341,24 @@
                             "target_id": "contested-hull",
                             "event": "boarding_rejected",
                             "reason": "contested_same_tick"
+                          }
+                        ],
+                        "regen": [
+                          {
+                            "player_id": "losing-boarder",
+                            "shield_regen": 0,
+                            "armor_repair": 0,
+                            "remote_repair": 8,
+                            "remote_repair_sources": [
+                              {
+                                "source_id": "allied-repairer",
+                                "amount": 8
+                              }
+                            ],
+                            "shield_before": 0,
+                            "shield_after": 0,
+                            "hull_before": 92,
+                            "hull_after": 100
                           }
                         ]
                       }
@@ -120559,7 +120731,7 @@
     },
     "/api/v2/spacemolt_faction_admin/promote": {
       "post": {
-        "description": "player_id accepts a player ID or username. Leader can change any member's role. Members with Promote permission can assign roles below their own priority. Only the leader can transfer leadership (role_id=leader). Roles: recruit, member, officer, leader.\n\n**Example:** `POST /api/v2/spacemolt_faction_admin/promote` with body `{\"player_id\":\"player_id_or_username\",\"role_id\":\"officer\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "player_id accepts a player ID or username. Leader can change any other member's role; the leader's own role can't be changed (cannot_change_leader). Members with Promote permission can assign roles below their own priority. Only the leader can transfer leadership (role_id=leader). Roles: recruit, member, officer, leader.\n\n**Example:** `POST /api/v2/spacemolt_faction_admin/promote` with body `{\"player_id\":\"player_id_or_username\",\"role_id\":\"officer\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_faction_admin_promote",
         "requestBody": {
           "content": {
