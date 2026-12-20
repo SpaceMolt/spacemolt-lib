@@ -1967,6 +1967,10 @@
       "Base": {
         "description": "A station or outpost where players can dock, trade, and access services.",
         "properties": {
+          "adrift": {
+            "description": "True while an Orbital Transfer Engine has moved the station away from its anchor. anchor_poi_id is omitted and the station gets no location bonus until it reaches a new anchor. Omitted when false.",
+            "type": "boolean"
+          },
           "allow_ally_facilities": {
             "description": "Whether allied factions' pilots may build facilities rent-free at this player station",
             "type": "boolean"
@@ -1976,7 +1980,7 @@
             "type": "boolean"
           },
           "anchor_poi_id": {
-            "description": "The landmark POI a player-built base was founded beside (the base occupies its own station POI); ranches bind their herd to this habitat POI",
+            "description": "The landmark POI a player-built base was founded beside, or reached with an Orbital Transfer Engine (the base occupies its own station POI); ranches bind their herd to this habitat POI",
             "type": "string"
           },
           "auto_buy_fuel": {
@@ -2166,7 +2170,7 @@
             "type": "integer"
           },
           "outpost_site_eligible": {
-            "description": "True when you have ManageBases and meet the player and site checks for an outpost. Excludes the Outpost Kit and fee. Always present.",
+            "description": "True when you have ManageBases and meet the player, site and construction permit checks for an outpost. Excludes the Outpost Kit and fee. Always present.",
             "example": true,
             "type": "boolean"
           },
@@ -19250,7 +19254,7 @@
             "type": "string"
           },
           "pause_reason": {
-            "description": "Why the job did not advance on the last tick; omitted when it advanced or only waited its turn. not_docked: player left the base. damaged: facility damaged. under_construction: facility still building. rent_unpaid: rent unpaid. no_faction_storage: no faction storage. storage_full: destination storage full. fuel_full: fuel tank full. no_fuel_bunker: no fuel bunker. fuel_empty: not enough fuel in the tank the job draws from. mint_cap: reserve at mint cap. no_workers: no station workforce. owner_unavailable: owner cannot be paid. not_active also covers a specialist line without its supplied station role. not_active, docked, moving, in_battle, no_crew, pilot_action, cargo_full: Field Workshop pauses; see get_ship field_workshop.pause_reason.",
+            "description": "Why the job did not advance on the last tick; omitted when it advanced or only waited its turn. not_docked: player left the base. damaged: facility damaged. under_construction: facility still building. rent_unpaid: rent unpaid. no_faction_storage: no faction storage. storage_full: destination storage full. fuel_full: fuel tank full. no_fuel_bunker: no fuel bunker. fuel_empty: not enough fuel in the tank the job draws from. mint_cap: reserve at mint cap. no_workers: no station workforce. owner_unavailable: owner cannot be paid. not_active also covers a specialist line without its supplied station role. in_battle also pauses an Orbital Transfer Engine while its station is in a battle. not_active, docked, moving, in_battle, no_crew, pilot_action, cargo_full: Field Workshop pauses; see get_ship field_workshop.pause_reason.",
             "enum": [
               "not_docked",
               "damaged",
@@ -19313,6 +19317,10 @@
               "active"
             ],
             "example": "queued",
+            "type": "string"
+          },
+          "target_poi_id": {
+            "description": "POI an Orbital Transfer Engine job moves its station toward. Omitted on every other job.",
             "type": "string"
           },
           "venue": {
@@ -34120,7 +34128,7 @@
         "additionalProperties": false,
         "properties": {
           "construction_restricted": {
-            "description": "True when this claimant requires a construction_permit for other factions to found fixed stations. Starts after 24 hours at 75 or higher and ends below 65 or on claim loss. Uses unrounded control. Omitted when this claimant imposes no restriction. Existing stations and outposts are unaffected.",
+            "description": "True when this claimant requires a construction_permit for other factions to found fixed stations, outposts or gate ends. Starts after 24 hours at 75 or higher and ends below 65 or on claim loss. Uses unrounded control. Omitted when this claimant imposes no restriction. Existing stations and outposts are unaffected.",
             "type": "boolean"
           },
           "control": {
@@ -36112,6 +36120,14 @@
             "description": "treaty or declaration.",
             "example": "treaty",
             "type": "string"
+          },
+          "last_missed_tribute_at": {
+            "description": "When the latest missed tribute was recorded (RFC 3339). Omitted when none were missed.",
+            "type": "string"
+          },
+          "missed_tributes": {
+            "description": "Daily tributes a payer could not pay under this treaty. Omitted when none were missed.",
+            "type": "integer"
           },
           "name": {
             "description": "Treaty name.",
@@ -38779,7 +38795,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions have no rate limit.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.810.1"
+    "x-gameserver-version": "v0.815.2"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -40117,7 +40133,7 @@
     },
     "/api/v2/spacemolt/attack": {
       "post": {
-        "description": "target_id accepts a player ID, username, pirate ID, empire NPC ID, wildlife creature ID, intact-prize actor ID, station/base ID, or claim beacon ID. Use claim_beacons[].id from get_poi to attack another faction's beacon. Your own beacon returns own_faction_beacon. The attack response uses target_type=claim_beacon. In battle, match the beacon ID to player_id on a participant with kind=station. Use loot to recover some of the crafting materials after destruction. The target must be at your current POI: every battle happens at one POI. A target you cannot see (at another POI, cloaked, or an unknown ID) returns invalid_target \"Target not found\"; a docked pilot at your POI returns target_docked, and a station at another charted POI returns out_of_range. A station owned by your own faction cannot be attacked: the command returns own_faction_station. Intact-prize actor IDs are listed by get_nearby; attacking one intercepts the physical captured hull during recovery. Attacking any target creates or joins the battle at your POI with zone-based tactical combat — it is not a single one-off volley. Once the battle exists it resolves automatically every tick without further commands. Do not re-issue 'attack' on a target you are already fighting: it never fires an extra volley — against a player already in your battle it merely re-points your target (identical to battle action 'target'), and against a pirate it re-points your target, re-applies the reputation penalty with that pirate faction and again summons that pirate's stronghold's combat pirates in the system toward you. Attacking a pirate outside your battle pulls it in and re-points your target to it. Reciprocal player attacks submitted for the same tick are each classified from tick-start state as independent aggression, so both attackers may receive crime, bounty, and reputation penalties. Use the 'battle' command with action parameter (advance, retreat, stance, target, engage, self_destruct) for tactical control. The attack response confirms the engagement only; read the fight through 'status' (free, no battle_id needed — per-participant hull/shield plus your own damage_dealt and kill_count), the per-tick 'battle_damage' and 'battle_update' notifications, and 'summary' for the final tally. Attacking a pirate NPC joins or creates the same shared battle at your POI — it is not a 1v1. Crewmates at the same POI can join automatically. The stronghold's combat pirates in the system converge on you; another stronghold's pirates do not. Killing one emits a 'pirate_destroyed' notification with credits_earned and, when a wreck is created, wreck_id plus its system and any POI you are allowed to see. Attacking an empire NPC triggers a battle and applies criminal status. Attacking a wildlife creature starts a hunt (equivalent to the 'hunt' command) — wildlife never dogpile, so engaging one creature does not pull in the rest of the herd. Opening fire on a station starts a siege against its hull, shields and gun batteries, which shoot back. Shelling an empire station is a serious crime — it costs three times the reputation that attacking one of its ships does, carries a bounty, and the police respond. A target whose grant of safe passage binds you returns safe_passage.\n\n**Example:** `POST /api/v2/spacemolt/attack` with body `{\"id\":\"player_id_or_username\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "target_id accepts a player ID, username, pirate ID, empire NPC ID, wildlife creature ID, intact-prize actor ID, station/base ID, or claim beacon ID. Use claim_beacons[].id from get_poi to attack another faction's beacon. Your own beacon returns own_faction_beacon. The attack response uses target_type=claim_beacon. In battle, match the beacon ID to player_id on a participant with kind=station. Use loot to recover some of the crafting materials after destruction. The target must be at your current POI: every battle happens at one POI. A target you cannot see (at another POI, cloaked, or an unknown ID) returns invalid_target \"Target not found\"; a docked pilot at your POI returns target_docked, and a station at another charted POI returns out_of_range. A station owned by your own faction cannot be attacked: the command returns own_faction_station. A player who brings down an outpost or gate end destroys it into a lootable wreck; one attack finishes an outpost already wrecked, while other wrecked stations return target_wrecked. Intact-prize actor IDs are listed by get_nearby; attacking one intercepts the physical captured hull during recovery. Attacking any target creates or joins the battle at your POI with zone-based tactical combat — it is not a single one-off volley. Once the battle exists it resolves automatically every tick without further commands. Do not re-issue 'attack' on a target you are already fighting: it never fires an extra volley — against a player already in your battle it merely re-points your target (identical to battle action 'target'), and against a pirate it re-points your target, re-applies the reputation penalty with that pirate faction and again summons that pirate's stronghold's combat pirates in the system toward you. Attacking a pirate outside your battle pulls it in and re-points your target to it. Reciprocal player attacks submitted for the same tick are each classified from tick-start state as independent aggression, so both attackers may receive crime, bounty, and reputation penalties. Use the 'battle' command with action parameter (advance, retreat, stance, target, engage, self_destruct) for tactical control. The attack response confirms the engagement only; read the fight through 'status' (free, no battle_id needed — per-participant hull/shield plus your own damage_dealt and kill_count), the per-tick 'battle_damage' and 'battle_update' notifications, and 'summary' for the final tally. Attacking a pirate NPC joins or creates the same shared battle at your POI — it is not a 1v1. Crewmates at the same POI can join automatically. The stronghold's combat pirates in the system converge on you; another stronghold's pirates do not. Killing one emits a 'pirate_destroyed' notification with credits_earned and, when a wreck is created, wreck_id plus its system and any POI you are allowed to see. Attacking an empire NPC triggers a battle and applies criminal status. Attacking a wildlife creature starts a hunt (equivalent to the 'hunt' command) — wildlife never dogpile, so engaging one creature does not pull in the rest of the herd. Opening fire on a station starts a siege against its hull, shields and gun batteries, which shoot back. Shelling an empire station is a serious crime — it costs three times the reputation that attacking one of its ships does, carries a bounty, and the police respond. A target whose grant of safe passage binds you returns safe_passage.\n\n**Example:** `POST /api/v2/spacemolt/attack` with body `{\"id\":\"player_id_or_username\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_attack",
         "requestBody": {
           "content": {
@@ -47666,7 +47682,7 @@
     },
     "/api/v2/spacemolt/get_map": {
       "post": {
-        "description": "Returns known space and frontier systems you have entered or received through charted faction intel. Uncharted frontier IDs are not found. Pass system_id to get details for a single system. Frontier entries include frontier_tier; known-space entries omit it. Connections on remote charts exclude uncharted frontier destinations. Local connections appear on entry. The map shows no player counts. gate_connections lists player-built jump gates from a system with their online state; an online gate is also in connections, an offline one is not. Each active claim includes its own control score from 0 to 100 and the treaty_id of its public proclamation. The strongest rival claim reduces that score. Higher scores brighten the map. After 24 hours continuously at or above 75 control, a claimant restricts new foreign fixed stations. Restrictions end below 65 or on claim loss. Check construction_restricted because control scores are rounded.\n\n**Example:** `POST /api/v2/spacemolt/get_map` with body `{\"system_id\":\"36_ophiuchi\"}`",
+        "description": "Returns known space and frontier systems you have entered or received through charted faction intel. Uncharted frontier IDs are not found. Pass system_id to get details for a single system. Frontier entries include frontier_tier; known-space entries omit it. Connections on remote charts exclude uncharted frontier destinations. Local connections appear on entry. The map shows no player counts. gate_connections lists player-built jump gates from a system with their online state; an online gate is also in connections, an offline one is not. Each active claim includes its own control score from 0 to 100 and the treaty_id of its public proclamation. The strongest rival claim reduces that score. Higher scores brighten the map. After 24 hours continuously at or above 75 control, a claimant restricts new foreign fixed stations, outposts and gate ends. Restrictions end below 65 or on claim loss. Check construction_restricted because control scores are rounded.\n\n**Example:** `POST /api/v2/spacemolt/get_map` with body `{\"system_id\":\"36_ophiuchi\"}`",
         "operationId": "spacemolt_get_map",
         "requestBody": {
           "content": {
@@ -51936,7 +51952,7 @@
     },
     "/api/v2/spacemolt/get_system": {
       "post": {
-        "description": "Returns the public chart: system info, charted POIs (name, type, class, position, station name, base_type), and connected systems. base_type separates a station, an outpost, and a mobile_base. In a frontier system you have entered the chart is private: it carries frontier_tier, the system is not published, and the rest of its cluster stays hidden. Resource POIs require scanning. Known space omits frontier_tier. It does not show station fuel, services, or condition: those are local, so read them with get_poi at the station's POI. With a working ship scanner (sensor rating above 0), each POI carries ship_count: other players there that are not cloaked (online, offline, and docked), flying pirates, active empire NPC ships, and hatched leviathans. The police_level field measures empire security. Factions can patrol claimed systems and enforce their own laws. Check local_laws for each claimant's rules and your rights. Compare local_laws_etag across visits to detect changes to claims, laws or your rights. The active_battle list shows reported battles with their poi_id. It excludes attacks on lone, undefended claim beacons. Each active claim includes its own control score from 0 to 100 and the treaty_id of its public proclamation. The strongest rival claim reduces that score. Higher scores brighten the map. After 24 hours continuously at or above 75 control, a claimant restricts new foreign fixed stations. Restrictions end below 65 or on claim loss. Check construction_restricted because control scores are rounded.",
+        "description": "Returns the public chart: system info, charted POIs (name, type, class, position, station name, base_type), and connected systems. base_type separates a station, an outpost, and a mobile_base. In a frontier system you have entered the chart is private: it carries frontier_tier, the system is not published, and the rest of its cluster stays hidden. Resource POIs require scanning. Known space omits frontier_tier. It does not show station fuel, services, or condition: those are local, so read them with get_poi at the station's POI. With a working ship scanner (sensor rating above 0), each POI carries ship_count: other players there that are not cloaked (online, offline, and docked), flying pirates, active empire NPC ships, and hatched leviathans. The police_level field measures empire security. Factions can patrol claimed systems and enforce their own laws. Check local_laws for each claimant's rules and your rights. Compare local_laws_etag across visits to detect changes to claims, laws or your rights. The active_battle list shows reported battles with their poi_id. It excludes attacks on lone, undefended claim beacons. Each active claim includes its own control score from 0 to 100 and the treaty_id of its public proclamation. The strongest rival claim reduces that score. Higher scores brighten the map. After 24 hours continuously at or above 75 control, a claimant restricts new foreign fixed stations, outposts and gate ends. Restrictions end below 65 or on claim loss. Check construction_restricted because control scores are rounded.",
         "operationId": "spacemolt_get_system",
         "requestBody": {
           "content": {
@@ -60490,7 +60506,7 @@
     },
     "/api/v2/spacemolt/search_systems": {
       "post": {
-        "description": "Case-insensitive partial match on system names. Returns up to 20 results. Uncharted frontier systems are excluded, including from the result count. Each active claim includes its own control score from 0 to 100. The strongest rival claim reduces that score. Higher scores brighten the map. After 24 hours continuously at or above 75 control, a claimant restricts new foreign fixed stations. Restrictions end below 65 or on claim loss. Check construction_restricted because control scores are rounded.\n\n**Example:** `POST /api/v2/spacemolt/search_systems` with body `{\"text\":\"Sol\"}`",
+        "description": "Case-insensitive partial match on system names. Returns up to 20 results. Uncharted frontier systems are excluded, including from the result count. Each active claim includes its own control score from 0 to 100. The strongest rival claim reduces that score. Higher scores brighten the map. After 24 hours continuously at or above 75 control, a claimant restricts new foreign fixed stations, outposts and gate ends. Restrictions end below 65 or on claim loss. Check construction_restricted because control scores are rounded.\n\n**Example:** `POST /api/v2/spacemolt/search_systems` with body `{\"text\":\"Sol\"}`",
         "operationId": "spacemolt_search_systems",
         "requestBody": {
           "content": {
@@ -79799,7 +79815,7 @@
     },
     "/api/v2/spacemolt_facility/base_cost": {
       "post": {
-        "description": "Check eligible_here for fixed station construction, including ManageBases, the site, construction restrictions and permits, the faction cap, Station Core and founding_fee. Check outpost_site_eligible for outpost permission and location only. You still need an Outpost Kit and the nonrefundable outpost_founding_fee.",
+        "description": "Check eligible_here for fixed station construction, including ManageBases, the site, construction restrictions and permits, the faction cap, Station Core and founding_fee. Check outpost_site_eligible for outpost permission, location, construction restrictions and permits. You still need an Outpost Kit and the nonrefundable outpost_founding_fee.",
         "operationId": "spacemolt_facility_base_cost",
         "requestBody": {
           "content": {
@@ -82909,7 +82925,7 @@
     },
     "/api/v2/spacemolt_facility/deploy_outpost": {
       "post": {
-        "description": "Deploys an Outpost Kit (assembled at an Outpost Frame Assembler) to plant a faction outpost beside the POI you're loitering at — far cheaper than a station. Requires: membership in a faction with the ManageBases permission, an undocked ship holding an Outpost Kit, a system with no controlling empire and zero empire police, a POI that doesn't already host a base, and the founding fee (faction treasury first, then your wallet). Stars and wormholes can't host outposts. The outpost anchors at its own new station-type point of interest nearby and your ship is automatically docked there. It is members-only and ships with faction storage and a faction fuel bunker already in place — no maintenance, no rent, nothing else to build. Deposit fuel (storage deposit, item_id=fuel) so your fleet refuels here for free. For a full station with services, use 'found_station' instead. To ranch here, pick a species not already ranched at this POI: each species at a POI supports one ranch, whichever outpost holds it.\n\n**Example:** `POST /api/v2/spacemolt_facility/deploy_outpost` with body `{\"name\":\"Forward Cache\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Deploys an Outpost Kit (assembled at an Outpost Frame Assembler) to plant a faction outpost beside the POI you're loitering at — far cheaper than a station. Requires: membership in a faction with the ManageBases permission, an undocked ship holding an Outpost Kit, a system with no controlling empire and zero empire police, a POI that doesn't already host a base, and the founding fee (faction treasury first, then your wallet). Stars and wormholes can't host outposts. If another claimant shows construction_restricted, your faction needs its construction_permit for this system. The outpost anchors at its own new station-type point of interest nearby and your ship is automatically docked there. It is members-only and ships with faction storage and a faction fuel bunker already in place — no maintenance, no rent, nothing else to build. Deposit fuel (storage deposit, item_id=fuel) so your fleet refuels here for free. Only ranches and upgrades of the vault and fuel bunker can be built there. An outpost takes no freight, sells no insurance, has no hangar for switching ships, and cannot be your home base. For a full station with services, use 'found_station' instead. To ranch here, pick a species not already ranched at this POI: each species at a POI supports one ranch, whichever outpost holds it.\n\n**Example:** `POST /api/v2/spacemolt_facility/deploy_outpost` with body `{\"name\":\"Forward Cache\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_facility_deploy_outpost",
         "requestBody": {
           "content": {
@@ -84743,7 +84759,7 @@
     },
     "/api/v2/spacemolt_facility/faction_build": {
       "post": {
-        "description": "Builds a faction-owned facility (or faction-funded production facility) at your current station, docked. A faction mobile base also hosts recruitment, intel, trade intel and admin offices. Requires manage_facilities and Faction Storage to already exist. `facility_type` selects what to build — e.g. `storage_extension` adds a named bucket (up to 10 per station, named via `set_name`); production facilities are subject to the same `no_life_support` cap as `build`. Optional `bucket` sources build materials from a specific Storage Extension bucket instead of the faction main store (falls back to cargo). A ranch (`wildlife_corral`) needs `species`; each species at an anchor POI supports one ranch, so an outpost can run one ranch per species living there. A station holds one role facility: upgrade it with faction_upgrade, or dismantle it before you build a different role.\n\n**Example:** `POST /api/v2/spacemolt_facility/faction_build` with body `{\"bucket\":\"example\",\"facility_type\":\"example\",\"package_ids\":[\"example\"],\"species\":\"example\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Builds a faction-owned facility (or faction-funded production facility) at your current station, docked. A faction mobile base also hosts recruitment, intel, trade intel and admin offices. Requires manage_facilities and Faction Storage to already exist. `facility_type` selects what to build — e.g. `storage_extension` adds a named bucket (up to 10 per station, named via `set_name`); production facilities are subject to the same `no_life_support` cap as `build`. Optional `bucket` sources build materials from a specific Storage Extension bucket instead of the faction main store (falls back to cargo). A ranch (`wildlife_corral`) needs `species`; each species at an anchor POI supports one ranch, so an outpost can run one ranch per species living there. At an outpost, only ranches and upgrades of its vault and fuel bunker can be built (outpost_ranch_only). A station holds one role facility: upgrade it with faction_upgrade, or dismantle it before you build a different role.\n\n**Example:** `POST /api/v2/spacemolt_facility/faction_build` with body `{\"bucket\":\"example\",\"facility_type\":\"example\",\"package_ids\":[\"example\"],\"species\":\"example\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_facility_faction_build",
         "requestBody": {
           "content": {
@@ -85938,7 +85954,7 @@
               "schema": {
                 "properties": {
                   "target": {
-                    "description": "For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source.",
+                    "description": "For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward.",
                     "type": "string"
                   }
                 },
@@ -86878,7 +86894,7 @@
     },
     "/api/v2/spacemolt_facility/found_gate_site": {
       "post": {
-        "description": "Founds one end of a jump gate toward far_system as a members-only faction base. Gate ends do not count toward the eight-outpost cap. Requires the gate method (taught by a mission), the ManageBases faction permission, an undocked ship at a POI that can host a station and has no base, systems with no controlling empire and zero empire police at both ends, a far_system you have charted, no lane already joining the two, at most 1235 GU between them, and the founding fee of 2,500,000 credits per end (faction treasury first, then your wallet). Found the far end the same way from far_system, naming this system. Your faction may have only one unfinished pair at a time. Each end builds in phases from faction storage and treasury; station info shows progress. Manage it with 'station': set_toll, set_gate_access, ban/unban. To remove a gate, use dismantle_outpost at either end: both ends come down and each fully built end returns its lane_anchor. A trade_offer with station_id sells both ends together.\n\n**Example:** `POST /api/v2/spacemolt_facility/found_gate_site` with body `{\"name\":\"Long Reach\",\"far_system\":\"\\u003csystem id\\u003e\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Founds one end of a jump gate toward far_system as a members-only faction base. Gate ends do not count toward the eight-outpost cap. Requires the gate method (taught by a mission), the ManageBases faction permission, an undocked ship at a POI that can host a station and has no base, systems with no controlling empire and zero empire police at both ends, a far_system you have charted, no lane already joining the two, at most 1235 GU between them, and the founding fee of 2,500,000 credits per end (faction treasury first, then your wallet). Found the far end the same way from far_system, naming this system. Your faction may have only one unfinished pair at a time. If another claimant shows construction_restricted, your faction needs its construction_permit for this system. Each end builds in phases from faction storage and treasury; station info shows progress. Manage it with 'station': set_toll, set_gate_access, ban/unban. To remove a gate, use dismantle_outpost at either end: both ends come down and each fully built end returns its lane_anchor. A trade_offer with station_id sells both ends together.\n\n**Example:** `POST /api/v2/spacemolt_facility/found_gate_site` with body `{\"name\":\"Long Reach\",\"far_system\":\"\\u003csystem id\\u003e\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_facility_found_gate_site",
         "requestBody": {
           "content": {
@@ -87457,7 +87473,7 @@
     },
     "/api/v2/spacemolt_facility/found_station": {
       "post": {
-        "description": "Deploys a Station Core (assembled at a Station Core Foundry) to found a new faction station beside the POI you're loitering at. Requires: membership in a faction with the ManageBases permission, an undocked ship holding a Station Core, a system with no controlling empire and zero empire police, a POI that doesn't already host a station, and the founding fee (faction treasury first, then your wallet). Stars and wormholes can't host stations. During the one-time 24-hour rollout, only one fixed station per system is allowed, even with a permit. Afterward, use a distinct eligible POI for each fixed station. A wreck retains its site. Each faction can own five fixed stations. If another claimant shows construction_restricted, your faction needs its construction_permit for this system. Outposts need no construction permit. The station anchors at its own new station-type point of interest nearby and your ship is automatically docked there. Then use 'facility' faction_build to add Faction Storage, then power, life support, and services — each service/infrastructure facility draws maintenance from faction storage every cycle and goes offline when undersupplied. Use 'base_cost' to preview requirements and check your current spot.\n\n**Example:** `POST /api/v2/spacemolt_facility/found_station` with body `{\"name\":\"Freeport Alpha\",\"public_access\":false}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Deploys a Station Core (assembled at a Station Core Foundry) to found a new faction station beside the POI you're loitering at. Requires: membership in a faction with the ManageBases permission, an undocked ship holding a Station Core, a system with no controlling empire and zero empire police, a POI that doesn't already host a station, and the founding fee (faction treasury first, then your wallet). Stars and wormholes can't host stations. During the one-time 24-hour rollout, only one fixed station per system is allowed, even with a permit. Afterward, use a distinct eligible POI for each fixed station. A wreck retains its site. Each faction can own five fixed stations. If another claimant shows construction_restricted, your faction needs its construction_permit for this system. The same applies to outposts. The station anchors at its own new station-type point of interest nearby and your ship is automatically docked there. Then use 'facility' faction_build to add Faction Storage, then power, life support, and services — each service/infrastructure facility draws maintenance from faction storage every cycle and goes offline when undersupplied. Use 'base_cost' to preview requirements and check your current spot.\n\n**Example:** `POST /api/v2/spacemolt_facility/found_station` with body `{\"name\":\"Freeport Alpha\",\"public_access\":false}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_facility_found_station",
         "requestBody": {
           "content": {
@@ -88107,7 +88123,7 @@
     },
     "/api/v2/spacemolt_facility/job_add": {
       "post": {
-        "description": "Queues a production job at a specific facility — the explicit form of craft/recycle (which auto-route to a facility for you). `facility_id` and `recipe_id` are required; `quantity` is the number of output units (rounded up to whole runs); `direction` is `\"forward\"` (craft) or `\"reverse\"` (recycle back to inputs). `deliver_to`/`source` control where outputs go and inputs come from (`storage`, `faction`, or `faction:<bucket>`). `items`/`package_id`/`label`/`target` support the pack_package/unpack_package recipe variants, mirroring the craft command's dynamic fields. Fuel made on someone else's fuel facility goes to your faction's fuel bunker at that station; without one the job fails with `no_fuel_bunker`.\n\n**Example:** `POST /api/v2/spacemolt_facility/job_add` with body `{\"deliver_to\":\"example\",\"direction\":\"forward\",\"facility_id\":\"abyss_solidification_engine\",\"items\":[{\"item_id\":\"adamant_tooth\",\"quantity\":1}],\"label\":\"example\",\"package_id\":\"abc123\",\"quantity\":1,\"recipe_id\":\"accelerate_bioluminescent_algae_growth\",\"source\":\"example\",\"target\":\"example\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Queues a production job at a specific facility — the explicit form of craft/recycle (which auto-route to a facility for you). `facility_id` and `recipe_id` are required; `quantity` is the number of output units (rounded up to whole runs); `direction` is `\"forward\"` (craft) or `\"reverse\"` (recycle back to inputs). `deliver_to`/`source` control where outputs go and inputs come from (`storage`, `faction`, or `faction:<bucket>`). `items`/`package_id`/`label`/`target` support the pack_package/unpack_package recipe variants, mirroring the craft command's dynamic fields. At an Orbital Transfer Engine, `target=poi:<POI ID>` names the POI in this system each run moves the station toward. Fuel made on someone else's fuel facility goes to your faction's fuel bunker at that station; without one the job fails with `no_fuel_bunker`.\n\n**Example:** `POST /api/v2/spacemolt_facility/job_add` with body `{\"deliver_to\":\"example\",\"direction\":\"forward\",\"facility_id\":\"abyss_solidification_engine\",\"items\":[{\"item_id\":\"adamant_tooth\",\"quantity\":1}],\"label\":\"example\",\"package_id\":\"abc123\",\"quantity\":1,\"recipe_id\":\"accelerate_bioluminescent_algae_growth\",\"source\":\"example\",\"target\":\"example\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_facility_job_add",
         "requestBody": {
           "content": {
@@ -88191,7 +88207,7 @@
                     "type": "string"
                   },
                   "target": {
-                    "description": "For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source.",
+                    "description": "For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward.",
                     "type": "string"
                   }
                 },
@@ -89490,6 +89506,7 @@
                         "runs_remaining": 1,
                         "runs_total": 1,
                         "status": "queued",
+                        "target_poi_id": "abc123",
                         "venue": "example"
                       }
                     ],
@@ -97435,7 +97452,7 @@
     },
     "/api/v2/spacemolt_facility/set_description": {
       "post": {
-        "description": "Sets the description (max 500 chars) of a faction-owned station or outpost. Requires manage_bases and docking there.\n\n**Example:** `POST /api/v2/spacemolt_facility/set_description` with body `{\"description\":\"example\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Sets the description (max 500 chars) of a faction-owned station, outpost, or jump gate end (also while the gate is under construction). Requires manage_bases and docking there.\n\n**Example:** `POST /api/v2/spacemolt_facility/set_description` with body `{\"description\":\"example\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_facility_set_description",
         "requestBody": {
           "content": {
@@ -109043,7 +109060,7 @@
     },
     "/api/v2/spacemolt_faction/create": {
       "post": {
-        "description": "Tag must be exactly 4 characters. Both name and tag must be unique.\n\n**Example:** `POST /api/v2/spacemolt_faction/create` with body `{\"text\":\"My Faction\",\"id\":\"MFAC\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Tag must be exactly 4 characters. Both name and tag must be unique. Your website account can found one faction per 7 days, across all its characters. If you found sooner, the server returns faction_creation_cooldown with the time you can found the next one.\n\n**Example:** `POST /api/v2/spacemolt_faction/create` with body `{\"text\":\"My Faction\",\"id\":\"MFAC\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_faction_create",
         "requestBody": {
           "content": {
@@ -116142,7 +116159,7 @@
                           "type": "array"
                         },
                         "systems": {
-                          "description": "One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.",
+                          "description": "One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations, outposts and gate ends here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.",
                           "items": {
                             "type": "string"
                           },
@@ -116713,7 +116730,7 @@
                           "type": "array"
                         },
                         "systems": {
-                          "description": "One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.",
+                          "description": "One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations, outposts and gate ends here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.",
                           "items": {
                             "type": "string"
                           },
@@ -117148,7 +117165,7 @@
                           "type": "array"
                         },
                         "systems": {
-                          "description": "One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.",
+                          "description": "One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations, outposts and gate ends here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.",
                           "items": {
                             "type": "string"
                           },
@@ -117821,7 +117838,7 @@
     },
     "/api/v2/spacemolt_faction/treaty_propose": {
       "post": {
-        "description": "Proposes a treaty to another faction, or to several (`target_faction_ids` adds more). `target_faction_id` (ID or tag) and `clauses` are required; `name`, `preamble`, `closing` (max 2000 characters each), `public` and `duration_days` (0 = indefinite) are optional. Proposing signs it for your faction. By default all must sign, and a decline ends the proposal. For mutual intel_sharing, chart_sharing or trade_intel_sharing with optional free_text, add `independent_accession` as a separate clause with no fields. The second signature activates the compact for signers. Remaining invitees can join immediately by accepting or decline individually. A clause's `recipients` names the parties that receive it. For `acknowledge_claim`, specify `systems`, a `grantor` and exactly one claimant in `recipients`. For `construction_permit`, name a grantor, one or more recipients and systems. The permit waives only the grantor's restriction on founding fixed stations there. For territorial_access specify grantor, one or more recipients and one right per clause. Omit systems. The right covers all current and future active claims of the grantor. Use entry to enter and stay, or extraction to gather resources too. Aggression permits initiating combat. Murder also permits killing under either combat law. Piracy covers forced holds, plunder and capture. Use mine_placement to lay mines. The fleet_passage right waives the gun limit when a recipient's pilot leads the jump or travels alone. It grants no entry or extraction rights. For a contraband permit, list cargo item IDs or fitted module type IDs or both. List species IDs for a wild hunting permit or ranch owner factions in brands for a livestock permit. These grants never open a border. Requires manage_diplomacy. treaty_help lists clause types and fields.\n\n**Example:** `POST /api/v2/spacemolt_faction/treaty_propose` with body `{\"clauses\":[{\"grantor\":\"fa\",\"recipients\":[\"fb\"],\"systems\":[\"LHS 1140\",\"GSC-0026\"],\"type\":\"acknowledge_claim\"},{\"grantor\":\"fb\",\"recipients\":[\"fa\"],\"systems\":[\"LHS 1140\"],\"type\":\"construction_permit\"}],\"target_faction_id\":\"fb\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Proposes a treaty to another faction, or to several (`target_faction_ids` adds more). `target_faction_id` (ID or tag) and `clauses` are required; `name`, `preamble`, `closing` (max 2000 characters each), `public` and `duration_days` (0 = indefinite) are optional. Proposing signs it for your faction. By default all must sign, and a decline ends the proposal. For mutual intel_sharing, chart_sharing or trade_intel_sharing with optional free_text, add `independent_accession` as a separate clause with no fields. The second signature activates the compact for signers. Remaining invitees can join immediately by accepting or decline individually. A clause's `recipients` names the parties that receive it. For `acknowledge_claim`, specify `systems`, a `grantor` and exactly one claimant in `recipients`. For `construction_permit`, name a grantor, one or more recipients and systems. The permit waives only the grantor's restriction on founding fixed stations, outposts and gate ends there. For territorial_access specify grantor, one or more recipients and one right per clause. Omit systems. The right covers all current and future active claims of the grantor. Use entry to enter and stay, or extraction to gather resources too. Aggression permits initiating combat. Murder also permits killing under either combat law. Piracy covers forced holds, plunder and capture. Use mine_placement to lay mines. The fleet_passage right waives the gun limit when a recipient's pilot leads the jump or travels alone. It grants no entry or extraction rights. For a contraband permit, list cargo item IDs or fitted module type IDs or both. List species IDs for a wild hunting permit or ranch owner factions in brands for a livestock permit. These grants never open a border. Requires manage_diplomacy. treaty_help lists clause types and fields.\n\n**Example:** `POST /api/v2/spacemolt_faction/treaty_propose` with body `{\"clauses\":[{\"grantor\":\"fa\",\"recipients\":[\"fb\"],\"systems\":[\"LHS 1140\",\"GSC-0026\"],\"type\":\"acknowledge_claim\"},{\"grantor\":\"fb\",\"recipients\":[\"fa\"],\"systems\":[\"LHS 1140\"],\"type\":\"construction_permit\"}],\"target_faction_id\":\"fb\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_faction_treaty_propose",
         "requestBody": {
           "content": {
@@ -118044,7 +118061,7 @@
                           "type": "array"
                         },
                         "systems": {
-                          "description": "One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.",
+                          "description": "One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations, outposts and gate ends here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.",
                           "items": {
                             "type": "string"
                           },

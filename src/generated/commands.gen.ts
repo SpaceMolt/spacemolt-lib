@@ -507,7 +507,7 @@ export interface SpacemoltFacilityFactionDismantleParams {
 }
 
 export interface SpacemoltFacilityFactionFireParams {
-  /** For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. */
+  /** For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward. */
   target: string;
 }
 
@@ -555,7 +555,7 @@ export interface SpacemoltFacilityJobAddParams {
   recipe_id: string;
   /** Input source for 'job_add': where inputs/credits are pulled from. Same values as deliver_to; defaults to deliver_to. */
   source?: string;
-  /** For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. */
+  /** For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward. */
   target?: string;
 }
 

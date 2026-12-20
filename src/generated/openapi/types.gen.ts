@@ -1013,6 +1013,10 @@ export type AutoPilotLogEntry = {
  */
 export type Base = {
     /**
+     * True while an Orbital Transfer Engine has moved the station away from its anchor. anchor_poi_id is omitted and the station gets no location bonus until it reaches a new anchor. Omitted when false.
+     */
+    adrift?: boolean;
+    /**
      * Whether allied factions' pilots may build facilities rent-free at this player station
      */
     allow_ally_facilities?: boolean;
@@ -1021,7 +1025,7 @@ export type Base = {
      */
     allow_outsider_facilities?: boolean;
     /**
-     * The landmark POI a player-built base was founded beside (the base occupies its own station POI); ranches bind their herd to this habitat POI
+     * The landmark POI a player-built base was founded beside, or reached with an Orbital Transfer Engine (the base occupies its own station POI); ranches bind their herd to this habitat POI
      */
     anchor_poi_id?: string;
     /**
@@ -1167,7 +1171,7 @@ export type BaseCostResponse = {
      */
     outpost_founding_fee: number;
     /**
-     * True when you have ManageBases and meet the player and site checks for an outpost. Excludes the Outpost Kit and fee. Always present.
+     * True when you have ManageBases and meet the player, site and construction permit checks for an outpost. Excludes the Outpost Kit and fee. Always present.
      */
     outpost_site_eligible: boolean;
     /**
@@ -8001,7 +8005,7 @@ export type JobView = {
      */
     package_id?: string;
     /**
-     * Why the job did not advance on the last tick; omitted when it advanced or only waited its turn. not_docked: player left the base. damaged: facility damaged. under_construction: facility still building. rent_unpaid: rent unpaid. no_faction_storage: no faction storage. storage_full: destination storage full. fuel_full: fuel tank full. no_fuel_bunker: no fuel bunker. fuel_empty: not enough fuel in the tank the job draws from. mint_cap: reserve at mint cap. no_workers: no station workforce. owner_unavailable: owner cannot be paid. not_active also covers a specialist line without its supplied station role. not_active, docked, moving, in_battle, no_crew, pilot_action, cargo_full: Field Workshop pauses; see get_ship field_workshop.pause_reason.
+     * Why the job did not advance on the last tick; omitted when it advanced or only waited its turn. not_docked: player left the base. damaged: facility damaged. under_construction: facility still building. rent_unpaid: rent unpaid. no_faction_storage: no faction storage. storage_full: destination storage full. fuel_full: fuel tank full. no_fuel_bunker: no fuel bunker. fuel_empty: not enough fuel in the tank the job draws from. mint_cap: reserve at mint cap. no_workers: no station workforce. owner_unavailable: owner cannot be paid. not_active also covers a specialist line without its supplied station role. in_battle also pauses an Orbital Transfer Engine while its station is in a battle. not_active, docked, moving, in_battle, no_crew, pilot_action, cargo_full: Field Workshop pauses; see get_ship field_workshop.pause_reason.
      */
     pause_reason?: 'not_docked' | 'damaged' | 'under_construction' | 'rent_unpaid' | 'no_faction_storage' | 'storage_full' | 'fuel_full' | 'no_fuel_bunker' | 'fuel_empty' | 'mint_cap' | 'no_workers' | 'owner_unavailable' | 'not_active' | 'docked' | 'moving' | 'in_battle' | 'no_crew' | 'pilot_action' | 'cargo_full';
     /**
@@ -8036,6 +8040,10 @@ export type JobView = {
      * queued waits for the venue. active is running now. Finished and cancelled jobs are not listed.
      */
     status: 'queued' | 'active';
+    /**
+     * POI an Orbital Transfer Engine job moves its station toward. Omitted on every other job.
+     */
+    target_poi_id?: string;
     /**
      * Display name of the venue: Station Workshop, Field Workshop (hand-crafting aboard a field workshop hull) or the facility type name. Falls back to the facility ID when the facility is unknown.
      */
@@ -15282,7 +15290,7 @@ export type SwitchShipResponse = {
 
 export type SystemClaim = {
     /**
-     * True when this claimant requires a construction_permit for other factions to found fixed stations. Starts after 24 hours at 75 or higher and ends below 65 or on claim loss. Uses unrounded control. Omitted when this claimant imposes no restriction. Existing stations and outposts are unaffected.
+     * True when this claimant requires a construction_permit for other factions to found fixed stations, outposts or gate ends. Starts after 24 hours at 75 or higher and ends below 65 or on claim loss. Uses unrounded control. Omitted when this claimant imposes no restriction. Existing stations and outposts are unaffected.
      */
     construction_restricted?: boolean;
     /**
@@ -16384,6 +16392,14 @@ export type TreatyInfo = {
      * treaty or declaration.
      */
     kind: string;
+    /**
+     * When the latest missed tribute was recorded (RFC 3339). Omitted when none were missed.
+     */
+    last_missed_tribute_at?: string;
+    /**
+     * Daily tributes a payer could not pay under this treaty. Omitted when none were missed.
+     */
+    missed_tributes?: number;
     /**
      * Treaty name.
      */
@@ -22954,7 +22970,7 @@ export type SpacemoltFacilityFactionDismantleResponse = SpacemoltFacilityFaction
 export type SpacemoltFacilityFactionFireData = {
     body?: {
         /**
-         * For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source.
+         * For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward.
          */
         target: string;
     };
@@ -23285,7 +23301,7 @@ export type SpacemoltFacilityJobAddData = {
          */
         source?: string;
         /**
-         * For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source.
+         * For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward.
          */
         target?: string;
     };
@@ -26102,7 +26118,7 @@ export type SpacemoltFactionTreatyAmendData = {
              */
             species?: Array<string>;
             /**
-             * One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.
+             * One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations, outposts and gate ends here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.
              */
             systems?: Array<string>;
             /**
@@ -26324,7 +26340,7 @@ export type SpacemoltFactionTreatyCounterData = {
              */
             species?: Array<string>;
             /**
-             * One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.
+             * One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations, outposts and gate ends here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.
              */
             systems?: Array<string>;
             /**
@@ -26510,7 +26526,7 @@ export type SpacemoltFactionTreatyDeclareData = {
              */
             species?: Array<string>;
             /**
-             * One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.
+             * One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations, outposts and gate ends here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.
              */
             systems?: Array<string>;
             /**
@@ -26868,7 +26884,7 @@ export type SpacemoltFactionTreatyProposeData = {
              */
             species?: Array<string>;
             /**
-             * One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.
+             * One or more system names or IDs for claim, object_claim, acknowledge_claim or construction_permit. A construction permit waives only the grantor's restriction on founding fixed stations, outposts and gate ends here. Only systems outside empire territory with no empire patrol coverage qualify. Frontier systems must have reached the public map through a connection.
              */
             systems?: Array<string>;
             /**
