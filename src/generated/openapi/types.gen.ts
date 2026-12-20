@@ -4133,6 +4133,10 @@ export type FacilityDefinition = {
      */
     fuel_input?: boolean;
     fuel_output?: boolean;
+    /**
+     * True when this facility can only be built at a jump gate end, one of each upgrade line per end. Omitted when false.
+     */
+    gate_only?: boolean;
     id: string;
     is_recycler?: boolean;
     /**
@@ -6787,6 +6791,10 @@ export type GateStatus = {
      * Number of construction phases.
      */
     phases_total: number;
+    /**
+     * Owners' power setting (set_gate_power): on; off (closed and paying no upkeep); or auto (on but closed while either end is in a battle).
+     */
+    power: 'on' | 'off' | 'auto';
     /**
      * Credits per ship charged to pilots outside the owning faction. 0 means free.
      */
@@ -24162,6 +24170,46 @@ export type SpacemoltFacilitySetGateAccessResponses = {
 };
 
 export type SpacemoltFacilitySetGateAccessResponse = SpacemoltFacilitySetGateAccessResponses[keyof SpacemoltFacilitySetGateAccessResponses];
+
+export type SpacemoltFacilitySetGatePowerData = {
+    body?: {
+        /**
+         * Jump gate power for set_gate_power: on, off (closed, no upkeep) or auto (on, but closed while either end is in a battle)
+         */
+        power: 'on' | 'off' | 'auto';
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_facility/set_gate_power';
+};
+
+export type SpacemoltFacilitySetGatePowerErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFacilitySetGatePowerResponses = {
+    /**
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
+     */
+    200: V2Response & {
+        structuredContent?: V2GameState & {
+            details?: StationConfigResponse;
+        };
+    };
+};
+
+export type SpacemoltFacilitySetGatePowerResponse = SpacemoltFacilitySetGatePowerResponses[keyof SpacemoltFacilitySetGatePowerResponses];
 
 export type SpacemoltFacilitySetMarketFeeData = {
     body?: {

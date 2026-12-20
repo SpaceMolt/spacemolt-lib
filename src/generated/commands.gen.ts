@@ -662,6 +662,11 @@ export interface SpacemoltFacilitySetGateAccessParams {
   access: "public" | "faction";
 }
 
+export interface SpacemoltFacilitySetGatePowerParams {
+  /** Jump gate power for set_gate_power: on, off (closed, no upkeep) or auto (on, but closed while either end is in a battle) */
+  power: "on" | "off" | "auto";
+}
+
 export interface SpacemoltFacilitySetMarketFeeParams {
   /** Market fee percent 0-10 that outside buyers pay on top of the price (set_market_fee; 0 = default 1%) */
   fee_percent?: number;
@@ -2590,6 +2595,8 @@ export interface Commands {
     /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
     set_gate_access(params: SpacemoltFacilitySetGateAccessParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
     /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
+    set_gate_power(params: SpacemoltFacilitySetGatePowerParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
+    /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
     set_market_fee(params?: SpacemoltFacilitySetMarketFeeParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
     /** Manage facilities at stations (production, faction, personal, sales, and more) */
     set_name(params: SpacemoltFacilitySetNameParams, requestId?: string): Promise<MutationResult<SetFacilityNameResponse>>;
@@ -3165,6 +3172,7 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       set_contraband: bind("spacemolt_facility", "set_contraband"),
       set_description: bind("spacemolt_facility", "set_description"),
       set_gate_access: bind("spacemolt_facility", "set_gate_access"),
+      set_gate_power: bind("spacemolt_facility", "set_gate_power"),
       set_market_fee: bind("spacemolt_facility", "set_market_fee"),
       set_name: bind("spacemolt_facility", "set_name"),
       set_output_price: bind("spacemolt_facility", "set_output_price"),
