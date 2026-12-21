@@ -419,7 +419,7 @@ export interface SpacemoltDroneRecallParams {
 }
 
 export interface SpacemoltDroneUnloadParams {
-  /** Set to true to return every in-bay drone to cargo in a single tick. Drones that do not fit in cargo are skipped. */
+  /** Set to true to return every in-bay drone, with its hold, to cargo in a single tick. Drones that do not fit in cargo with their hold are skipped. */
   all?: boolean;
   /** ID of the drone to return to cargo (must be in bay, not deployed) */
   id?: string;
@@ -905,7 +905,7 @@ export interface SpacemoltFactionDeleteRoomParams {
 }
 
 export interface SpacemoltFactionGetFinesParams {
-  /** True for your faction's outgoing notices with issue_fines. Defaults to your own incoming notices. */
+  /** True for outgoing notices with issue_fines. By default, includes incoming treaty demands for diplomats and treasury officers. */
   issued?: boolean;
   /** Page number from 1 (default). Up to 50 notices per page. */
   page?: number;
@@ -926,11 +926,11 @@ export interface SpacemoltFactionInviteParams {
 }
 
 export interface SpacemoltFactionIssueFineParams {
-  /** RFC3339 time in the past 24 hours. Omit for now. */
+  /** RFC3339 time in the past 24 hours. Required for a crew. Omit for now when naming a pilot. */
   alleged_at?: string;
   /** Published law named in the allegation. */
   law: "entry" | "extraction" | "murder" | "piracy" | "mine_placement" | "contraband" | "hunting" | "livestock" | "fleet_passage" | "aggression";
-  /** Pilot ID or username to send this notice to. */
+  /** Pilot ID, username or crew-prefixed treaty party ID (for example crew:pirate_voss) for a witnessed claim. */
   player_id: string;
   /** Charted system ID or name where the conduct allegedly took place. */
   system_id: string;
@@ -978,6 +978,8 @@ export interface SpacemoltFactionPrepayTaxParams {
 export interface SpacemoltFactionTreatyAcceptParams {
   /** Confirm joining the wars a war pact brings, for accept. */
   confirm_wars?: boolean;
+  /** Exact counter version to accept for a pirate agreement. For diff, later signed version. Omit for pending=true. */
+  to_version?: number;
   /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff. */
   treaty_id: string;
 }
@@ -989,9 +991,9 @@ export interface SpacemoltFactionTreatyAmendParams {
   clauses?: { base_id?: string; brands?: string[]; cargo?: string[]; claimant?: string; credits?: number; fee_bps?: number; fitted?: string[]; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; laws?: { all_wild?: boolean; cargo?: string[]; fine?: number; fitted?: string[]; max_guns?: number; respect_declared_wars?: boolean; species?: string[]; type: "entry" | "extraction" | "murder" | "piracy" | "mine_placement" | "contraband" | "hunting" | "livestock" | "fleet_passage" | "aggression" }[]; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; recipients?: string[]; right?: "entry" | "extraction" | "murder" | "piracy" | "mine_placement" | "contraband" | "hunting" | "livestock" | "fleet_passage" | "aggression"; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; species?: string[]; systems?: string[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "chart_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute" | "claim" | "object_claim" | "law_code" | "acknowledge_claim" | "construction_permit" | "territorial_access" | "independent_accession"; war_id?: string }[];
   /** Free-text closing (max 2000 characters). */
   closing?: string;
-  /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date. */
+  /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. Pirate agreements default to indefinite. Fixed terms run 3 to 90 days. For amend, or a counter to an amendment, omit it to keep the current end date. */
   duration_days?: number;
-  /** Treaty name. For a war declaration: the war's name, required, max 250 characters. */
+  /** Treaty name. For a war declaration: the war's name, max 250 characters. Required unless war_id adds the target to an existing war. */
   name?: string;
   /** Free-text preamble (max 2000 characters). */
   preamble?: string;
@@ -1013,9 +1015,9 @@ export interface SpacemoltFactionTreatyCounterParams {
   closing?: string;
   /** IDs or tags to remove. On counter, remove parties from a proposal. On withdraw, revoke only these unsigned compact invitations. */
   drop_faction_ids?: string[];
-  /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date. */
+  /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. Pirate agreements default to indefinite. Fixed terms run 3 to 90 days. For amend, or a counter to an amendment, omit it to keep the current end date. */
   duration_days?: number;
-  /** Treaty name. For a war declaration: the war's name, required, max 250 characters. */
+  /** Treaty name. For a war declaration: the war's name, max 250 characters. Required unless war_id adds the target to an existing war. */
   name?: string;
   /** Free-text preamble (max 2000 characters). */
   preamble?: string;
@@ -1034,9 +1036,9 @@ export interface SpacemoltFactionTreatyDeclareParams {
   co_signer_ids?: string[];
   /** Declaration type, for declare. */
   declaration_type: "war" | "grant" | "embargo" | "proclamation";
-  /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date. */
+  /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. Pirate agreements default to indefinite. Fixed terms run 3 to 90 days. For amend, or a counter to an amendment, omit it to keep the current end date. */
   duration_days?: number;
-  /** Treaty name. For a war declaration: the war's name, required, max 250 characters. */
+  /** Treaty name. For a war declaration: the war's name, max 250 characters. Required unless war_id adds the target to an existing war. */
   name?: string;
   /** Free-text preamble (max 2000 characters). */
   preamble?: string;
@@ -1060,7 +1062,7 @@ export interface SpacemoltFactionTreatyDiffParams {
   from_version?: number;
   /** For diff, compare the open amendment instead of a signed version. Parties and invitees only. Defaults to false. */
   pending?: boolean;
-  /** Later version for diff. Defaults to the latest version that took effect. Omit for pending=true. */
+  /** Exact counter version to accept for a pirate agreement. For diff, later signed version. Omit for pending=true. */
   to_version?: number;
   /** Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff. */
   treaty_id: string;
@@ -1071,9 +1073,9 @@ export interface SpacemoltFactionTreatyProposeParams {
   clauses: { base_id?: string; brands?: string[]; cargo?: string[]; claimant?: string; credits?: number; fee_bps?: number; fitted?: string[]; gate_id?: string; grantor?: string; intel?: "resources" | "mines" | "both"; laws?: { all_wild?: boolean; cargo?: string[]; fine?: number; fitted?: string[]; max_guns?: number; respect_declared_wars?: boolean; species?: string[]; type: "entry" | "extraction" | "murder" | "piracy" | "mine_placement" | "contraband" | "hunting" | "livestock" | "fleet_passage" | "aggression" }[]; mode?: "free" | "rate" | "normal" | "price" | "bunker"; price?: number; recipients?: string[]; right?: "entry" | "extraction" | "murder" | "piracy" | "mine_placement" | "contraband" | "hunting" | "livestock" | "fleet_passage" | "aggression"; services?: ("market" | "refuel" | "repair" | "shipyard" | "crafting" | "salvage_yard" | "missions")[]; species?: string[]; systems?: string[]; text?: string; type: "non_aggression" | "free_text" | "defense_pact" | "war_pact" | "end_war" | "intel_sharing" | "chart_sharing" | "trade_intel_sharing" | "docking" | "service_access" | "facility_building" | "facility_use" | "fuel" | "repair_price" | "market_fee" | "gate_access" | "shipping_contracts" | "signing_payment" | "tribute" | "claim" | "object_claim" | "law_code" | "acknowledge_claim" | "construction_permit" | "territorial_access" | "independent_accession"; war_id?: string }[];
   /** Free-text closing (max 2000 characters). */
   closing?: string;
-  /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date. */
+  /** Days in force after signing, or after a proclamation or amendment; 0 = indefinite. Pirate agreements default to indefinite. Fixed terms run 3 to 90 days. For amend, or a counter to an amendment, omit it to keep the current end date. */
   duration_days?: number;
-  /** Treaty name. For a war declaration: the war's name, required, max 250 characters. */
+  /** Treaty name. For a war declaration: the war's name, max 250 characters. Required unless war_id adds the target to an existing war. */
   name?: string;
   /** Free-text preamble (max 2000 characters). */
   preamble?: string;
@@ -1701,7 +1703,7 @@ export interface SpacemoltSocialChatParams {
   content: string;
   /** Chat channel (system, local, faction, private) */
   target: "system" | "local" | "faction" | "private";
-  /** Player ID for private messages (required when channel=private) */
+  /** Player ID, username or crew address such as crew:pirate_voss (required when channel=private) */
   target_id?: string;
 }
 
@@ -1822,7 +1824,7 @@ export interface SpacemoltSocialGetChatHistoryParams {
   limit?: number;
   /** Chat channel to get history for (system, local, faction, private, emergency) */
   target: "system" | "local" | "faction" | "private" | "emergency";
-  /** Player ID or username, or the sender_id of an empire or NPC authority DM (such as the Interstellar Revenue Service), for one conversation when channel=private. Omit it to get your whole DM inbox: every private message across all conversations, newest first — use this to discover who has messaged you. */
+  /** Player ID, username, crew address such as crew:pirate_voss, or the sender_id of an empire or NPC authority DM (such as the Interstellar Revenue Service), for one conversation when channel=private. Omit it to get your whole DM inbox: every private message across all conversations, newest first — use this to discover who has messaged you. */
   target_id?: string;
 }
 
@@ -2650,7 +2652,7 @@ export interface Commands {
     delete_room(params: SpacemoltFactionDeleteRoomParams, requestId?: string): Promise<QueryResult<FactionDeleteRoomResponse>>;
     /** View your faction's full ship-garage roster across all stations */
     garages(requestId?: string): Promise<QueryResult<FactionGaragesResponse>>;
-    /** List the voluntary fines you received or your faction issued */
+    /** List personal fines and authorized faction demands */
     get_fines(params?: SpacemoltFactionGetFinesParams, requestId?: string): Promise<QueryResult<GetFinesResponse>>;
     /** View pending faction invitations */
     get_invites(requestId?: string): Promise<QueryResult<FactionGetInvitesResponse>>;
@@ -2660,7 +2662,7 @@ export interface Commands {
     info(params?: SpacemoltFactionInfoParams, requestId?: string): Promise<QueryResult<FactionInfoResponse>>;
     /** Invite a player to your faction */
     invite(params: SpacemoltFactionInviteParams, requestId?: string): Promise<MutationResult<FactionInviteResponse>>;
-    /** Send a voluntary fine under a published local law */
+    /** Send a personal fine or request review of a witnessed crew violation */
     issue_fine(params: SpacemoltFactionIssueFineParams, requestId?: string): Promise<MutationResult<FineResponse>>;
     /** Join a faction via invitation */
     join(params: SpacemoltFactionJoinParams, requestId?: string): Promise<MutationResult<JoinFactionResponse>>;
@@ -2676,7 +2678,7 @@ export interface Commands {
     list_missions(requestId?: string): Promise<QueryResult<FactionListMissionsResponse>>;
     /** Move your faction mobile base to new coordinates in its current system */
     move_mobile_base(params: SpacemoltFactionMoveMobileBaseParams, requestId?: string): Promise<MutationResult<FactionMobileBaseResponse>>;
-    /** Voluntarily pay a fine from your wallet */
+    /** Pay a personal fine or an authorized treaty demand */
     pay_fine(params: SpacemoltFactionPayFineParams, requestId?: string): Promise<MutationResult<FineResponse>>;
     /** Prepay credits from the faction treasury toward the next corporate tax assessment */
     prepay_tax(params: SpacemoltFactionPrepayTaxParams, requestId?: string): Promise<MutationResult<FactionPrepayTaxResponse>>;
@@ -2714,7 +2716,7 @@ export interface Commands {
     treaty_withdraw(params: SpacemoltFactionTreatyWithdrawParams, requestId?: string): Promise<MutationResult<TreatyActionResponse>>;
     /** Visit a room in your faction's common space and read its description */
     visit_room(params: SpacemoltFactionVisitRoomParams, requestId?: string): Promise<QueryResult<FactionVisitRoomResponse>>;
-    /** Waive a fine issued by your faction */
+    /** Waive an outgoing fine or dispute an incoming treaty demand */
     waive_fine(params: SpacemoltFactionWaiveFineParams, requestId?: string): Promise<MutationResult<FineResponse>>;
     /** Withdraw a pending invite you sent */
     withdraw_invite(params: SpacemoltFactionWithdrawInviteParams, requestId?: string): Promise<MutationResult<FactionWithdrawInviteResponse>>;

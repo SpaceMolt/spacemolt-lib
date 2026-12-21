@@ -4402,7 +4402,7 @@ export type FacilityFactionBuildResponse = {
     members_awarded_xp?: number;
     recipe_id?: string;
     /**
-     * Rent in credits per facility cycle (100 ticks) charged to the faction treasury. 0 means no rent is due: a facility at the faction's own player station or outpost pays none. A Letter of Marque Office's toll is recomputed each cycle from the faction's unrepresented members and can also start at 0.
+     * Rent in credits per facility cycle (100 ticks) charged to the faction treasury. 0 means no rent is due: a facility at the faction's own player station or outpost pays none.
      */
     rent_per_cycle: number;
     skill_xp?: {
@@ -5212,6 +5212,10 @@ export type FactionFine = {
      * System ID named in the allegation. Does not confirm a visit.
      */
     system_id: string;
+    /**
+     * Faction treasury demand. Omitted for personal fines. Player and officer IDs can be empty for crew notices.
+     */
+    treaty?: TreatyFine;
 };
 
 export type FactionFuelBunker = {
@@ -7673,6 +7677,10 @@ export type IntelMineGroup = {
      * How many of count your faction placed. Omitted when none.
      */
     ours?: number;
+    /**
+     * Game tick of the last ship scan that could detect this mine type. Set only when a later scan at this POI was too weak to see the type. Omitted when the count is as fresh as the POI's mines_read_at_tick.
+     */
+    read_at_tick?: number;
 };
 
 export type IntelPoi = {
@@ -7712,6 +7720,10 @@ export type IntelPoi = {
      * Game tick at which a faction member's ship read this POI's mines. Omitted when no member's ship has: a hand-submitted mines list is unverified.
      */
     mines_read_at_tick?: number;
+    /**
+     * Mine scan power of the ship behind mines_read_at_tick. That reading counts every mine type whose concealment is at or below this power. Omitted when zero or when the mines list is unverified.
+     */
+    mines_scan_power?: number;
     /**
      * POI display name.
      */
@@ -16343,6 +16355,41 @@ export type TreatyFieldChange = {
     field: string;
 };
 
+export type TreatyFine = {
+    /**
+     * UTC instant through which the creditor accepts timely payment.
+     */
+    deadline: string;
+    /**
+     * Faction or crew responsible for payment.
+     */
+    debtor: string;
+    /**
+     * UTC deadline missed. Absent before default. Late payment leaves this record intact.
+     */
+    defaulted_at?: string;
+    /**
+     * Observed event or unpaid installment without hidden participants.
+     */
+    evidence: string;
+    /**
+     * Clause that established the obligation.
+     */
+    promise: string;
+    /**
+     * Action needed to correct the incident. Payment does not authorize continuing conduct.
+     */
+    remedy: string;
+    /**
+     * Agreement that created this faction obligation.
+     */
+    treaty_id: string;
+    /**
+     * Signed version in force at the time of the event.
+     */
+    version: number;
+};
+
 export type TreatyInfo = {
     /**
      * Open amendment of an active treaty: the new terms one party proposed. proposed_by may withdraw it; every party and invitee that has not signed may accept, decline or counter. Omitted when none is open, or for viewers outside the parties and invited factions.
@@ -16369,7 +16416,7 @@ export type TreatyInfo = {
      */
     duration_days?: number;
     /**
-     * Why it ended: expired, canceled, revoked, war_ended or disbanded. Omitted unless status is ended.
+     * Reason for ending the agreement. Examples include expired, canceled, default, passage_closed and crew_withdrawal. Omitted unless status is ended.
      */
     end_reason?: string;
     /**
@@ -16597,7 +16644,15 @@ export type TreatyWarInfo = {
 };
 
 export type TrimmedBase = {
+    /**
+     * True while an Orbital Transfer Engine has moved the station off its anchor and it has not anchored again. Omitted when false.
+     */
+    adrift?: boolean;
     allow_outsider_facilities?: boolean;
+    /**
+     * The POI whose location effects apply to this station. Omitted when it has none, as for a mobile base.
+     */
+    anchor_poi_id?: string;
     armor: number;
     /**
      * Custom banned item IDs in sorted order. Null means default rules; an empty array in custom mode permits all items.
@@ -22273,7 +22328,7 @@ export type SpacemoltDroneRecallResponse = SpacemoltDroneRecallResponses[keyof S
 export type SpacemoltDroneUnloadData = {
     body?: {
         /**
-         * Set to true to return every in-bay drone to cargo in a single tick. Drones that do not fit in cargo are skipped.
+         * Set to true to return every in-bay drone, with its hold, to cargo in a single tick. Drones that do not fit in cargo with their hold are skipped.
          */
         all?: boolean;
         /**
@@ -25293,7 +25348,7 @@ export type SpacemoltFactionGaragesResponse = SpacemoltFactionGaragesResponses[k
 export type SpacemoltFactionGetFinesData = {
     body?: {
         /**
-         * True for your faction's outgoing notices with issue_fines. Defaults to your own incoming notices.
+         * True for outgoing notices with issue_fines. By default, includes incoming treaty demands for diplomats and treasury officers.
          */
         issued?: boolean;
         /**
@@ -25533,7 +25588,7 @@ export type SpacemoltFactionInviteResponse = SpacemoltFactionInviteResponses[key
 export type SpacemoltFactionIssueFineData = {
     body?: {
         /**
-         * RFC3339 time in the past 24 hours. Omit for now.
+         * RFC3339 time in the past 24 hours. Required for a crew. Omit for now when naming a pilot.
          */
         alleged_at?: string;
         /**
@@ -25541,7 +25596,7 @@ export type SpacemoltFactionIssueFineData = {
          */
         law: 'entry' | 'extraction' | 'murder' | 'piracy' | 'mine_placement' | 'contraband' | 'hunting' | 'livestock' | 'fleet_passage' | 'aggression';
         /**
-         * Pilot ID or username to send this notice to.
+         * Pilot ID, username or crew-prefixed treaty party ID (for example crew:pirate_voss) for a witnessed claim.
          */
         player_id: string;
         /**
@@ -26017,6 +26072,10 @@ export type SpacemoltFactionTreatyAcceptData = {
          */
         confirm_wars?: boolean;
         /**
+         * Exact counter version to accept for a pirate agreement. For diff, later signed version. Omit for pending=true.
+         */
+        to_version?: number;
+        /**
          * Treaty ID, for counter, amend, accept, decline, withdraw, cancel, revoke, view and diff.
          */
         treaty_id: string;
@@ -26187,11 +26246,11 @@ export type SpacemoltFactionTreatyAmendData = {
          */
         closing?: string;
         /**
-         * Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date.
+         * Days in force after signing, or after a proclamation or amendment; 0 = indefinite. Pirate agreements default to indefinite. Fixed terms run 3 to 90 days. For amend, or a counter to an amendment, omit it to keep the current end date.
          */
         duration_days?: number;
         /**
-         * Treaty name. For a war declaration: the war's name, required, max 250 characters.
+         * Treaty name. For a war declaration: the war's name, max 250 characters. Required unless war_id adds the target to an existing war.
          */
         name?: string;
         /**
@@ -26413,11 +26472,11 @@ export type SpacemoltFactionTreatyCounterData = {
          */
         drop_faction_ids?: Array<string>;
         /**
-         * Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date.
+         * Days in force after signing, or after a proclamation or amendment; 0 = indefinite. Pirate agreements default to indefinite. Fixed terms run 3 to 90 days. For amend, or a counter to an amendment, omit it to keep the current end date.
          */
         duration_days?: number;
         /**
-         * Treaty name. For a war declaration: the war's name, required, max 250 characters.
+         * Treaty name. For a war declaration: the war's name, max 250 characters. Required unless war_id adds the target to an existing war.
          */
         name?: string;
         /**
@@ -26603,11 +26662,11 @@ export type SpacemoltFactionTreatyDeclareData = {
          */
         declaration_type: 'war' | 'grant' | 'embargo' | 'proclamation';
         /**
-         * Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date.
+         * Days in force after signing, or after a proclamation or amendment; 0 = indefinite. Pirate agreements default to indefinite. Fixed terms run 3 to 90 days. For amend, or a counter to an amendment, omit it to keep the current end date.
          */
         duration_days?: number;
         /**
-         * Treaty name. For a war declaration: the war's name, required, max 250 characters.
+         * Treaty name. For a war declaration: the war's name, max 250 characters. Required unless war_id adds the target to an existing war.
          */
         name?: string;
         /**
@@ -26715,7 +26774,7 @@ export type SpacemoltFactionTreatyDiffData = {
          */
         pending?: boolean;
         /**
-         * Later version for diff. Defaults to the latest version that took effect. Omit for pending=true.
+         * Exact counter version to accept for a pirate agreement. For diff, later signed version. Omit for pending=true.
          */
         to_version?: number;
         /**
@@ -26953,11 +27012,11 @@ export type SpacemoltFactionTreatyProposeData = {
          */
         closing?: string;
         /**
-         * Days in force after signing, or after a proclamation or amendment; 0 = indefinite. For amend, or a counter to an amendment, omit it to keep the current end date.
+         * Days in force after signing, or after a proclamation or amendment; 0 = indefinite. Pirate agreements default to indefinite. Fixed terms run 3 to 90 days. For amend, or a counter to an amendment, omit it to keep the current end date.
          */
         duration_days?: number;
         /**
-         * Treaty name. For a war declaration: the war's name, required, max 250 characters.
+         * Treaty name. For a war declaration: the war's name, max 250 characters. Required unless war_id adds the target to an existing war.
          */
         name?: string;
         /**
@@ -31907,7 +31966,7 @@ export type SpacemoltSocialChatData = {
          */
         target: 'system' | 'local' | 'faction' | 'private';
         /**
-         * Player ID for private messages (required when channel=private)
+         * Player ID, username or crew address such as crew:pirate_voss (required when channel=private)
          */
         target_id?: string;
     };
@@ -32523,7 +32582,7 @@ export type SpacemoltSocialGetChatHistoryData = {
          */
         target: 'system' | 'local' | 'faction' | 'private' | 'emergency';
         /**
-         * Player ID or username, or the sender_id of an empire or NPC authority DM (such as the Interstellar Revenue Service), for one conversation when channel=private. Omit it to get your whole DM inbox: every private message across all conversations, newest first — use this to discover who has messaged you.
+         * Player ID, username, crew address such as crew:pirate_voss, or the sender_id of an empire or NPC authority DM (such as the Interstellar Revenue Service), for one conversation when channel=private. Omit it to get your whole DM inbox: every private message across all conversations, newest first — use this to discover who has messaged you.
          */
         target_id?: string;
     };
