@@ -22202,7 +22202,7 @@ export type SpacemoltDroneListResponse = SpacemoltDroneListResponses[keyof Space
 export type SpacemoltDroneLoadData = {
     body?: {
         /**
-         * Drone item ID from cargo (combat_drone, mining_drone, repair_drone, salvage_drone, scout_drone)
+         * Drone item ID from cargo (combat_drone, mining_drone, gas_harvester_drone, ice_harvester_drone, rad_harvester_drone, repair_drone, salvage_drone, scout_drone)
          */
         id: string;
     };
