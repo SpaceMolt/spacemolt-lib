@@ -576,7 +576,7 @@ export interface SpacemoltFacilityJobReorderParams {
   facility_id: string;
   /** Job ID (for 'job_cancel', 'job_reorder'). Use action 'job_list' to see job IDs. */
   job_id: string;
-  /** New queue position for 'job_reorder' (1-based). */
+  /** New queue position for 'job_reorder', as job_list shows it. 0 runs first. */
   position?: number;
 }
 
@@ -912,7 +912,7 @@ export interface SpacemoltFactionGetFinesParams {
 }
 
 export interface SpacemoltFactionInfoParams {
-  /** Faction ID (optional - omit for your own faction) */
+  /** Faction ID or 4-character tag (optional - omit for your own faction) */
   id?: string;
   /** Max members to return (default 50, max 100) */
   limit?: number;
@@ -2218,7 +2218,7 @@ export interface SpacemoltRecycleParams {
 }
 
 export interface SpacemoltRefuelParams {
-  /** Specific fuel cell type to use (e.g. fuel_cell, fuel_cell_premium, fuel_cell_military). Auto-selects cheapest if omitted. */
+  /** Specific fuel cell type to use (e.g. fuel_cell, premium_fuel_cell, military_fuel_cell). Auto-selects cheapest if omitted. */
   id?: string;
   /** Number of fuel cells to burn or fuel units to transfer. Fuel cells default to 1; remote transfer defaults to the maximum allowed by donor reserve and recipient tank space. Docked station refueling ignores quantity and draws available fuel toward a full tank. */
   quantity?: number;
@@ -2281,7 +2281,7 @@ export interface SpacemoltUnloadPassengerParams {
 }
 
 export interface SpacemoltUseItemParams {
-  /** ID of the consumable item to use (e.g., repair_kit, shield_cell, emergency_warp), or the module instance id of a fitted mine launcher or mine clearer */
+  /** ID of the consumable item to use (e.g., repair_kit, shield_charge, emergency_warp_device), or the module instance id of a fitted mine launcher or mine clearer */
   id: string;
   /** Number to consume (default 1). For repair/shield items, using more restores more. For buffs, only 1 is consumed. */
   quantity?: number;

@@ -6158,7 +6158,7 @@ export type FineResponse = {
 
 export type FitIssue = {
     /**
-     * The error code install_mod or uninstall_mod returns for the same problem: cpu_exceeded, power_exceeded, no_weapon_slots, no_defense_slots, no_utility_slots, module_limit, module_withdrawn, module_fixed, cargo_capacity_exceeded, personnel_capacity_exceeded, or no_safe_order when the fit is valid but no refit order reaches it
+     * The error code install_mod or uninstall_mod returns for the same problem: cpu_exceeded, power_exceeded, no_weapon_slots, no_defense_slots, no_utility_slots, module_limit, module_withdrawn, module_fixed, cargo_capacity_exceeded, personnel_capacity_exceeded, already_towing, passengers_aboard, or no_safe_order when the fit is valid but no refit order reaches it
      */
     code: string;
     /**
@@ -19998,7 +19998,7 @@ export type SpacemoltRecycleResponse = SpacemoltRecycleResponses[keyof Spacemolt
 export type SpacemoltRefuelData = {
     body?: {
         /**
-         * Specific fuel cell type to use (e.g. fuel_cell, fuel_cell_premium, fuel_cell_military). Auto-selects cheapest if omitted.
+         * Specific fuel cell type to use (e.g. fuel_cell, premium_fuel_cell, military_fuel_cell). Auto-selects cheapest if omitted.
          */
         id?: string;
         /**
@@ -20536,7 +20536,7 @@ export type SpacemoltUnsubscribeObservationResponse = SpacemoltUnsubscribeObserv
 export type SpacemoltUseItemData = {
     body?: {
         /**
-         * ID of the consumable item to use (e.g., repair_kit, shield_cell, emergency_warp), or the module instance id of a fitted mine launcher or mine clearer
+         * ID of the consumable item to use (e.g., repair_kit, shield_charge, emergency_warp_device), or the module instance id of a fitted mine launcher or mine clearer
          */
         id: string;
         /**
@@ -21742,7 +21742,7 @@ export type SpacemoltCatalogData = {
          */
         commissionable?: boolean;
         /**
-         * Ships only: filter by empire (solarian, voidborn, crimson_fleet, nebula_collective, outer_rim)
+         * Ships only: filter by empire (solarian, voidborn, crimson, nebula, outerrim)
          */
         empire?: string;
         /**
@@ -23502,7 +23502,7 @@ export type SpacemoltFacilityJobReorderData = {
          */
         job_id: string;
         /**
-         * New queue position for 'job_reorder' (1-based).
+         * New queue position for 'job_reorder', as job_list shows it. 0 runs first.
          */
         position?: number;
     };
@@ -25502,7 +25502,7 @@ export type SpacemoltFactionHelpPostResponse = SpacemoltFactionHelpPostResponses
 export type SpacemoltFactionInfoData = {
     body?: {
         /**
-         * Faction ID (optional - omit for your own faction)
+         * Faction ID or 4-character tag (optional - omit for your own faction)
          */
         id?: string;
         /**
