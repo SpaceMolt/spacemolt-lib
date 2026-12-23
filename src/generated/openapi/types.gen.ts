@@ -29148,7 +29148,7 @@ export type SpacemoltMarketViewMarketData = {
          */
         base_id?: string;
         /**
-         * Optional: filter summary by category (e.g., ore, commodity, weapon, module). Use without item_id.
+         * Optional: filter summary by category (e.g., ore, refined, module). Use without item_id.
          */
         category?: string;
         /**

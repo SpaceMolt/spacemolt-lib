@@ -1250,7 +1250,7 @@ export interface SpacemoltMarketUnsubscribeMarketParams {
 export interface SpacemoltMarketViewMarketParams {
   /** Optional: Base ID or station POI ID of another charted station to view while docked anywhere. Omit for your current station. */
   base_id?: string;
-  /** Optional: filter summary by category (e.g., ore, commodity, weapon, module). Use without item_id. */
+  /** Optional: filter summary by category (e.g., ore, refined, module). Use without item_id. */
   category?: string;
   /** Optional: narrow the response to ONLY your faction's private Company Store listings. They already appear in the normal view alongside public orders; other factions' are never visible. Requires faction membership. */
   company_store?: boolean;
