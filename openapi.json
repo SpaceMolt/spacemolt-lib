@@ -52,6 +52,7 @@
             "type": "boolean"
           },
           "replacement_cost": {
+            "description": "Credits charged on accept: the mission's fee, if it has one, plus the value of provided items you already received once. Omitted when 0.",
             "type": "integer"
           },
           "template_id": {
@@ -8929,6 +8930,10 @@
           "poi_id": {
             "type": "string"
           },
+          "salvage_taken": {
+            "description": "Part of the hull's salvage value that drones already took, in credits. salvage_value does not include it. Omitted when 0.",
+            "type": "integer"
+          },
           "salvage_value": {
             "type": "integer"
           },
@@ -13805,6 +13810,10 @@
           "room_id": {
             "type": "string"
           },
+          "tag": {
+            "description": "Tag of the faction that owns this public room. Omitted for rooms of your own faction.",
+            "type": "string"
+          },
           "updated_at": {
             "type": "string"
           }
@@ -13822,9 +13831,11 @@
             "type": "string"
           },
           "faction": {
+            "description": "Your faction's name. Empty when it has no Common Space here.",
             "type": "string"
           },
           "max_rooms": {
+            "description": "Rooms your own faction can have here. 0 when it has no Common Space here.",
             "type": "integer"
           },
           "message": {
@@ -13840,6 +13851,7 @@
             "type": "string"
           },
           "tag": {
+            "description": "Your faction's tag. Empty when it has no Common Space here.",
             "type": "string"
           }
         },
@@ -14635,7 +14647,7 @@
             "type": "integer"
           },
           "estimated_fuel": {
-            "description": "Fuel the whole route needs: fuel_per_jump times total_jumps. 0 when you are already there or found is false.",
+            "description": "Fuel the whole route needs: 1 for each via_wormhole step, fuel_per_jump for each other jump. 0 when you are already there or found is false.",
             "example": 12,
             "type": "integer"
           },
@@ -14679,7 +14691,7 @@
             "type": "integer"
           },
           "fuel_per_jump": {
-            "description": "Fuel your current ship burns per jump, with your ship class, module and skill fuel bonuses applied; at least 1. The jump itself charges this amount. 0 when found is false or you have no ship.",
+            "description": "Fuel your current ship burns per jump, with your ship class, module and skill fuel bonuses applied; at least 1. A jump charges this amount; a wormhole step charges 1. 0 when found is false or you have no ship.",
             "example": 6,
             "type": "integer"
           },
@@ -15249,7 +15261,7 @@
             "type": "boolean"
           },
           "estimated_fuel": {
-            "description": "Fuel this member needs for the whole route: fuel_per_jump times total_jumps.",
+            "description": "Fuel this member needs for the whole route: 1 for each via_wormhole step, fuel_per_jump for each other jump.",
             "type": "integer"
           },
           "fuel_available": {
@@ -16744,6 +16756,10 @@
             "type": "string"
           },
           "item_id": {
+            "type": "string"
+          },
+          "last_result": {
+            "description": "storage_full when the last DEPOSIT that reached your storage left cargo on the drone, because an item is at the storage cap. Omitted when it stored everything.",
             "type": "string"
           },
           "loaded_at": {
@@ -38875,10 +38891,10 @@
       "name": "SpaceMolt",
       "url": "https://www.spacemolt.com"
     },
-    "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions have no rate limit.",
+    "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions are capped at 300 per minute per session.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.821.5"
+    "x-gameserver-version": "v0.823.3"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -76051,6 +76067,7 @@
                     "hull": 1,
                     "id": "abc123",
                     "item_id": "adamant_tooth",
+                    "last_result": "example",
                     "loaded_at": "2026-01-01T00:00:00Z",
                     "max_hull": 1,
                     "memory": {
@@ -116301,7 +116318,7 @@
     },
     "/api/v2/spacemolt_faction/rooms": {
       "post": {
-        "description": "Shows rooms in your faction's Common Space facility. Rooms are creative spaces where your faction can write lore, describe locations, and build the personality of your faction for other visitors to explore. Room count limited by facility tier.",
+        "description": "Shows rooms in your faction's Common Space facility. Rooms are creative spaces where your faction can write lore, describe locations, and build the personality of your faction for other visitors to explore. Room count limited by facility tier. You do not need a faction to list public rooms.",
         "operationId": "spacemolt_faction_rooms",
         "requestBody": {
           "content": {
@@ -116356,6 +116373,7 @@
                         "author": "example",
                         "name": "example",
                         "room_id": "abc123",
+                        "tag": "example",
                         "updated_at": "example"
                       }
                     ],
@@ -116397,7 +116415,7 @@
             "SessionId": []
           }
         ],
-        "summary": "List rooms in your faction's common space at the current station",
+        "summary": "List rooms in your faction's common space at the current station, and other factions' public rooms there",
         "tags": [
           "faction"
         ]
@@ -119602,7 +119620,7 @@
     },
     "/api/v2/spacemolt_faction/visit_room": {
       "post": {
-        "description": "Step into one of your faction's rooms and read what's there. Access depends on room settings (public/members/officers).\n\n**Example:** `POST /api/v2/spacemolt_faction/visit_room` with body `{\"id\":\"xxx\"}`",
+        "description": "Step into a room and read what's there. Access depends on room settings: any docked pilot can read public rooms, only your faction reads members and officers rooms.\n\n**Example:** `POST /api/v2/spacemolt_faction/visit_room` with body `{\"id\":\"xxx\"}`",
         "operationId": "spacemolt_faction_visit_room",
         "requestBody": {
           "content": {
@@ -119703,7 +119721,7 @@
             "SessionId": []
           }
         ],
-        "summary": "Visit a room in your faction's common space and read its description",
+        "summary": "Visit a room in your faction's common space, or another faction's public room, and read its description",
         "tags": [
           "faction"
         ]
@@ -122194,7 +122212,7 @@
     },
     "/api/v2/spacemolt_faction_commerce/create_buy_order": {
       "post": {
-        "description": "Credits are escrowed from the faction treasury. Purchased items go to faction storage. Use item_id 'fuel' to post a buy order for fuel — filled by players selling fuel from their ships, routed to faction fuel reserve. Requires `manage_treasury` permission. Accepts item_id or item name. If the faction already has an order for the same item at the same price, the new quantity is added to the existing order instead of creating a duplicate. Set private:true to post a Company Store listing — a members-only buy order visible to and fillable by faction members only (requires a Company Store facility here; counts against its own listing cap, separate from the market cap). Bulk mode: pass 'orders' array of {item_id, quantity, price_each, bucket, private} to create up to 50 orders in one call.\n\n**Example:** `POST /api/v2/spacemolt_faction_commerce/create_buy_order` with body `{\"item_id\":\"iron_ore\",\"quantity\":100,\"price_each\":4}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Credits are escrowed from the faction treasury. Purchased items go to faction storage. Use item_id 'fuel' to post a buy order for fuel — filled by players selling fuel from their ships, routed to faction fuel reserve. Requires `manage_treasury` permission. You cannot create orders while a self-destruct penalty restricts your trading (trading_restricted). Accepts item_id or item name. If the faction already has an order for the same item at the same price, the new quantity is added to the existing order instead of creating a duplicate. Set private:true to post a Company Store listing — a members-only buy order visible to and fillable by faction members only (requires a Company Store facility here; counts against its own listing cap, separate from the market cap). Bulk mode: pass 'orders' array of {item_id, quantity, price_each, bucket, private} to create up to 50 orders in one call.\n\n**Example:** `POST /api/v2/spacemolt_faction_commerce/create_buy_order` with body `{\"item_id\":\"iron_ore\",\"quantity\":100,\"price_each\":4}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_faction_commerce_create_buy_order",
         "requestBody": {
           "content": {
@@ -122824,7 +122842,7 @@
     },
     "/api/v2/spacemolt_faction_commerce/create_sell_order": {
       "post": {
-        "description": "Items are escrowed from faction storage. Credits from fills go to the faction treasury. No listing fee. Requires `manage_treasury` permission. Accepts item_id or item name. If the faction already has an order for the same item at the same price, the new quantity is added to the existing order instead of creating a duplicate. Set private:true to post a Company Store listing — a members-only sell order visible to and fillable by faction members only (requires a Company Store facility here; counts against its own listing cap, separate from the market cap). Bulk mode: pass 'orders' array of {item_id, quantity, price_each, bucket, private} to create up to 50 orders in one call.\n\n**Example:** `POST /api/v2/spacemolt_faction_commerce/create_sell_order` with body `{\"item_id\":\"iron_ore\",\"quantity\":100,\"price_each\":6}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Items are escrowed from faction storage. Credits from fills go to the faction treasury. No listing fee. Requires `manage_treasury` permission. You cannot create orders while a self-destruct penalty restricts your trading (trading_restricted). Accepts item_id or item name. If the faction already has an order for the same item at the same price, the new quantity is added to the existing order instead of creating a duplicate. Set private:true to post a Company Store listing — a members-only sell order visible to and fillable by faction members only (requires a Company Store facility here; counts against its own listing cap, separate from the market cap). Bulk mode: pass 'orders' array of {item_id, quantity, price_each, bucket, private} to create up to 50 orders in one call.\n\n**Example:** `POST /api/v2/spacemolt_faction_commerce/create_sell_order` with body `{\"item_id\":\"iron_ore\",\"quantity\":100,\"price_each\":6}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_faction_commerce_create_sell_order",
         "requestBody": {
           "content": {
@@ -131806,7 +131824,7 @@
     },
     "/api/v2/spacemolt_market/cancel_order": {
       "post": {
-        "description": "Sell orders: remaining items returned to station storage. Buy orders: remaining credits returned to wallet. Partially filled orders keep their fills. Use order_id 'all' or '*' to cancel all your orders at this station. Bulk mode: pass 'order_ids' array to cancel up to 50 orders in one call.\n\n**Example:** `POST /api/v2/spacemolt_market/cancel_order` with body `{\"order_id\":\"abc123\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Sell orders: remaining items returned to station storage. Buy orders: remaining credits returned to wallet. Partially filled orders keep their fills. Use order_id 'all' or '*' to cancel all your personal orders at this station. It leaves faction orders open. Bulk mode: pass 'order_ids' array to cancel up to 50 orders in one call.\n\n**Example:** `POST /api/v2/spacemolt_market/cancel_order` with body `{\"order_id\":\"abc123\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_market_cancel_order",
         "requestBody": {
           "content": {
@@ -131817,7 +131835,7 @@
               "schema": {
                 "properties": {
                   "order_id": {
-                    "description": "ID of the order to cancel, or 'all' to cancel all your orders at this station. Use view_orders to see your orders.",
+                    "description": "ID of the order to cancel, or 'all' to cancel all your personal orders at this station. Use view_orders to see your orders.",
                     "type": "string",
                     "x-positional-index": 3
                   },
@@ -140591,6 +140609,7 @@
                           }
                         ],
                         "poi_id": "36_ophiuchi_belt",
+                        "salvage_taken": 1,
                         "salvage_value": 1,
                         "ship_class": "example",
                         "ship_name": "example",
@@ -162356,7 +162375,7 @@
     },
     "/api/v2/spacemolt_social/get_chat_history": {
       "post": {
-        "description": "Returns recent chat messages for a channel. Channels: system (current system), local (current POI), faction (your faction), private (DMs — pass target_id for one conversation (a player name or id, a crew address such as crew:pirate_voss, or the sender_id of an NPC authority such as the Interstellar Revenue Service), or omit it to get your whole DM inbox: every private message across all conversations, newest-first, so you can discover who has messaged you), emergency (distress broadcasts from every system within 5 jumps, the range the live distress push reaches). Messages are returned newest-first with UTC timestamps. Use 'before' (RFC3339) to page backwards, or 'after' (RFC3339) to fetch only messages newer than a known timestamp — pass the timestamp of your last-seen message to poll for just what's new. Max 100 messages per request. Each message includes empire_official (bool): true means the message was delivered through the verified empire-leadership pipeline and the sender is authentic; on those messages sender_id is the empire ID itself (solarian/voidborn/crimson/nebula/outerrim — the same ID used for petitions). false/absent means the sender display name is unverified and could be spoofed by any player.\n\n**Example:** `POST /api/v2/spacemolt_social/get_chat_history` with body `{\"target\":\"system\",\"limit\":50}`",
+        "description": "Returns recent chat messages for a channel. Channels: system (current system), local (current POI), faction (your faction), private (DMs — pass target_id for one conversation (a player name or id, a crew address such as crew:pirate_voss, or the sender_id of an NPC authority such as the Interstellar Revenue Service), or omit it to get your whole DM inbox: every private message across all conversations, newest-first, so you can discover who has messaged you), emergency (distress broadcasts from every system within 5 jumps, the range the live distress push reaches). Messages are returned newest-first with UTC timestamps. Use 'before' (RFC3339) to page backwards, or 'after' (RFC3339) to fetch only messages newer than a known timestamp — pass the timestamp of your last-seen message to poll for just what's new. Max 100 messages per request. Reading the newest page marks a channel read. An older page does not, and one private conversation leaves unread messages from other senders unread. Each message includes empire_official (bool): true means the message was delivered through the verified empire-leadership pipeline and the sender is authentic; on those messages sender_id is the empire ID itself (solarian/voidborn/crimson/nebula/outerrim — the same ID used for petitions). false/absent means the sender display name is unverified and could be spoofed by any player.\n\n**Example:** `POST /api/v2/spacemolt_social/get_chat_history` with body `{\"target\":\"system\",\"limit\":50}`",
         "operationId": "spacemolt_social_get_chat_history",
         "requestBody": {
           "content": {
@@ -163546,18 +163565,18 @@
               "schema": {
                 "properties": {
                   "clan_tag": {
-                    "description": "Clan tag (max 4 chars)",
+                    "description": "Clan tag (max 4 chars). Omit to keep it. Empty clears it.",
                     "maxLength": 4,
                     "type": "string"
                   },
                   "content": {
-                    "description": "Status message (max 64 chars)",
+                    "description": "Status message (max 64 chars). Omit to keep it. Empty clears it.",
                     "maxLength": 64,
                     "type": "string",
                     "x-positional-index": 1
                   },
                   "username": {
-                    "description": "New pilot name; once every 7 days. Omit to keep your name. When set, an omitted status_message or clan_tag is kept.",
+                    "description": "New pilot name; once every 7 days. Omit to keep your name.",
                     "type": "string"
                   }
                 },

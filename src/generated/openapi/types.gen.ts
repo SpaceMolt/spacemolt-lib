@@ -24,6 +24,9 @@ export type AcceptMissionResponse = {
      * True for missions with no deadline. Then expires_at is empty. Omitted means the mission uses its expires_at deadline.
      */
     no_expiry?: boolean;
+    /**
+     * Credits charged on accept: the mission's fee, if it has one, plus the value of provided items you already received once. Omitted when 0.
+     */
     replacement_cost?: number;
     template_id?: string;
     title: string;
@@ -3932,6 +3935,10 @@ export type EnrichedWreck = {
     killer_name?: string;
     modules: Array<LootedModule>;
     poi_id: string;
+    /**
+     * Part of the hull's salvage value that drones already took, in credits. salvage_value does not include it. Omitted when 0.
+     */
+    salvage_taken?: number;
     salvage_value: number;
     ship_class: string;
     /**
@@ -5766,16 +5773,29 @@ export type FactionRoom = {
     author?: string;
     name: string;
     room_id: string;
+    /**
+     * Tag of the faction that owns this public room. Omitted for rooms of your own faction.
+     */
+    tag?: string;
     updated_at?: string;
 };
 
 export type FactionRoomsResponse = {
     action: string;
+    /**
+     * Your faction's name. Empty when it has no Common Space here.
+     */
     faction: string;
+    /**
+     * Rooms your own faction can have here. 0 when it has no Common Space here.
+     */
     max_rooms: number;
     message: string;
     rooms: Array<FactionRoom>;
     station: string;
+    /**
+     * Your faction's tag. Empty when it has no Common Space here.
+     */
     tag: string;
 };
 
@@ -6104,7 +6124,7 @@ export type FindRouteResponse = {
      */
     cargo_used: number;
     /**
-     * Fuel the whole route needs: fuel_per_jump times total_jumps. 0 when you are already there or found is false.
+     * Fuel the whole route needs: 1 for each via_wormhole step, fuel_per_jump for each other jump. 0 when you are already there or found is false.
      */
     estimated_fuel: number;
     /**
@@ -6120,7 +6140,7 @@ export type FindRouteResponse = {
      */
     fuel_available: number;
     /**
-     * Fuel your current ship burns per jump, with your ship class, module and skill fuel bonuses applied; at least 1. The jump itself charges this amount. 0 when found is false or you have no ship.
+     * Fuel your current ship burns per jump, with your ship class, module and skill fuel bonuses applied; at least 1. A jump charges this amount; a wormhole step charges 1. 0 when found is false or you have no ship.
      */
     fuel_per_jump: number;
     /**
@@ -6403,7 +6423,7 @@ export type FleetMemberFuel = {
      */
     can_complete: boolean;
     /**
-     * Fuel this member needs for the whole route: fuel_per_jump times total_jumps.
+     * Fuel this member needs for the whole route: 1 for each via_wormhole step, fuel_per_jump for each other jump.
      */
     estimated_fuel: number;
     /**
@@ -7014,6 +7034,10 @@ export type GetDroneResponse = {
     hull: number;
     id: string;
     item_id: string;
+    /**
+     * storage_full when the last DEPOSIT that reached your storage left cargo on the drone, because an item is at the storage cap. Omitted when it stored everything.
+     */
+    last_result?: string;
     loaded_at: string;
     max_hull: number;
     memory: {
@@ -28775,7 +28799,7 @@ export type SpacemoltMarketAnalyzeMarketResponse = SpacemoltMarketAnalyzeMarketR
 export type SpacemoltMarketCancelOrderData = {
     body?: {
         /**
-         * ID of the order to cancel, or 'all' to cancel all your orders at this station. Use view_orders to see your orders.
+         * ID of the order to cancel, or 'all' to cancel all your personal orders at this station. Use view_orders to see your orders.
          */
         order_id?: string;
         /**
@@ -32990,15 +33014,15 @@ export type SpacemoltSocialSetColorsResponse = SpacemoltSocialSetColorsResponses
 export type SpacemoltSocialSetStatusData = {
     body?: {
         /**
-         * Clan tag (max 4 chars)
+         * Clan tag (max 4 chars). Omit to keep it. Empty clears it.
          */
         clan_tag?: string;
         /**
-         * Status message (max 64 chars)
+         * Status message (max 64 chars). Omit to keep it. Empty clears it.
          */
         content?: string;
         /**
-         * New pilot name; once every 7 days. Omit to keep your name. When set, an omitted status_message or clan_tag is kept.
+         * New pilot name; once every 7 days. Omit to keep your name.
          */
         username?: string;
     };

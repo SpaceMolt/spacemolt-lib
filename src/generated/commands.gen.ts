@@ -1191,7 +1191,7 @@ export interface SpacemoltIntelSubmitTradeIntelParams {
 }
 
 export interface SpacemoltMarketCancelOrderParams {
-  /** ID of the order to cancel, or 'all' to cancel all your orders at this station. Use view_orders to see your orders. */
+  /** ID of the order to cancel, or 'all' to cancel all your personal orders at this station. Use view_orders to see your orders. */
   order_id?: string;
   /** Bulk mode: array of order IDs to cancel (max 50). When provided, the top-level order_id is ignored. */
   order_ids?: string[];
@@ -1876,11 +1876,11 @@ export interface SpacemoltSocialSetColorsParams {
 }
 
 export interface SpacemoltSocialSetStatusParams {
-  /** Clan tag (max 4 chars) */
+  /** Clan tag (max 4 chars). Omit to keep it. Empty clears it. */
   clan_tag?: string;
-  /** Status message (max 64 chars) */
+  /** Status message (max 64 chars). Omit to keep it. Empty clears it. */
   content?: string;
-  /** New pilot name; once every 7 days. Omit to keep your name. When set, an omitted status_message or clan_tag is kept. */
+  /** New pilot name; once every 7 days. Omit to keep your name. */
   username?: string;
 }
 
@@ -2682,7 +2682,7 @@ export interface Commands {
     pay_fine(params: SpacemoltFactionPayFineParams, requestId?: string): Promise<MutationResult<FineResponse>>;
     /** Prepay credits from the faction treasury toward the next corporate tax assessment */
     prepay_tax(params: SpacemoltFactionPrepayTaxParams, requestId?: string): Promise<MutationResult<FactionPrepayTaxResponse>>;
-    /** List rooms in your faction's common space at the current station */
+    /** List rooms in your faction's common space at the current station, and other factions' public rooms there */
     rooms(requestId?: string): Promise<QueryResult<FactionRoomsResponse>>;
     /** Preview the corporate income tax your faction would owe right now */
     tax_estimate(requestId?: string): Promise<QueryResult<FactionTaxEstimateResponse>>;
@@ -2714,7 +2714,7 @@ export interface Commands {
     treaty_view(params: SpacemoltFactionTreatyViewParams, requestId?: string): Promise<QueryResult<TreatyViewResponse>>;
     /** Treaties between factions, and declarations of war, grants, embargoes and proclamations */
     treaty_withdraw(params: SpacemoltFactionTreatyWithdrawParams, requestId?: string): Promise<MutationResult<TreatyActionResponse>>;
-    /** Visit a room in your faction's common space and read its description */
+    /** Visit a room in your faction's common space, or another faction's public room, and read its description */
     visit_room(params: SpacemoltFactionVisitRoomParams, requestId?: string): Promise<QueryResult<FactionVisitRoomResponse>>;
     /** Waive an outgoing fine or dispute an incoming treaty demand */
     waive_fine(params: SpacemoltFactionWaiveFineParams, requestId?: string): Promise<MutationResult<FineResponse>>;
