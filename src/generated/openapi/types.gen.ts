@@ -11181,7 +11181,10 @@ export type Poi = {
         remaining?: number;
         remaining_display?: string;
         resource_id?: string;
-        richness?: string;
+        /**
+         * Percentage multiplier on extraction yield.
+         */
+        richness?: number;
     }>;
     system_id: string;
     /**
