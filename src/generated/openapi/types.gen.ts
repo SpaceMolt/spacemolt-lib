@@ -3571,7 +3571,7 @@ export type DismantleOutpostResponse = {
     fee_refunded: number;
     hint: string;
     /**
-     * Items put in your cargo by the dismantle, by item ID and quantity: one outpost_kit for an outpost, one station_core for a founded station, or one lane_anchor for each fully built end of a jump gate. Empty when a gate had no built end.
+     * Items put in your cargo by the dismantle, by item ID and quantity: one outpost_kit for an outpost, one station_core for a founded station, one claim_beacon for a claim beacon, or one lane_anchor for each fully built end of a jump gate. Empty when a gate had no built end.
      */
     items_returned: {
         [key: string]: number;
@@ -4107,6 +4107,10 @@ export type FacilityDefinition = {
     allows_contraband?: boolean;
     always_on: boolean;
     ammo_item?: string;
+    /**
+     * Percent cut from damage to the station by weapons that fire missile or torpedo ammo. Only the strongest working battery counts. Omitted for facilities that are not flak.
+     */
+    anti_missile_pct?: number;
     /**
      * Base hit chance in percent of an artillery battery. Artillery shells battles at other POIs of its system. Omitted for every other facility.
      */
@@ -13393,6 +13397,14 @@ export type SetOutputPriceResponse = {
 export type SetStatusResponse = {
     action: string;
     /**
+     * Your idle-ship tow setting after this request. True: automatic tows are off. False: they are on, the default.
+     */
+    idle_tow_off: boolean;
+    /**
+     * The idle-ship tow setting in words. Says what it covers when the request sent idle_tow_off.
+     */
+    message: string;
+    /**
      * RFC 3339 time when you can change your username again. Present only when the request changed it.
      */
     next_rename_at?: string;
@@ -16680,6 +16692,10 @@ export type TrimmedBase = {
      * The POI whose location effects apply to this station. Omitted when it has none, as for a mobile base.
      */
     anchor_poi_id?: string;
+    /**
+     * Percent that station flak cuts from the damage of weapons that fire missile or torpedo ammo. Omitted when the station has no working flak.
+     */
+    anti_missile_pct?: number;
     armor: number;
     /**
      * Custom banned item IDs in sorted order. Null means default rules; an empty array in custom mode permits all items.
@@ -33021,6 +33037,10 @@ export type SpacemoltSocialSetStatusData = {
          * Status message (max 64 chars). Omit to keep it. Empty clears it.
          */
         content?: string;
+        /**
+         * True stops the automatic Salvage Authority tow of your ship when you leave it undocked and offline in known space. Ships at a hazard or in a frontier system (one with a frontier_tier) are still towed. False turns tows back on. Omit to keep it.
+         */
+        idle_tow_off?: boolean;
         /**
          * New pilot name; once every 7 days. Omit to keep your name.
          */

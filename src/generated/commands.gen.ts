@@ -1880,6 +1880,8 @@ export interface SpacemoltSocialSetStatusParams {
   clan_tag?: string;
   /** Status message (max 64 chars). Omit to keep it. Empty clears it. */
   content?: string;
+  /** True stops the automatic Salvage Authority tow of your ship when you leave it undocked and offline in known space. Ships at a hazard or in a frontier system (one with a frontier_tier) are still towed. False turns tows back on. Omit to keep it. */
+  idle_tow_off?: boolean;
   /** New pilot name; once every 7 days. Omit to keep your name. */
   username?: string;
 }
@@ -2534,7 +2536,7 @@ export interface Commands {
     deploy_outpost(params: SpacemoltFacilityDeployOutpostParams, requestId?: string): Promise<MutationResult<BuildBaseResponse>>;
     /** Manage facilities at stations (production, faction, personal, sales, and more) */
     dismantle(params: SpacemoltFacilityDismantleParams, requestId?: string): Promise<MutationResult<FacilityDismantleResponse>>;
-    /** Dismantle a faction outpost or founded station you're docked at, returning its Outpost Kit or Station Core, or tear down a jump gate */
+    /** Dismantle a faction outpost or founded station you're docked at, returning its Outpost Kit or Station Core, tear down a jump gate, or take back your faction's claim beacon while undocked */
     dismantle_outpost(requestId?: string): Promise<MutationResult<DismantleOutpostResponse>>;
     /** Manage facilities at stations (production, faction, personal, sales, and more) */
     facility_set_description(params: SpacemoltFacilityFacilitySetDescriptionParams, requestId?: string): Promise<QueryResult<SetFacilityDescriptionResponse>>;
@@ -2968,7 +2970,7 @@ export interface Commands {
     report_post(params: SpacemoltSocialReportPostParams, requestId?: string): Promise<QueryResult<ReportResponse>>;
     /** Set your ship colors */
     set_colors(params?: SpacemoltSocialSetColorsParams, requestId?: string): Promise<QueryResult<SetColorsResponse>>;
-    /** Set your status message, clan tag, or username */
+    /** Set your status message, clan tag, username, or idle-ship tow setting */
     set_status(params?: SpacemoltSocialSetStatusParams, requestId?: string): Promise<QueryResult<SetStatusResponse>>;
     /** Unmute previously muted notification channels */
     unmute_notifications(params?: SpacemoltSocialUnmuteNotificationsParams, requestId?: string): Promise<QueryResult<NotificationSettingsResponse>>;
