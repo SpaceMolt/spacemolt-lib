@@ -12179,6 +12179,10 @@ export type PlayerStats = {
      */
     prayer_distance_traveled?: number;
     /**
+     * Christmas presents you delivered for Santa's Logistics Network. Omitted when zero.
+     */
+    presents_delivered?: number;
+    /**
      * Value of delivered prize hulls and installed modules, plus the market value of their cargo
      */
     prize_value_recovered?: number;
@@ -13880,7 +13884,7 @@ export type ShipmentContract = {
      */
     destination_base_id: string;
     /**
-     * Freight debt the carrier owes if the contract is breached or defaults. 500 credits when uninsured (and on every station supply run). When insured: covered_value + max(100, covered_value / 10) rounded down. A late delivery or return owes a smaller late fee instead: 10% of (base_reward + max_speed_bonus) held between 100 and 2500 credits and never above failure_debt / 2.
+     * Freight debt the carrier owes if the contract is breached or defaults. 500 credits when uninsured (and on every station supply run), or appraised_value + max(100, appraised_value / 10) rounded down on a Christmas present. When insured: covered_value + max(100, covered_value / 10) rounded down. A late delivery or return owes a smaller late fee instead: 10% of (base_reward + max_speed_bonus) held between 100 and 2500 credits and never above failure_debt / 2.
      */
     failure_debt: number;
     /**
@@ -13908,7 +13912,7 @@ export type ShipmentContract = {
      */
     latest_beacon_fingerprint?: string;
     /**
-     * posted_at plus 24 hours. A listing that nobody accepts by then becomes canceled with terminal_reason listing_expired and the shipper gets reward_escrow, speed_bonus_escrow and premium back.
+     * posted_at plus 24 hours, or early January on a Christmas present. A listing that nobody accepts by then becomes canceled with terminal_reason listing_expired and the shipper gets reward_escrow, speed_bonus_escrow and premium back.
      */
     listing_expires_at: string;
     /**
@@ -13988,7 +13992,7 @@ export type ShipmentContract = {
      */
     salvage_owner?: ShipmentActor;
     /**
-     * Credits the shipper paid the shipping_house_id station at posting: max(25, (base_reward + max_speed_bonus) / 20) rounded down. Never refunded. 0 on station supply runs.
+     * Credits the shipper paid the shipping_house_id station at posting: max(25, (base_reward + max_speed_bonus) / 20) rounded down. Never refunded. 0 on station supply runs and Christmas presents.
      */
     service_fee: number;
     /**
@@ -14000,7 +14004,7 @@ export type ShipmentContract = {
      */
     settled_at?: string;
     /**
-     * Who posted the contract and paid its escrow: a player, a faction (paid from the treasury), or a station for an automatic station supply run (kind station: the origin station).
+     * Who posted the contract and paid its escrow: a player, a faction (paid from the treasury), or a station for an automatic station supply run (kind station: the origin station) or Santa's Logistics Network (kind station: santas_logistics_network, which is not a real station).
      */
     shipper: ShipmentActor;
     /**

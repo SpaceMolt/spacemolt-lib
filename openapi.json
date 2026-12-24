@@ -27905,6 +27905,11 @@
             "format": "int64",
             "type": "integer"
           },
+          "presents_delivered": {
+            "description": "Christmas presents you delivered for Santa's Logistics Network. Omitted when zero.",
+            "format": "int64",
+            "type": "integer"
+          },
           "prize_value_recovered": {
             "description": "Value of delivered prize hulls and installed modules, plus the market value of their cargo",
             "format": "int64",
@@ -31373,7 +31378,7 @@
             "type": "string"
           },
           "failure_debt": {
-            "description": "Freight debt the carrier owes if the contract is breached or defaults. 500 credits when uninsured (and on every station supply run). When insured: covered_value + max(100, covered_value / 10) rounded down. A late delivery or return owes a smaller late fee instead: 10% of (base_reward + max_speed_bonus) held between 100 and 2500 credits and never above failure_debt / 2.",
+            "description": "Freight debt the carrier owes if the contract is breached or defaults. 500 credits when uninsured (and on every station supply run), or appraised_value + max(100, appraised_value / 10) rounded down on a Christmas present. When insured: covered_value + max(100, covered_value / 10) rounded down. A late delivery or return owes a smaller late fee instead: 10% of (base_reward + max_speed_bonus) held between 100 and 2500 credits and never above failure_debt / 2.",
             "type": "integer"
           },
           "id": {
@@ -31402,7 +31407,7 @@
             "type": "string"
           },
           "listing_expires_at": {
-            "description": "posted_at plus 24 hours. A listing that nobody accepts by then becomes canceled with terminal_reason listing_expired and the shipper gets reward_escrow, speed_bonus_escrow and premium back.",
+            "description": "posted_at plus 24 hours, or early January on a Christmas present. A listing that nobody accepts by then becomes canceled with terminal_reason listing_expired and the shipper gets reward_escrow, speed_bonus_escrow and premium back.",
             "format": "date-time",
             "type": "string"
           },
@@ -31504,7 +31509,7 @@
             "description": "Salvage claimant recorded for the package: the insurer station, set when an insured contract posts. No current game action reads it. Absent when the shipment is uninsured."
           },
           "service_fee": {
-            "description": "Credits the shipper paid the shipping_house_id station at posting: max(25, (base_reward + max_speed_bonus) / 20) rounded down. Never refunded. 0 on station supply runs.",
+            "description": "Credits the shipper paid the shipping_house_id station at posting: max(25, (base_reward + max_speed_bonus) / 20) rounded down. Never refunded. 0 on station supply runs and Christmas presents.",
             "type": "integer"
           },
           "service_level": {
@@ -31522,7 +31527,7 @@
           },
           "shipper": {
             "$ref": "#/components/schemas/ShipmentActor",
-            "description": "Who posted the contract and paid its escrow: a player, a faction (paid from the treasury), or a station for an automatic station supply run (kind station: the origin station)."
+            "description": "Who posted the contract and paid its escrow: a player, a faction (paid from the treasury), or a station for an automatic station supply run (kind station: the origin station) or Santa's Logistics Network (kind station: santas_logistics_network, which is not a real station)."
           },
           "shipping_house_id": {
             "description": "Station whose freight service runs the contract. Always origin_base_id. It collects service_fee and counts covered_value against its insurance capacity.",
@@ -38912,7 +38917,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions are capped at 300 per minute per session.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.830.0"
+    "x-gameserver-version": "v0.831.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -69301,6 +69306,7 @@
                         "pirate_prizes_delivered": 1,
                         "pirates_destroyed": 1,
                         "prayer_distance_traveled": 1,
+                        "presents_delivered": 1,
                         "prize_value_recovered": 1,
                         "prizes_claimed": 1,
                         "prizes_delivered": 1,
@@ -70073,6 +70079,7 @@
                         "pirate_prizes_delivered": 1,
                         "pirates_destroyed": 1,
                         "prayer_distance_traveled": 1,
+                        "presents_delivered": 1,
                         "prize_value_recovered": 1,
                         "prizes_claimed": 1,
                         "prizes_delivered": 1,
@@ -70730,6 +70737,7 @@
                         "pirate_prizes_delivered": 1,
                         "pirates_destroyed": 1,
                         "prayer_distance_traveled": 1,
+                        "presents_delivered": 1,
                         "prize_value_recovered": 1,
                         "prizes_claimed": 1,
                         "prizes_delivered": 1,
