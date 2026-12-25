@@ -640,6 +640,10 @@ export class Account {
         this.patchFromPush('ship', { hull: payload.hull, max_hull: payload.max_hull });
       }
     });
+    // The server can drop or engage the cloak without a command.
+    this.emitter.on<NotificationPayloads['cloak']>('cloak', ({ enabled }) => {
+      if (typeof enabled === 'boolean') this.patchFromPush('player', { is_cloaked: enabled });
+    });
   }
 
   private patchFromPush<S extends StateSection>(section: S, patch: Partial<GameState[S]>): void {
