@@ -18128,7 +18128,7 @@ export type SpacemoltCloakErrors = {
 
 export type SpacemoltCloakResponses = {
     /**
-     * Result. structuredContent: V2GameState post-mutation delta (changed ship/location sections); the command result is under `details` (CloakResponse)
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/ship/location/skills sections); the command result is under `details` (CloakResponse)
      */
     200: V2Response & {
         structuredContent?: V2GameState & {
