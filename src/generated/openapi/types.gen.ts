@@ -6920,8 +6920,17 @@ export type GetBaseResponse = {
      * Recipe categories whose production runs this station changes. Omitted when it changes none.
      */
     category_modifiers?: Array<StationCategoryModifier>;
+    /**
+     * How well the station's service and infrastructure facilities are supplied with upkeep.
+     */
     condition: StationHealth;
     construction?: StationConstructionResponse;
+    /**
+     * Service to condition text, for each built, undamaged service that is short of upkeep. One that is not in services is offline until supplied. Freight contracts also stop while missions is listed here at a player station. Omitted when none is short.
+     */
+    degraded_services?: {
+        [key: string]: string;
+    };
     /**
      * This station's current dining appeal: the sum of its dining venues' points, each scaled by how well its upkeep is supplied. Vacationing citizens who weigh dining pick stations with more of it. Omitted (0) when the station has no working dining venue.
      */
@@ -6949,6 +6958,9 @@ export type GetBaseResponse = {
      * What the station's Promenade, Exchange, Garrison or Command role facility changes. Omitted for every other role, or when specialization is omitted.
      */
     role_effects?: StationRoleEffects;
+    /**
+     * Services that work at this station now. Empty when it offers none.
+     */
     services: Array<string>;
     /**
      * Explains an input shortage or internal production-stage blockage or public input-price gap that limits replenishment at this station's empire-backed trade-authenticator mint. Omitted when the mint is absent, disabled, normally capped, or ready/producing without a replenishment price gap.

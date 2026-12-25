@@ -16400,10 +16400,28 @@
             "type": "array"
           },
           "condition": {
-            "$ref": "#/components/schemas/StationHealth"
+            "$ref": "#/components/schemas/StationHealth",
+            "description": "How well the station's service and infrastructure facilities are supplied with upkeep.",
+            "example": {
+              "condition": "operational",
+              "condition_text": "Most systems operational, but some facilities show signs of deferred maintenance.",
+              "satisfaction_pct": 75,
+              "satisfied_count": 3,
+              "total_service_infra": 4
+            }
           },
           "construction": {
             "$ref": "#/components/schemas/StationConstructionResponse"
+          },
+          "degraded_services": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Service to condition text, for each built, undamaged service that is short of upkeep. One that is not in services is offline until supplied. Freight contracts also stop while missions is listed here at a player station. Omitted when none is short.",
+            "example": {
+              "repair": "When it's working. Three bays dark, sensor packages depleted. The remaining crews improvise with hand tools while the waiting lounge runs out of everything except excuses."
+            },
+            "type": "object"
           },
           "dining_points": {
             "description": "This station's current dining appeal: the sum of its dining venues' points, each scaled by how well its upkeep is supplied. Vacationing citizens who weigh dining pick stations with more of it. Omitted (0) when the station has no working dining venue.",
@@ -16450,6 +16468,13 @@
             }
           },
           "services": {
+            "description": "Services that work at this station now. Empty when it offers none.",
+            "example": [
+              "market",
+              "refuel",
+              "repair",
+              "storage"
+            ],
             "items": {
               "type": "string"
             },
@@ -38917,7 +38942,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions are capped at 300 per minute per session.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.831.1"
+    "x-gameserver-version": "v0.832.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -45719,7 +45744,7 @@
     },
     "/api/v2/spacemolt/get_base": {
       "post": {
-        "description": "You must be docked. Shows base services, fuel price, condition, and tourism appeal (dining_points and leisure_points), lifetime tourism_revenue, (use view_market for market prices). specialization, category_modifiers and role_effects show the station's role facility and what it changes. At pirate strongholds, pirate_recovery shows the next priority replacement hull, build status, and a one-hull material shopping list including immediate upkeep. quantity_missing excludes physical stock; quantity_to_supply also excludes inbound station freight. bid_price and bid_quantity describe the best current public station buy price and remaining quantity at that price. A shortage is not a promise of payment. Check view_market before acquiring supplies and sell into public station buy orders. If facilities are damaged, repairs lists what is broken, repair progress, every pending repair bill, and combined required, stored, and missing material totals (stock counted once). Supply NPC repairs by selling into station buy orders; supply player-station repairs through the founding faction's storage. When an empire sovereign mint is offline, sovereign_mint reports required production-stage blockers, including an unavailable final mint, and externally procurable root inputs missing for the next relevant recipe run, led by minable Trade Crystals when present. Only sell listed inputs with buy_order_available=true to the station through its public market; check current prices and order depth before acquiring supplies. The station must arrange procurement for inputs without live buy orders. Internal Trade Ciphers are not presented as a normal player supply request. When input prices limit replenishment, price_limits lists public station_buy_price and lowest_sell_price in credits per unit. price_limited can appear while existing stock or queued jobs still produce authenticators. The gap describes current public orders, not a private spending ceiling.",
+        "description": "You must be docked. Shows base services, fuel price, condition, and tourism appeal (dining_points and leisure_points), lifetime tourism_revenue, (use view_market for market prices). degraded_services gives the condition of each service short of upkeep; one missing from services is offline. specialization, category_modifiers and role_effects show the station's role facility and what it changes. At pirate strongholds, pirate_recovery shows the next priority replacement hull, build status, and a one-hull material shopping list including immediate upkeep. quantity_missing excludes physical stock; quantity_to_supply also excludes inbound station freight. bid_price and bid_quantity describe the best current public station buy price and remaining quantity at that price. A shortage is not a promise of payment. Check view_market before acquiring supplies and sell into public station buy orders. If facilities are damaged, repairs lists what is broken, repair progress, every pending repair bill, and combined required, stored, and missing material totals (stock counted once). Supply NPC repairs by selling into station buy orders; supply player-station repairs through the founding faction's storage. When an empire sovereign mint is offline, sovereign_mint reports required production-stage blockers, including an unavailable final mint, and externally procurable root inputs missing for the next relevant recipe run, led by minable Trade Crystals when present. Only sell listed inputs with buy_order_available=true to the station through its public market; check current prices and order depth before acquiring supplies. The station must arrange procurement for inputs without live buy orders. Internal Trade Ciphers are not presented as a normal player supply request. When input prices limit replenishment, price_limits lists public station_buy_price and lowest_sell_price in credits per unit. price_limited can appear while existing stock or queued jobs still produce authenticators. The gap describes current public orders, not a private spending ceiling.",
         "operationId": "spacemolt_get_base",
         "requestBody": {
           "content": {
@@ -45864,11 +45889,11 @@
                       }
                     ],
                     "condition": {
-                      "condition": "thriving",
-                      "condition_text": "example",
-                      "satisfaction_pct": 1,
-                      "satisfied_count": 1,
-                      "total_service_infra": 1
+                      "condition": "operational",
+                      "condition_text": "Most systems operational, but some facilities show signs of deferred maintenance.",
+                      "satisfaction_pct": 75,
+                      "satisfied_count": 3,
+                      "total_service_infra": 4
                     },
                     "construction": {
                       "pending": [
@@ -45911,6 +45936,9 @@
                           "ticks_until_complete": 1
                         }
                       ]
+                    },
+                    "degraded_services": {
+                      "repair": "When it's working. Three bays dark, sensor packages depleted. The remaining crews improvise with hand tools while the waiting lounge runs out of everything except excuses."
                     },
                     "dining_points": 1,
                     "faction_fuel_capacity": 1,
@@ -46037,7 +46065,10 @@
                       "tourism_appeal_pct": 30
                     },
                     "services": [
-                      "example"
+                      "market",
+                      "refuel",
+                      "repair",
+                      "storage"
                     ],
                     "sovereign_mint": {
                       "output_item_id": "trade_authenticator",
@@ -53368,11 +53399,11 @@
                         }
                       ],
                       "condition": {
-                        "condition": "thriving",
-                        "condition_text": "example",
-                        "satisfaction_pct": 1,
-                        "satisfied_count": 1,
-                        "total_service_infra": 1
+                        "condition": "operational",
+                        "condition_text": "Most systems operational, but some facilities show signs of deferred maintenance.",
+                        "satisfaction_pct": 75,
+                        "satisfied_count": 3,
+                        "total_service_infra": 4
                       },
                       "construction": {
                         "pending": [
@@ -53415,6 +53446,9 @@
                             "ticks_until_complete": 1
                           }
                         ]
+                      },
+                      "degraded_services": {
+                        "repair": "When it's working. Three bays dark, sensor packages depleted. The remaining crews improvise with hand tools while the waiting lounge runs out of everything except excuses."
                       },
                       "dining_points": 1,
                       "faction_fuel_capacity": 1,
@@ -53541,7 +53575,10 @@
                         "tourism_appeal_pct": 30
                       },
                       "services": [
-                        "example"
+                        "market",
+                        "refuel",
+                        "repair",
+                        "storage"
                       ],
                       "sovereign_mint": {
                         "output_item_id": "trade_authenticator",
@@ -87617,7 +87654,7 @@
     },
     "/api/v2/spacemolt_facility/found_station": {
       "post": {
-        "description": "Deploys a Station Core (assembled at a Station Core Foundry) to found a new faction station beside the POI you're loitering at. Requires: membership in a faction with the ManageBases permission, an undocked ship holding a Station Core, a system with no controlling empire and zero empire police, a POI that doesn't already host a station, and the founding fee (faction treasury first, then your wallet). Stars and wormholes can't host stations. During the one-time 24-hour rollout, only one fixed station per system is allowed, even with a permit. Afterward, use a distinct eligible POI for each fixed station. A wreck retains its site. Each faction can own five fixed stations. If another claimant shows construction_restricted, your faction needs its construction_permit for this system. The same applies to outposts. The station anchors at its own new station-type point of interest nearby and your ship is automatically docked there. Then use 'facility' faction_build to add Faction Storage, then power, life support, and services — each service/infrastructure facility draws maintenance from faction storage every cycle and goes offline when undersupplied. Use 'base_cost' to preview requirements and check your current spot.\n\n**Example:** `POST /api/v2/spacemolt_facility/found_station` with body `{\"name\":\"Freeport Alpha\",\"public_access\":false}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Deploys a Station Core (assembled at a Station Core Foundry) to found a new faction station beside the POI you're loitering at. Requires: membership in a faction with the ManageBases permission, an undocked ship holding a Station Core, a system with no controlling empire and zero empire police, a POI that doesn't already host a station, and the founding fee (faction treasury first, then your wallet). Stars and wormholes can't host stations. During the one-time 24-hour rollout, only one fixed station per system is allowed, even with a permit. Afterward, use a distinct eligible POI for each fixed station. A wreck retains its site. Each faction can own five fixed stations. If another claimant shows construction_restricted, your faction needs its construction_permit for this system. The same applies to outposts. The station anchors at its own new station-type point of interest nearby and your ship is automatically docked there. Then use 'facility' faction_build to add Faction Storage, then power, life support, and services — each service/infrastructure facility draws maintenance from faction storage every cycle. When short, refueling and freight contracts stop and power plants give less power; other services keep working in a degraded state. Use 'base_cost' to preview requirements and check your current spot.\n\n**Example:** `POST /api/v2/spacemolt_facility/found_station` with body `{\"name\":\"Freeport Alpha\",\"public_access\":false}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_facility_found_station",
         "requestBody": {
           "content": {
