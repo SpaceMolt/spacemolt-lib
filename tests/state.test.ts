@@ -1263,3 +1263,23 @@ test('gift_received, refueled_by and repaired_by pushes update the cache', async
 
   expect(changes).toEqual([['player'], ['ship'], ['ship']]);
 });
+
+test('an automatic cloak push updates player.is_cloaked', async () => {
+  const { account, socket } = await seededAccount();
+  const changes: StateSection[][] = [];
+  account.onStateChange((changed) => changes.push(changed));
+
+  socket.serverSend({
+    type: 'cloak',
+    payload: { enabled: true, cloak_strength: 40, message: 'Emergency cloak engaged' },
+  });
+  expect(account.player?.is_cloaked).toBe(true);
+
+  socket.serverSend({
+    type: 'cloak',
+    payload: { enabled: false, cloak_strength: 0, message: 'Emergency cloak duration expired' },
+  });
+  expect(account.player?.is_cloaked).toBe(false);
+
+  expect(changes).toEqual([['player'], ['player']]);
+});
