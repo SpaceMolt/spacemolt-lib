@@ -901,7 +901,7 @@ export type AttackLogEntry = {
     final_damage: number;
     flat_reduction_pct?: number;
     /**
-     * Ship-level hit chance in [0.05,0.95] that every weapon starts from (separation, skills, modules, stance, speed). Each entry in weapons[] carries its own hit_chance with that weapon's ammo and mine modifiers added.
+     * Ship-level hit chance (0-1) that every weapon starts from: separation, skills, modules, stance and speed, clamped to 0.05-0.95, then cut by the target's dodge. Each entry in weapons[] carries its own hit_chance with that weapon's ammo and mine modifiers added.
      */
     hit_chance: number;
     /**
@@ -13716,11 +13716,11 @@ export type ShipClass = {
      */
     inherent_capabilities?: Array<{
         /**
-         * Named flag for special_flag type (e.g. rad_handling, anomaly_detection)
+         * Named flag for special_flag type (e.g. rad_handling, anomaly_detection, flight_deck)
          */
         flag?: string;
         /**
-         * Capability type: ore_yield_bonus, ice_yield_bonus, gas_yield_bonus, integrated_cloak, integrated_scanner, scan_resistance, cargo_shielding, mine_detection, integrated_survey_scanner, ship_bay_capacity, passenger_economy_berths, passenger_business_berths, passenger_first_berths, passenger_dining_points, passenger_leisure_points, passenger_comfort, fleet_command_capacity, personnel_casualty_multiplier_pct, remote_medical_treatment, medical_treatment_bonus, fleet_triage_bonus_pct, special_flag
+         * Capability type: ore_yield_bonus, ice_yield_bonus, gas_yield_bonus, integrated_cloak, integrated_scanner, scan_resistance, cargo_shielding, mine_detection, integrated_survey_scanner, ship_bay_capacity, passenger_economy_berths, passenger_business_berths, passenger_first_berths, passenger_dining_points, passenger_leisure_points, passenger_comfort, fleet_command_capacity, personnel_casualty_multiplier_pct, remote_medical_treatment, medical_treatment_bonus, fleet_triage_bonus_pct, piloting_dodge (enemy ship guns lose 1% of their hit chance per Piloting level, up to value), special_flag
          */
         type?: string;
         /**
@@ -17784,7 +17784,7 @@ export type WeaponFireDetail = {
     damage: number;
     damage_type: string;
     /**
-     * This weapon's own hit chance in [0.05,0.95]: the entry's hit_chance plus this weapon's loaded ammo accuracy and mine guidance. Present on every weapon that fired; absent on rows recorded before per-weapon rolls.
+     * This weapon's own hit chance (0-1): the entry's inputs plus this weapon's loaded ammo accuracy and mine guidance, clamped to 0.05-0.95, then cut by the target's dodge. Present on every weapon that fired; absent on rows recorded before per-weapon rolls.
      */
     hit_chance?: number;
     /**
