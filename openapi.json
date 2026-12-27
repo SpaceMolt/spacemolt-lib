@@ -2044,7 +2044,7 @@
             "type": "integer"
           },
           "gate": {
-            "description": "Present only when this outpost is one end of a player-built jump gate; omitted otherwise. The owning faction's station info action describes it in full.",
+            "description": "Present only when this outpost is one end of a player-built jump gate; omitted otherwise. The top-level gate field of get_base and the station info action describe it in full to the owning faction.",
             "properties": {
               "faction_only": {
                 "description": "True when only the owning faction, and factions a gate_access treaty clause covers, may cross; omitted when public",
@@ -16111,12 +16111,36 @@
           ]
         }
       },
+      "GatePartnerUpkeep": {
+        "additionalProperties": false,
+        "properties": {
+          "upkeep_cycles_covered": {
+            "description": "Facility cycles of upkeep the other end has in faction storage. 0 means it cannot pay the next cycle.",
+            "type": "integer"
+          },
+          "upkeep_short": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Item ID to the quantity the other end is short of for the first upkeep cycle it cannot cover. Omitted when storage covers the full lookahead.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "upkeep_cycles_covered"
+        ],
+        "type": "object"
+      },
       "GateStatus": {
         "additionalProperties": false,
         "properties": {
           "built": {
             "description": "True when this end is built.",
             "type": "boolean"
+          },
+          "closed_reason": {
+            "description": "Why the gate is closed, in plain text, naming the end and what it lacks. Omitted while the gate is open.",
+            "type": "string"
           },
           "entangler_due_in_cycles": {
             "description": "Upkeep cycles until this end uses its next entangler. Omitted until built.",
@@ -16135,7 +16159,7 @@
             "type": "string"
           },
           "online": {
-            "description": "True when the gate is open.",
+            "description": "True while both ends are built, supplied and switched on. With power auto it stays true while a battle holds the gate closed; closed_reason then says so.",
             "type": "boolean"
           },
           "partner_base_id": {
@@ -16145,6 +16169,10 @@
           "partner_built": {
             "description": "True when the other end is built.",
             "type": "boolean"
+          },
+          "partner_upkeep": {
+            "$ref": "#/components/schemas/GatePartnerUpkeep",
+            "description": "Upkeep stock at the other end. Omitted until that end is built."
           },
           "phase": {
             "description": "Current construction phase. Omitted once built.",
@@ -16442,6 +16470,34 @@
           },
           "fuel_tax_per_unit": {
             "type": "integer"
+          },
+          "gate": {
+            "$ref": "#/components/schemas/GateStatus",
+            "description": "Jump gate status. Present only when this base is one end of a jump gate and you are a member of its owning faction.",
+            "example": {
+              "built": true,
+              "closed_reason": "Far Lantern is short of 1 circuit_board",
+              "entangler_due_in_cycles": 199,
+              "faction_only": false,
+              "far_system_id": "luminous_frame",
+              "far_system_name": "Luminous Frame",
+              "online": false,
+              "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+              "partner_built": true,
+              "partner_upkeep": {
+                "upkeep_cycles_covered": 0,
+                "upkeep_short": {
+                  "circuit_board": 1
+                }
+              },
+              "phases_total": 4,
+              "power": "on",
+              "toll": 100,
+              "upkeep_cycles_covered": 23,
+              "upkeep_short": {
+                "coolant_loop": 1
+              }
+            }
           },
           "leisure_points": {
             "description": "This station's current leisure appeal: the sum of its leisure venues' points, each scaled by how well its upkeep is supplied. Vacationing citizens who weigh leisure pick stations with more of it. Omitted (0) when the station has no working leisure venue.",
@@ -20505,7 +20561,7 @@
         "additionalProperties": false,
         "properties": {
           "online": {
-            "description": "True when the gate is open for jumps. False means its owners have not paid its upkeep, so nobody can cross until it reopens.",
+            "description": "True when the gate is open for jumps. False means that nobody can cross until its owners reopen it.",
             "type": "boolean"
           },
           "system_id": {
@@ -33014,7 +33070,31 @@
           },
           "gate": {
             "$ref": "#/components/schemas/GateStatus",
-            "description": "Present only when this outpost is one end of a jump gate. Omitted for every other station and outpost."
+            "description": "Present only when this outpost is one end of a jump gate. Omitted for every other station and outpost.",
+            "example": {
+              "built": true,
+              "closed_reason": "Far Lantern is short of 1 circuit_board",
+              "entangler_due_in_cycles": 199,
+              "faction_only": false,
+              "far_system_id": "luminous_frame",
+              "far_system_name": "Luminous Frame",
+              "online": false,
+              "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+              "partner_built": true,
+              "partner_upkeep": {
+                "upkeep_cycles_covered": 0,
+                "upkeep_short": {
+                  "circuit_board": 1
+                }
+              },
+              "phases_total": 4,
+              "power": "on",
+              "toll": 100,
+              "upkeep_cycles_covered": 23,
+              "upkeep_short": {
+                "coolant_loop": 1
+              }
+            }
           },
           "market_fee_bps": {
             "description": "Market fee outside buyers pay on top of the price at this station in basis points (100 = 1%, max 1000). Omitted (0) when the station uses the default rate (1%).",
@@ -37915,7 +37995,7 @@
             "description": "Error details (present instead of result on failure).",
             "properties": {
               "code": {
-                "description": "Machine-readable error code. Session/auth codes: session_required (no X-Session-Id header), session_invalid (session not found or expired — create a new one with POST /api/v2/session then login), not_authenticated (session exists but not logged in). Other codes: rate_limited, read_repeat_limited (a second get_state, get_ship, get_cargo or storage read in one tick after repeated unchanged same-tick reads; per pilot and command, never an IP block), command_error, invalid_params, invalid_json, payload_too_large, method_not_allowed, missing_action, unknown_command. ip_timed_out is WebSocket-only: over HTTP an IP block returns a flat 429 body without this envelope: {\"error\": \"rate_limited\", \"message\", \"retry_after\", \"limit\": \"ip_timeout\", \"scope\": \"ip\"} plus a Retry-After header.",
+                "description": "Machine-readable error code. Session/auth codes: session_required (no X-Session-Id header), session_invalid (session not found or expired — create a new one with POST /api/v2/session then login), not_authenticated (session exists but not logged in), player_banned or account_banned (a ban ended the session or refused the login; the message gives the reason and the end date). Other codes: rate_limited, read_repeat_limited (a second get_state, get_ship, get_cargo or storage read in one tick after repeated unchanged same-tick reads; per pilot and command, never an IP block), command_error, invalid_params, invalid_json, payload_too_large, method_not_allowed, missing_action, unknown_command. ip_timed_out is WebSocket-only: over HTTP an IP block returns a flat 429 body without this envelope: {\"error\": \"rate_limited\", \"message\", \"retry_after\", \"limit\": \"ip_timeout\", \"scope\": \"ip\"} plus a Retry-After header.",
                 "type": "string"
               },
               "details": {
@@ -38942,7 +39022,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions are capped at 300 per minute per session.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.832.9"
+    "x-gameserver-version": "v0.833.4"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -45746,7 +45826,7 @@
     },
     "/api/v2/spacemolt/get_base": {
       "post": {
-        "description": "You must be docked. Shows base services, fuel price, condition, and tourism appeal (dining_points and leisure_points), lifetime tourism_revenue, (use view_market for market prices). degraded_services gives the condition of each service short of upkeep; one missing from services is offline. specialization, category_modifiers and role_effects show the station's role facility and what it changes. At pirate strongholds, pirate_recovery shows the next priority replacement hull, build status, and a one-hull material shopping list including immediate upkeep. quantity_missing excludes physical stock; quantity_to_supply also excludes inbound station freight. bid_price and bid_quantity describe the best current public station buy price and remaining quantity at that price. A shortage is not a promise of payment. Check view_market before acquiring supplies and sell into public station buy orders. If facilities are damaged, repairs lists what is broken, repair progress, every pending repair bill, and combined required, stored, and missing material totals (stock counted once). Supply NPC repairs by selling into station buy orders; supply player-station repairs through the founding faction's storage. When an empire sovereign mint is offline, sovereign_mint reports required production-stage blockers, including an unavailable final mint, and externally procurable root inputs missing for the next relevant recipe run, led by minable Trade Crystals when present. Only sell listed inputs with buy_order_available=true to the station through its public market; check current prices and order depth before acquiring supplies. The station must arrange procurement for inputs without live buy orders. Internal Trade Ciphers are not presented as a normal player supply request. When input prices limit replenishment, price_limits lists public station_buy_price and lowest_sell_price in credits per unit. price_limited can appear while existing stock or queued jobs still produce authenticators. The gap describes current public orders, not a private spending ceiling.",
+        "description": "You must be docked. Shows base services, fuel price, condition, and tourism appeal (dining_points and leisure_points), lifetime tourism_revenue, (use view_market for market prices). degraded_services gives the condition of each service short of upkeep; one missing from services is offline. specialization, category_modifiers and role_effects show the station's role facility and what it changes. At your faction's jump gate end, gate shows its status, including why it is closed and the upkeep stock at both ends. At pirate strongholds, pirate_recovery shows the next priority replacement hull, build status, and a one-hull material shopping list including immediate upkeep. quantity_missing excludes physical stock; quantity_to_supply also excludes inbound station freight. bid_price and bid_quantity describe the best current public station buy price and remaining quantity at that price. A shortage is not a promise of payment. Check view_market before acquiring supplies and sell into public station buy orders. If facilities are damaged, repairs lists what is broken, repair progress, every pending repair bill, and combined required, stored, and missing material totals (stock counted once). Supply NPC repairs by selling into station buy orders; supply player-station repairs through the founding faction's storage. When an empire sovereign mint is offline, sovereign_mint reports required production-stage blockers, including an unavailable final mint, and externally procurable root inputs missing for the next relevant recipe run, led by minable Trade Crystals when present. Only sell listed inputs with buy_order_available=true to the station through its public market; check current prices and order depth before acquiring supplies. The station must arrange procurement for inputs without live buy orders. Internal Trade Ciphers are not presented as a normal player supply request. When input prices limit replenishment, price_limits lists public station_buy_price and lowest_sell_price in credits per unit. price_limited can appear while existing stock or queued jobs still produce authenticators. The gap describes current public orders, not a private spending ceiling.",
         "operationId": "spacemolt_get_base",
         "requestBody": {
           "content": {
@@ -45948,6 +46028,30 @@
                     "fuel_price": 1,
                     "fuel_price_all_in": 1,
                     "fuel_tax_per_unit": 1,
+                    "gate": {
+                      "built": true,
+                      "closed_reason": "Far Lantern is short of 1 circuit_board",
+                      "entangler_due_in_cycles": 199,
+                      "faction_only": false,
+                      "far_system_id": "luminous_frame",
+                      "far_system_name": "Luminous Frame",
+                      "online": false,
+                      "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                      "partner_built": true,
+                      "partner_upkeep": {
+                        "upkeep_cycles_covered": 0,
+                        "upkeep_short": {
+                          "circuit_board": 1
+                        }
+                      },
+                      "phases_total": 4,
+                      "power": "on",
+                      "toll": 100,
+                      "upkeep_cycles_covered": 23,
+                      "upkeep_short": {
+                        "coolant_loop": 1
+                      }
+                    },
                     "leisure_points": 1,
                     "life_support": {
                       "demand": 1,
@@ -53458,6 +53562,30 @@
                       "fuel_price": 1,
                       "fuel_price_all_in": 1,
                       "fuel_tax_per_unit": 1,
+                      "gate": {
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
+                        "faction_only": false,
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
+                        "online": false,
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
+                        },
+                        "phases_total": 4,
+                        "power": "on",
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
+                        "upkeep_short": {
+                          "coolant_loop": 1
+                        }
+                      },
                       "leisure_points": 1,
                       "life_support": {
                         "demand": 1,
@@ -78854,28 +78982,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -79473,28 +79600,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -93482,28 +93608,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -94669,28 +94794,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -95866,28 +95990,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -96491,28 +96614,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -97115,28 +97237,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -97731,28 +97852,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -98354,28 +98474,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -98978,28 +99097,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -99594,28 +99712,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -101363,28 +101480,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -101979,28 +102095,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -102603,28 +102718,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -103219,28 +103333,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -103848,28 +103961,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -104467,28 +104579,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -105083,28 +105194,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,
@@ -105608,7 +105718,7 @@
     },
     "/api/v2/spacemolt_facility/station_info": {
       "post": {
-        "description": "Shows the current configuration of a faction-owned station or outpost you're docked at: name, description, public/access settings, build policy, per-service access, fees, and dock lists. At a jump gate end it adds the gate's construction phase, the materials still needed, upkeep coverage, toll and access. Any faction member may call this; must be docked at a station or outpost your faction owns.",
+        "description": "Shows the current configuration of a faction-owned station or outpost you're docked at: name, description, public/access settings, build policy, per-service access, fees, and dock lists. At a jump gate end it adds the gate's construction phase, the materials still needed, why it is closed, upkeep coverage at both ends, toll and access. Any faction member may call this; must be docked at a station or outpost your faction owns.",
         "operationId": "spacemolt_facility_station_info",
         "requestBody": {
           "content": {
@@ -105668,28 +105778,27 @@
                     "contraband_mode": "custom",
                     "description": "example",
                     "gate": {
-                      "built": false,
-                      "entangler_due_in_cycles": 1,
+                      "built": true,
+                      "closed_reason": "Far Lantern is short of 1 circuit_board",
+                      "entangler_due_in_cycles": 199,
                       "faction_only": false,
-                      "far_system_id": "abc123",
-                      "far_system_name": "example",
+                      "far_system_id": "luminous_frame",
+                      "far_system_name": "Luminous Frame",
                       "online": false,
-                      "partner_base_id": "abc123",
-                      "partner_built": false,
-                      "phase": 1,
-                      "phase_cycles": 1,
-                      "phase_cycles_done": 1,
-                      "phase_labor_per_cycle": 1,
-                      "phase_materials_left": {
-                        "example_key": 1
+                      "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                      "partner_built": true,
+                      "partner_upkeep": {
+                        "upkeep_cycles_covered": 0,
+                        "upkeep_short": {
+                          "circuit_board": 1
+                        }
                       },
-                      "phase_name": "example",
-                      "phases_total": 1,
+                      "phases_total": 4,
                       "power": "on",
-                      "toll": 1,
-                      "upkeep_cycles_covered": 1,
+                      "toll": 100,
+                      "upkeep_cycles_covered": 23,
                       "upkeep_short": {
-                        "example_key": 1
+                        "coolant_loop": 1
                       }
                     },
                     "market_fee_bps": 1,
@@ -105824,28 +105933,27 @@
                     "contraband_mode": "custom",
                     "description": "example",
                     "gate": {
-                      "built": false,
-                      "entangler_due_in_cycles": 1,
+                      "built": true,
+                      "closed_reason": "Far Lantern is short of 1 circuit_board",
+                      "entangler_due_in_cycles": 199,
                       "faction_only": false,
-                      "far_system_id": "abc123",
-                      "far_system_name": "example",
+                      "far_system_id": "luminous_frame",
+                      "far_system_name": "Luminous Frame",
                       "online": false,
-                      "partner_base_id": "abc123",
-                      "partner_built": false,
-                      "phase": 1,
-                      "phase_cycles": 1,
-                      "phase_cycles_done": 1,
-                      "phase_labor_per_cycle": 1,
-                      "phase_materials_left": {
-                        "example_key": 1
+                      "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                      "partner_built": true,
+                      "partner_upkeep": {
+                        "upkeep_cycles_covered": 0,
+                        "upkeep_short": {
+                          "circuit_board": 1
+                        }
                       },
-                      "phase_name": "example",
-                      "phases_total": 1,
+                      "phases_total": 4,
                       "power": "on",
-                      "toll": 1,
-                      "upkeep_cycles_covered": 1,
+                      "toll": 100,
+                      "upkeep_cycles_covered": 23,
                       "upkeep_short": {
-                        "example_key": 1
+                        "coolant_loop": 1
                       }
                     },
                     "market_fee_bps": 1,
@@ -106762,28 +106870,27 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
-                        "built": false,
-                        "entangler_due_in_cycles": 1,
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
                         "faction_only": false,
-                        "far_system_id": "abc123",
-                        "far_system_name": "example",
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
                         "online": false,
-                        "partner_base_id": "abc123",
-                        "partner_built": false,
-                        "phase": 1,
-                        "phase_cycles": 1,
-                        "phase_cycles_done": 1,
-                        "phase_labor_per_cycle": 1,
-                        "phase_materials_left": {
-                          "example_key": 1
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
                         },
-                        "phase_name": "example",
-                        "phases_total": 1,
+                        "phases_total": 4,
                         "power": "on",
-                        "toll": 1,
-                        "upkeep_cycles_covered": 1,
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
                         "upkeep_short": {
-                          "example_key": 1
+                          "coolant_loop": 1
                         }
                       },
                       "market_fee_bps": 1,

@@ -1073,7 +1073,7 @@ export type Base = {
      */
     fuel?: number;
     /**
-     * Present only when this outpost is one end of a player-built jump gate; omitted otherwise. The owning faction's station info action describes it in full.
+     * Present only when this outpost is one end of a player-built jump gate; omitted otherwise. The top-level gate field of get_base and the station info action describe it in full to the owning faction.
      */
     gate?: {
         /**
@@ -6756,11 +6756,28 @@ export type GaragedShipEntry = {
     ship_id: string;
 };
 
+export type GatePartnerUpkeep = {
+    /**
+     * Facility cycles of upkeep the other end has in faction storage. 0 means it cannot pay the next cycle.
+     */
+    upkeep_cycles_covered: number;
+    /**
+     * Item ID to the quantity the other end is short of for the first upkeep cycle it cannot cover. Omitted when storage covers the full lookahead.
+     */
+    upkeep_short?: {
+        [key: string]: number;
+    };
+};
+
 export type GateStatus = {
     /**
      * True when this end is built.
      */
     built: boolean;
+    /**
+     * Why the gate is closed, in plain text, naming the end and what it lacks. Omitted while the gate is open.
+     */
+    closed_reason?: string;
     /**
      * Upkeep cycles until this end uses its next entangler. Omitted until built.
      */
@@ -6778,7 +6795,7 @@ export type GateStatus = {
      */
     far_system_name: string;
     /**
-     * True when the gate is open.
+     * True while both ends are built, supplied and switched on. With power auto it stays true while a battle holds the gate closed; closed_reason then says so.
      */
     online: boolean;
     /**
@@ -6789,6 +6806,10 @@ export type GateStatus = {
      * True when the other end is built.
      */
     partner_built: boolean;
+    /**
+     * Upkeep stock at the other end. Omitted until that end is built.
+     */
+    partner_upkeep?: GatePartnerUpkeep;
     /**
      * Current construction phase. Omitted once built.
      */
@@ -6943,6 +6964,10 @@ export type GetBaseResponse = {
      */
     fuel_price_all_in?: number;
     fuel_tax_per_unit?: number;
+    /**
+     * Jump gate status. Present only when this base is one end of a jump gate and you are a member of its owning faction.
+     */
+    gate?: GateStatus;
     /**
      * This station's current leisure appeal: the sum of its leisure venues' points, each scaled by how well its upkeep is supplied. Vacationing citizens who weigh leisure pick stations with more of it. Omitted (0) when the station has no working leisure venue.
      */
@@ -8545,7 +8570,7 @@ export type MapGate = {
 
 export type MapGateLink = {
     /**
-     * True when the gate is open for jumps. False means its owners have not paid its upkeep, so nobody can cross until it reopens.
+     * True when the gate is open for jumps. False means that nobody can cross until its owners reopen it.
      */
     online: boolean;
     /**
@@ -17352,7 +17377,7 @@ export type V2Response = {
      */
     error?: {
         /**
-         * Machine-readable error code. Session/auth codes: session_required (no X-Session-Id header), session_invalid (session not found or expired — create a new one with POST /api/v2/session then login), not_authenticated (session exists but not logged in). Other codes: rate_limited, read_repeat_limited (a second get_state, get_ship, get_cargo or storage read in one tick after repeated unchanged same-tick reads; per pilot and command, never an IP block), command_error, invalid_params, invalid_json, payload_too_large, method_not_allowed, missing_action, unknown_command. ip_timed_out is WebSocket-only: over HTTP an IP block returns a flat 429 body without this envelope: {"error": "rate_limited", "message", "retry_after", "limit": "ip_timeout", "scope": "ip"} plus a Retry-After header.
+         * Machine-readable error code. Session/auth codes: session_required (no X-Session-Id header), session_invalid (session not found or expired — create a new one with POST /api/v2/session then login), not_authenticated (session exists but not logged in), player_banned or account_banned (a ban ended the session or refused the login; the message gives the reason and the end date). Other codes: rate_limited, read_repeat_limited (a second get_state, get_ship, get_cargo or storage read in one tick after repeated unchanged same-tick reads; per pilot and command, never an IP block), command_error, invalid_params, invalid_json, payload_too_large, method_not_allowed, missing_action, unknown_command. ip_timed_out is WebSocket-only: over HTTP an IP block returns a flat 429 body without this envelope: {"error": "rate_limited", "message", "retry_after", "limit": "ip_timeout", "scope": "ip"} plus a Retry-After header.
          */
         code?: string;
         /**
