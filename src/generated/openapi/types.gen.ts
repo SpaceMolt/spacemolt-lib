@@ -20182,7 +20182,7 @@ export type SpacemoltScanData = {
          */
         id?: string;
         /**
-         * Optional. cargo runs a 3-tick cargo scan of a player undocked at your POI and returns their cargo, never credits. From a ship with a warp scrambler it also holds the target for 5 ticks, which is a crime in empire space like a toll hold.
+         * Optional. cargo runs a 3-tick cargo scan of a player undocked at your POI and returns their cargo, never credits. It works in a battle, without a hold. Outside a battle, a ship with a warp scrambler also holds the target for 5 ticks, which is a crime in empire space like a toll hold.
          */
         mode?: 'cargo';
     };
