@@ -16134,6 +16134,13 @@
       "GateStatus": {
         "additionalProperties": false,
         "properties": {
+          "banned_factions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Factions that may not cross, even with a gate_access treaty: faction ID to faction name. Omitted when none is banned.",
+            "type": "object"
+          },
           "built": {
             "description": "True when this end is built.",
             "type": "boolean"
@@ -16475,6 +16482,9 @@
             "$ref": "#/components/schemas/GateStatus",
             "description": "Jump gate status. Present only when this base is one end of a jump gate and you are a member of its owning faction.",
             "example": {
+              "banned_factions": {
+                "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+              },
               "built": true,
               "closed_reason": "Far Lantern is short of 1 circuit_board",
               "entangler_due_in_cycles": 199,
@@ -19445,6 +19455,12 @@
             ],
             "example": "queued",
             "type": "string"
+          },
+          "target_angle": {
+            "description": "Angle in whole degrees that an Orbital Transfer Engine job turns its station to around its anchor. 0 is the +x direction of POI positions and 90 is +y. Omitted on every other job.",
+            "maximum": 359,
+            "minimum": 0,
+            "type": "integer"
           },
           "target_poi_id": {
             "description": "POI an Orbital Transfer Engine job moves its station toward. Omitted on every other job.",
@@ -24296,6 +24312,10 @@
             },
             "type": "array"
           },
+          "drone_id": {
+            "description": "The scout drone whose SUBSCRIBE holds this watch. Each drone has its own watch, so keep one player list per drone_id. Its updates list only uncloaked players, without ship or profile details. Omitted for the watch you started with subscribe_observation.",
+            "type": "string"
+          },
           "empire_npcs_changed": {
             "items": {
               "$ref": "#/components/schemas/EmpireNPCInfo"
@@ -24309,7 +24329,7 @@
             "type": "array"
           },
           "ended": {
-            "description": "True on the last update of the watch at poi_id: you left that POI. Subscribe again to watch your new POI. Omitted otherwise.",
+            "description": "True on the last update of the watch at poi_id: you left that POI, or the drone in drone_id left it or was lost. Subscribe again to watch your new POI. Omitted otherwise.",
             "type": "boolean"
           },
           "nearby_changed": {
@@ -33072,6 +33092,9 @@
             "$ref": "#/components/schemas/GateStatus",
             "description": "Present only when this outpost is one end of a jump gate. Omitted for every other station and outpost.",
             "example": {
+              "banned_factions": {
+                "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+              },
               "built": true,
               "closed_reason": "Far Lantern is short of 1 circuit_board",
               "entangler_due_in_cycles": 199,
@@ -39022,7 +39045,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions are capped at 300 per minute per session.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.840.0"
+    "x-gameserver-version": "v0.850.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -40360,7 +40383,7 @@
     },
     "/api/v2/spacemolt/attack": {
       "post": {
-        "description": "target_id accepts a player ID, username, pirate ID, empire NPC ID, wildlife creature ID, intact-prize actor ID, station/base ID, or claim beacon ID. Use claim_beacons[].id from get_poi to attack another faction's beacon. Your own beacon returns own_faction_beacon. The attack response uses target_type=claim_beacon. In battle, match the beacon ID to player_id on a participant with kind=station. Use loot to recover some of the crafting materials after destruction. The target must be at your current POI: every battle happens at one POI. A target you cannot see (at another POI, cloaked, or an unknown ID) returns invalid_target \"Target not found\"; a docked pilot at your POI returns target_docked, and a station at another charted POI returns out_of_range. You can attack a cloaked pilot for 2 ticks after a scan reveals their name. A ship scan (sweep, targeted scan, POI scan, or active observation sweep) gives this only to the ship that scanned. scan_poi gives it to every member of your faction. It ends early if the pilot leaves the POI or toggles their cloak. The attack drops their cloak. All other attack rules apply: for example, if you are already in a battle that the pilot is not in, attack only sets your target. A station owned by your own faction cannot be attacked: the command returns own_faction_station. A player who brings down an outpost destroys it into a lootable wreck; one attack finishes an outpost already wrecked. A gate end is wrecked, never destroyed, and other wrecked stations, gate ends included, return target_wrecked. Intact-prize actor IDs are listed by get_nearby; attacking one intercepts the physical captured hull during recovery. Attacking any target creates or joins the battle at your POI with zone-based tactical combat — it is not a single one-off volley. Once the battle exists it resolves automatically every tick without further commands. Do not re-issue 'attack' on a target you are already fighting: it never fires an extra volley — against a player already in your battle it merely re-points your target (identical to battle action 'target'), and against a pirate it re-points your target, re-applies the reputation penalty with that pirate faction and again summons that pirate's stronghold's combat pirates in the system toward you. Attacking a pirate outside your battle pulls it in and re-points your target to it. Reciprocal player attacks submitted for the same tick are each classified from tick-start state as independent aggression, so both attackers may receive crime, bounty, and reputation penalties. Use the 'battle' command with action parameter (advance, retreat, stance, target, engage, self_destruct) for tactical control. The attack response confirms the engagement only; read the fight through 'status' (free, no battle_id needed — per-participant hull/shield plus your own damage_dealt and kill_count), the per-tick 'battle_damage' and 'battle_update' notifications, and 'summary' for the final tally. Attacking a pirate NPC joins or creates the same shared battle at your POI — it is not a 1v1. Crewmates at the same POI can join automatically. The stronghold's combat pirates in the system converge on you; another stronghold's pirates do not. Killing one emits a 'pirate_destroyed' notification with credits_earned and, when a wreck is created, wreck_id plus its system and any POI you are allowed to see. Attacking an empire NPC triggers a battle and applies criminal status. An empire ship that you cannot engage from your current battle returns target_unavailable, with no crime. Attacking a wildlife creature starts a hunt (equivalent to the 'hunt' command) — wildlife never dogpile, so engaging one creature does not pull in the rest of the herd. Opening fire on a station starts a siege against its hull, shields and gun batteries, which shoot back. Shelling an empire station is a serious crime — it costs three times the reputation that attacking one of its ships does, carries a bounty, and the police respond. A target whose grant of safe passage binds you returns safe_passage.\n\n**Example:** `POST /api/v2/spacemolt/attack` with body `{\"id\":\"player_id_or_username\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "target_id accepts a player ID, username, pirate ID, empire NPC ID, wildlife creature ID, intact-prize actor ID, station/base ID, or claim beacon ID. Use claim_beacons[].id from get_poi to attack another faction's beacon. Your own beacon returns own_faction_beacon. The attack response uses target_type=claim_beacon. In battle, match the beacon ID to player_id on a participant with kind=station. Use loot to recover some of the crafting materials after destruction. The target must be at your current POI: every battle happens at one POI. A target you cannot see (at another POI, cloaked, or an unknown ID) returns invalid_target \"Target not found\"; a docked pilot at your POI returns target_docked, and a station at another charted POI returns out_of_range. You can attack a cloaked pilot for 2 ticks after a scan reveals their name. A ship scan (sweep, targeted scan, POI scan, or active observation sweep) gives this only to the ship that scanned. scan_poi gives it to every member of your faction. It ends early if the pilot leaves the POI or toggles their cloak. The attack drops their cloak. All other attack rules apply: for example, if you are already in a battle that the pilot is not in, attack only sets your target. A station owned by your own faction cannot be attacked: the command returns own_faction_station. A player who brings down an outpost destroys it into a lootable wreck; one attack finishes an outpost already wrecked. A gate end is wrecked, never destroyed, and other wrecked stations, gate ends included, return target_wrecked. Intact-prize actor IDs are listed by get_nearby; attacking one intercepts the physical captured hull during recovery. Attacking any target creates or joins the battle at your POI with zone-based tactical combat — it is not a single one-off volley. Once the battle exists it resolves automatically every tick without further commands. Do not re-issue 'attack' on a target you are already fighting: it never fires an extra volley — against a player already in your battle it merely re-points your target (identical to battle action 'target'), and against a pirate it re-points your target, re-applies the reputation penalty with that pirate faction and again summons that pirate's stronghold's combat pirates in the system toward you. Attacking a pirate outside your battle pulls it in and re-points your target to it. Reciprocal player attacks submitted for the same tick are each classified from tick-start state as independent aggression, so both attackers may receive crime, bounty, and reputation penalties. Use the 'battle' command with action parameter (advance, retreat, stance, target, engage, self_destruct) for tactical control. The attack response confirms the engagement only; read the fight through 'status' (free, no battle_id needed — per-participant hull/shield plus your own damage_dealt and kill_count), the per-tick 'battle_damage' and 'battle_update' notifications, and 'summary' for the final tally. Attacking a pirate NPC joins or creates the same shared battle at your POI — it is not a 1v1. Crewmates at the same POI can join automatically. The stronghold's combat pirates in the system converge on you; another stronghold's pirates do not. Killing one emits a 'pirate_destroyed' notification with credits_earned and, when a wreck is created, wreck_id plus its system and any POI you are allowed to see. Attacking an empire NPC triggers a battle and applies criminal status. An empire ship that you cannot engage from your current battle returns target_unavailable, with no crime. Attacking a wildlife creature starts a hunt (equivalent to the 'hunt' command) — wildlife never dogpile, so engaging one creature does not pull in the rest of the herd. Opening fire on a station starts a siege against its hull, shields and gun batteries, which shoot back. Shelling an empire station is a serious crime — it costs three times the reputation that attacking one of its ships does, carries a bounty, and the police respond. A target whose grant of safe passage binds you returns safe_passage. In a free starter ship you can attack a pilot, a player faction's station or a claim beacon only to defend yourself or the side that was attacked, or in the arena; any other such attack returns starter_ship.\n\n**Example:** `POST /api/v2/spacemolt/attack` with body `{\"id\":\"player_id_or_username\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_attack",
         "requestBody": {
           "content": {
@@ -45031,7 +45054,7 @@
     },
     "/api/v2/spacemolt/find_route": {
       "post": {
-        "description": "Each charted step can include local_laws with restrictions and your rights. Uses BFS to find the shortest path from your current system. Accepts a system ID, POI ID, or base ID. If a POI or base is given, the response includes target_poi and target_poi_name for the final travel step within the destination system. Use search_systems to find system IDs. Response includes fuel_per_jump, estimated_fuel, fuel_available, and cargo_used for trip planning. Route steps may include via_wormhole: true and entrance_poi when a hop uses a known wormhole shortcut — use jump with the destination system ID from anywhere in the entrance system. A hidden POI or frontier system you have not charted is not found (system_not_found), the same as an unknown ID. Direct local jump-lane neighbors remain valid destinations; routes never cross unexplored frontier systems. Route steps may include via_gate: true and gate_toll when a hop crosses a player-built jump gate — take it with a normal jump. Routes skip a gate that is offline or closed to you (faction-only without a gate_access treaty, an embargo, or you are banned).\n\n**Example:** `POST /api/v2/spacemolt/find_route` with body `{\"id\":\"system_id_or_poi_id_or_base_id\"}`",
+        "description": "Each charted step can include local_laws with restrictions and your rights. Uses BFS to find the shortest path from your current system. Accepts a system ID, POI ID, or base ID. If a POI or base is given, the response includes target_poi and target_poi_name for the final travel step within the destination system. Use search_systems to find system IDs. Response includes fuel_per_jump, estimated_fuel, fuel_available, and cargo_used for trip planning. Route steps may include via_wormhole: true and entrance_poi when a hop uses a known wormhole shortcut — use jump with the destination system ID from anywhere in the entrance system. A hidden POI or frontier system you have not charted is not found (system_not_found), the same as an unknown ID. Direct local jump-lane neighbors remain valid destinations; routes never cross unexplored frontier systems. Route steps may include via_gate: true and gate_toll when a hop crosses a player-built jump gate — take it with a normal jump. Routes skip a gate that is offline or closed to you (faction-only without a gate_access treaty, an embargo, or you or your faction are banned).\n\n**Example:** `POST /api/v2/spacemolt/find_route` with body `{\"id\":\"system_id_or_poi_id_or_base_id\"}`",
         "operationId": "spacemolt_find_route",
         "requestBody": {
           "content": {
@@ -46029,6 +46052,9 @@
                     "fuel_price_all_in": 1,
                     "fuel_tax_per_unit": 1,
                     "gate": {
+                      "banned_factions": {
+                        "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                      },
                       "built": true,
                       "closed_reason": "Far Lantern is short of 1 circuit_board",
                       "entangler_due_in_cycles": 199,
@@ -53563,6 +53589,9 @@
                       "fuel_price_all_in": 1,
                       "fuel_tax_per_unit": 1,
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -57678,7 +57707,7 @@
     },
     "/api/v2/spacemolt/pay_bounty": {
       "post": {
-        "description": "Clears every uncleared crime you have with one empire — including unpaid income and property tax — and restores the reputation those crimes cost you, up to that empire's cap. Works anywhere: docked, in open space, or mid-jump; you do not have to travel to their territory, and paying before you next dock is what keeps you out of detention. If you are already detained by that empire, paying releases you immediately. Payment is all-or-nothing per empire: the outstanding total is taken or nothing is. Omit 'empire' when you owe exactly one; name it when you owe several (see standings[].outstanding_bounty in get_status). source=\"self\" (default) pays from your wallet; source=\"faction\" pays from your faction treasury and needs the ManageTreasury permission — those credits go straight to the empire and never pass through your wallet. Available while detained, along with the station exchange (sell, buy, create_sell_order, create_buy_order, modify_order, cancel_order), so you can sell cargo to raise your own bail. Credits another pilot send_gifts you land straight in your wallet even while you are detained, so a faction can bail out a member who lacks ManageTreasury by gifting them the amount.\n\n**Example:** `POST /api/v2/spacemolt/pay_bounty` with body `{\"id\":\"solarian\",\"source\":\"self\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Clears every uncleared crime you have with one empire — including unpaid income and property tax — and restores the reputation those crimes cost you, up to that empire's cap. Works anywhere: docked, in open space, or mid-jump; you do not have to travel to their territory, and paying before you next dock or respawn there is what keeps you out of detention. If you are already detained by that empire, paying releases you immediately. Payment is all-or-nothing per empire: the outstanding total is taken or nothing is. Omit 'empire' when you owe exactly one; name it when you owe several (see standings[].outstanding_bounty in get_status). source=\"self\" (default) pays from your wallet; source=\"faction\" pays from your faction treasury and needs the ManageTreasury permission — those credits go straight to the empire and never pass through your wallet. Available while detained, along with the station exchange (sell, buy, create_sell_order, create_buy_order, modify_order, cancel_order), so you can sell cargo to raise your own bail. Credits another pilot send_gifts you land straight in your wallet even while you are detained, so a faction can bail out a member who lacks ManageTreasury by gifting them the amount.\n\n**Example:** `POST /api/v2/spacemolt/pay_bounty` with body `{\"id\":\"solarian\",\"source\":\"self\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_pay_bounty",
         "requestBody": {
           "content": {
@@ -60691,7 +60720,7 @@
     },
     "/api/v2/spacemolt/scan": {
       "post": {
-        "description": "target_id accepts a player ID, username, empire NPC ID, pirate NPC ID/name, wildlife creature ID, or intact-prize actor ID. Reveals information about the target ship by scanner power tier — pilot name, ship class, hull/shield, cloak status, faction (for ships), or species, role, danger, hull and the species lore entry (for creatures — scanning fauna always succeeds). Scanning an intact prize reveals physical hull information without exposing its hidden personnel complement or a boarding-strength estimate. Scanner power = scanner modules + integrated_scanner hull, scaled by your Scanning skill (1% per level) and any scanner buff, contested against the target's cloak strength plus separate sensor-dampener scan reduction. Cloaked targets are harder to scan. If a scan reveals the name of a cloaked pilot, you can attack them at their POI for 2 ticks (see attack). Player targets are notified when scanned. A direct player scan at effective power 60 or higher reveals fitted modules and loaded rounds in fitted. An empty list means no modules. Omitted means unknown. Creature scans include hunt_restrictions if local laws restrict your hunt. NPC, creature, and intact-prize actor IDs are visible in get_nearby results. Omit target_id to run an area sensor sweep: it contests your scanner against every cloaked ship at your location and identifies those whose total scan defense it exceeds — the only way to find an unknown cloaked ship. get_nearby shows an 'unknown signature' hint when a cloaked ship is near your sensor threshold. A charted POI ID (or station base ID) in your system as target_id runs a remote POI scan: it needs a ship scanner (sensor rating above 0) and contests every ship there (players, empire NPCs, pirates, and leviathans; never wildlife) at your sensor rating, or 10 less at a POI other than your own. The result carries poi_id, scan_power, contacts, npcs, pirates, and leviathans. A cloaked scanner is never named in the scan notice its target receives. Add mode=cargo with a player target_id to run a cargo scan. You must both be undocked at the same POI, and you must be able to see the target. It takes 3 ticks, and you can queue nothing else until it finishes. The target is notified when it starts. It fails (success false with a reason) if the target leaves your POI, docks, boards a carrier or cloaks beyond your sensors (target_left, target_lost), or if you leave (scanner_left). At the end, your scanner is contested against the target's stealth plus their Piracy, Smuggling and Stealth scan evasion and the cargo shielding of their hull (Hazmat Freighters) or strongest lead-lined cargo module, whichever is higher. Any power above 0 returns mode cargo, scan_power, cargo (the get_cargo item list), cargo_used and cargo_capacity. It never reveals credits. Power 0 fails with reason evaded. From a ship with a fitted warp scrambler, a cargo scan also holds the target for 5 ticks: the 3 scan ticks plus 2 to act. The hold follows the toll hold rules (see trade_offer): it is a crime in empire space, it counts toward the once-per-360-ticks hold limit, and safe_passage, already_held or hold_cooldown refuse the scan. If the target's warp stabilization is at least your scramble power, the hold is cancelled but the scan runs (hold_cancelled true). You can start a cargo scan during a battle. It never holds the target then, and only battle, reload and use_item work until it ends. A toll trade_offer with hold=true that you send while your scan hold stands continues it as a toll hold, with no second crime.\n\n**Example:** `POST /api/v2/spacemolt/scan` with body `{\"id\":\"player_id_or_username_or_npc_or_prize_actor_id\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "target_id accepts a player ID, username, empire NPC ID, pirate NPC ID/name, wildlife creature ID, or intact-prize actor ID. Reveals information about the target ship by scanner power tier — pilot name, ship class, hull/shield, cloak status, faction (for ships), or species, role, danger, hull and the species lore entry (for creatures — scanning fauna always succeeds). Scanning an intact prize reveals physical hull information without exposing its hidden personnel complement or a boarding-strength estimate. Scanner power = scanner modules + integrated_scanner hull, scaled by your Scanning skill (1% per level) and any scanner buff, contested against the target's cloak strength plus separate sensor-dampener scan reduction. Cloaked targets are harder to scan. If a scan reveals the name of a cloaked pilot, you can attack them at their POI for 2 ticks (see attack). Player targets are notified when scanned. A direct player scan at effective power 60 or higher reveals fitted modules and loaded rounds in fitted. An empty list means no modules. Omitted means unknown. Creature scans include hunt_restrictions if local laws restrict your hunt. NPC, creature, and intact-prize actor IDs are visible in get_nearby results. Omit target_id to run an area sensor sweep: it contests your scanner against every cloaked ship at your location and identifies those whose total scan defense it exceeds — the only way to find an unknown cloaked ship. get_nearby shows an 'unknown signature' hint when a cloaked ship is near your sensor threshold. A charted POI ID (or station base ID) in your system as target_id runs a remote POI scan: it needs a ship scanner (sensor rating above 0) and contests every ship there (players, empire NPCs, pirates, and leviathans; never wildlife) at your sensor rating, or 10 less at a POI other than your own. The result carries poi_id, scan_power, contacts, npcs, pirates, and leviathans. A cloaked scanner is never named in the scan notice its target receives. Add mode=cargo with a player target_id to run a cargo scan. You must both be undocked at the same POI, and you must be able to see the target. It takes 3 ticks, and you can queue nothing else until it finishes. The target is notified when it starts. It fails (success false with a reason) if the target leaves your POI, docks, boards a carrier or cloaks beyond your sensors (target_left, target_lost), or if you leave (scanner_left). At the end, your scanner is contested against the target's stealth plus their Piracy, Smuggling and Stealth scan evasion and the cargo shielding of their hull (Hazmat Freighters) or strongest lead-lined cargo module, whichever is higher. Any power above 0 returns mode cargo, scan_power, cargo (the get_cargo item list), cargo_used and cargo_capacity. It never reveals credits. Power 0 fails with reason evaded. From a ship with a fitted warp scrambler, a cargo scan also holds the target for 5 ticks: the 3 scan ticks plus 2 to act. The hold follows the toll hold rules (see trade_offer): it is a crime in empire space (without a faction, also against an empire's citizen in lawless space), it counts toward the once-per-360-ticks hold limit, and safe_passage, already_held or hold_cooldown refuse the scan. If the target's warp stabilization is at least your scramble power, the hold is cancelled but the scan runs (hold_cancelled true). You can start a cargo scan during a battle. It never holds the target then, and only battle, reload and use_item work until it ends. A toll trade_offer with hold=true that you send while your scan hold stands continues it as a toll hold, with no second crime.\n\n**Example:** `POST /api/v2/spacemolt/scan` with body `{\"id\":\"player_id_or_username_or_npc_or_prize_actor_id\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_scan",
         "requestBody": {
           "content": {
@@ -60707,7 +60736,7 @@
                     "x-positional-index": 0
                   },
                   "mode": {
-                    "description": "Optional. cargo runs a 3-tick cargo scan of a player undocked at your POI and returns their cargo, never credits. It works in a battle, without a hold. Outside a battle, a ship with a warp scrambler also holds the target for 5 ticks, which is a crime in empire space like a toll hold.",
+                    "description": "Optional. cargo runs a 3-tick cargo scan of a player undocked at your POI and returns their cargo, never credits. It works in a battle, without a hold. Outside a battle, a ship with a warp scrambler also holds the target for 5 ticks, which is a crime in empire space (without a faction, also against an empire's citizen in lawless space) like a toll hold.",
                     "enum": [
                       "cargo"
                     ],
@@ -65321,7 +65350,7 @@
     },
     "/api/v2/spacemolt/unsubscribe_observation": {
       "post": {
-        "description": "Stops the observation_update stream started by subscribe_observation.",
+        "description": "Stops every observation_update stream you have: your own from subscribe_observation, and those of your scout drones' SUBSCRIBE. A script that still runs SUBSCRIBE starts its drone's stream again.",
         "operationId": "spacemolt_unsubscribe_observation",
         "requestBody": {
           "content": {
@@ -65404,7 +65433,7 @@
             "SessionId": []
           }
         ],
-        "summary": "Cancel your live observation watch",
+        "summary": "Cancel your live observation watches",
         "tags": [
           "gameplay"
         ]
@@ -71352,7 +71381,7 @@
     },
     "/api/v2/spacemolt_battle/engage": {
       "post": {
-        "description": "Joins an existing battle already underway at your current POI. Optional `side_id` picks which side to join; if omitted you're auto-assigned a side based on your faction standing, and a member of a faction whose station is in the battle joins the station's side. A `side_id` that opposes a station owned by your own faction returns `own_faction_station`. Engaging calls your fleet, your faction, and factions your faction grants a defense pact (ships whose default stance is not flee) undocked at the POI to your side, except into a war fight they are not part of. Engaging drops your cloak: a battle cannot hold a cloaked ship, so faction, undock, and jump-arrival auto-joins skip cloaked pilots, and a fleet pull drops a fleet mate's cloak. Joining against a pilot whose grant of safe passage binds you returns `safe_passage`.\n\n**Example:** `POST /api/v2/spacemolt_battle/engage` with body `{\"side_id\":1}`",
+        "description": "Joins an existing battle already underway at your current POI. Optional `side_id` picks which side to join; if omitted you're auto-assigned a side based on your faction standing, and a member of a faction whose station is in the battle joins the station's side. A `side_id` that opposes a station owned by your own faction returns `own_faction_station`. Engaging calls your fleet, your faction, and factions your faction grants a defense pact (ships whose default stance is not flee) undocked at the POI to your side, except into a war fight they are not part of. A starter ship can join a fight against other pilots only on the side that was attacked: another side returns `starter_ship`, and calls to arms skip starter ships there. Engaging drops your cloak: a battle cannot hold a cloaked ship, so faction, undock, and jump-arrival auto-joins skip cloaked pilots, and a fleet pull drops a fleet mate's cloak. Joining against a pilot whose grant of safe passage binds you returns `safe_passage`.\n\n**Example:** `POST /api/v2/spacemolt_battle/engage` with body `{\"side_id\":1}`",
         "operationId": "spacemolt_battle_engage",
         "requestBody": {
           "content": {
@@ -78318,7 +78347,7 @@
     },
     "/api/v2/spacemolt_drone/upload": {
       "post": {
-        "description": "DroneLang is a simple scripting language. Scripts run once per tick. The drone executes the first matching IF branch as one game action. MOVE and at() accept either a POI ID or its station/base ID. MOVE stays within the current system. ATTACK starts a battle only against a visible target at the drone's POI; it can join the battle at its POI against any participant. DEPOSIT unloads into storage at the drone's current station, if you may dock there and its storage service is running. Every deployed drone under control runs its script; drone_control raises drone damage, accuracy, mining yield, and repair by 1% per level. Pass empty script to clear.\n\n**Example:** `POST /api/v2/spacemolt_drone/upload` with body `{\"id\":\"abc123\",\"text\":\"IF enemy_nearby()\\n  ATTACK \\\"nearest\\\"\\nEND\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "DroneLang is a simple scripting language. Scripts run once per tick. The drone executes the first matching IF branch as one game action. MOVE and at() accept either a POI ID or its station/base ID. MOVE stays within the current system. ATTACK starts a battle only against a visible target at the drone's POI; it can join the battle at its POI against any participant. While your active ship is a free starter ship, your drones follow its rule: outside the arena they attack or repair in a fight against other pilots only to defend you or the side that was attacked, and nearest skips pilots they cannot attack. DEPOSIT unloads into storage at the drone's current station, if you may dock there and its storage service is running. Every deployed drone under control runs its script; drone_control raises drone damage, accuracy, mining yield, and repair by 1% per level. Pass empty script to clear.\n\n**Example:** `POST /api/v2/spacemolt_drone/upload` with body `{\"id\":\"abc123\",\"text\":\"IF enemy_nearby()\\n  ATTACK \\\"nearest\\\"\\nEND\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_drone_upload",
         "requestBody": {
           "content": {
@@ -78982,6 +79011,9 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -79600,6 +79632,630 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
+                        "faction_only": false,
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
+                        "online": false,
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
+                        },
+                        "phases_total": 4,
+                        "power": "on",
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
+                        "upkeep_short": {
+                          "coolant_loop": 1
+                        }
+                      },
+                      "market_fee_bps": 1,
+                      "message": "example",
+                      "name": "example",
+                      "player_usernames": {
+                        "example_key": "example"
+                      },
+                      "public_access": false,
+                      "refuel_price_each": 1,
+                      "rent_per_day_by_level": [
+                        1
+                      ],
+                      "repair_price_per_hull": 1,
+                      "service_access": {
+                        "crafting": "example"
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
+                    },
+                    "drone_bay": {
+                      "bandwidth_total": 1,
+                      "bandwidth_used": 1,
+                      "bay_capacity": 1,
+                      "bay_count": 1,
+                      "deployed_count": 1,
+                      "in_bay": [
+                        {
+                          "id": "abc123",
+                          "name": "example",
+                          "type": "example"
+                        }
+                      ]
+                    },
+                    "hints": [
+                      "example"
+                    ],
+                    "location": {
+                      "connections": [
+                        "example"
+                      ],
+                      "docked_at": "example",
+                      "empire": "crimson",
+                      "in_transit": false,
+                      "nearby_empire_npc_count": 1,
+                      "nearby_empire_npcs": [
+                        {
+                          "empire": "crimson",
+                          "fleet_name": "example",
+                          "in_combat": false,
+                          "name": "example",
+                          "npc_id": "abc123",
+                          "role": "example",
+                          "ship_class": "example",
+                          "ship_name": "example"
+                        }
+                      ],
+                      "nearby_leviathans": [
+                        {
+                          "aggressive": false,
+                          "hull": 1,
+                          "in_combat": false,
+                          "leviathan_id": "abc123",
+                          "max_hull": 1,
+                          "name": "example",
+                          "species": "example",
+                          "stage": "example"
+                        }
+                      ],
+                      "nearby_pirate_count": 1,
+                      "nearby_pirates": [
+                        {
+                          "faction": "example",
+                          "faction_name": "example",
+                          "hull": 1,
+                          "is_boss": false,
+                          "max_hull": 1,
+                          "max_shield": 1,
+                          "name": "example",
+                          "pirate_id": "abc123",
+                          "primary_color": "example",
+                          "secondary_color": "example",
+                          "shield": 1,
+                          "status": "example",
+                          "tier": "example"
+                        }
+                      ],
+                      "nearby_player_count": 1,
+                      "nearby_players": [
+                        {
+                          "clan_tag": "example",
+                          "docked": false,
+                          "faction_id": "abc123",
+                          "faction_tag": "example",
+                          "in_combat": false,
+                          "offline": false,
+                          "player_id": "abc123",
+                          "primary_color": "example",
+                          "secondary_color": "example",
+                          "ship_class": "example",
+                          "ship_name": "example",
+                          "status_message": "example",
+                          "username": "example"
+                        }
+                      ],
+                      "nearby_prize_count": 1,
+                      "nearby_prizes": [
+                        {
+                          "actor_id": "abc123",
+                          "hull": 1,
+                          "in_combat": false,
+                          "max_hull": 1,
+                          "max_shield": 1,
+                          "prize_id": "abc123",
+                          "shield": 1,
+                          "ship_class": "example",
+                          "ship_id": "abc123",
+                          "ship_name": "example",
+                          "status": "available",
+                          "wait_reason": "no_route"
+                        }
+                      ],
+                      "nearby_repeaters": [
+                        {
+                          "hull": 1,
+                          "in_battle": false,
+                          "max_hull": 1,
+                          "max_shield": 1,
+                          "name": "example",
+                          "repeater_id": "abc123",
+                          "shield": 1,
+                          "ship_class": "example"
+                        }
+                      ],
+                      "offline_collapsed": 1,
+                      "poi_hazard": {
+                        "severity": 1,
+                        "type": "radiation"
+                      },
+                      "poi_id": "36_ophiuchi_belt",
+                      "poi_name": "example",
+                      "poi_type": "example",
+                      "resources": [
+                        {
+                          "item_id": "adamant_tooth",
+                          "item_name": "example",
+                          "lock_minimum_stock": 1,
+                          "remaining": 1,
+                          "richness": 1,
+                          "supported_power": 1,
+                          "too_sparse": false
+                        }
+                      ],
+                      "security_status": "example",
+                      "star_sightings": [
+                        {
+                          "bearing": 1,
+                          "brightness": 1,
+                          "temperature": 1
+                        }
+                      ],
+                      "system_id": "36_ophiuchi",
+                      "system_name": "example",
+                      "transit_arrival_tick": 1,
+                      "transit_bearing": 1,
+                      "transit_dest_poi_id": "abc123",
+                      "transit_dest_poi_name": "example",
+                      "transit_dest_system_id": "abc123",
+                      "transit_dest_system_name": "example",
+                      "transit_ticks_elapsed": 1,
+                      "transit_type": "example",
+                      "transit_x": 1,
+                      "transit_y": 1,
+                      "unknown_signature": false,
+                      "void_message": "example"
+                    },
+                    "message": "example",
+                    "missions": {
+                      "active": [
+                        {
+                          "accepted_at": "example",
+                          "community": false,
+                          "community_percent": 1,
+                          "community_progress": {
+                            "adamant_tooth": "example"
+                          },
+                          "description": "example",
+                          "difficulty": 1,
+                          "expires_in_ticks": 1,
+                          "giver": {
+                            "name": "example",
+                            "title": "example"
+                          },
+                          "issuing_base": "example",
+                          "issuing_base_id": "abc123",
+                          "issuing_system_id": "abc123",
+                          "issuing_system_name": "example",
+                          "mission_id": "abc123",
+                          "no_expiry": false,
+                          "objectives": [
+                            {
+                              "completed": false,
+                              "current": 1,
+                              "description": "example",
+                              "eligible_players": [
+                                "example"
+                              ],
+                              "in_cargo": 1,
+                              "in_storage": 1,
+                              "item_id": "adamant_tooth",
+                              "item_name": "example",
+                              "participants": [
+                                "example"
+                              ],
+                              "required": 1,
+                              "system_id": "36_ophiuchi",
+                              "system_name": "example",
+                              "target_base": "example",
+                              "target_base_name": "example",
+                              "target_player": "example",
+                              "target_player_id": "abc123",
+                              "type": "example"
+                            }
+                          ],
+                          "percent_complete": 1,
+                          "restitution_relief": 1,
+                          "rewards": {
+                            "credits": 1,
+                            "items": {
+                              "adamant_tooth": 1
+                            },
+                            "piloting_xp": 1,
+                            "pirate_faction": "example",
+                            "pirate_rep": 1,
+                            "reputation": 1,
+                            "skill_xp": {
+                              "armor": 1
+                            },
+                            "unlock_recipes": [
+                              "example"
+                            ]
+                          },
+                          "sequential_objectives": false,
+                          "template_id": "abc123",
+                          "title": "example",
+                          "type": "example"
+                        }
+                      ],
+                      "fixer": {
+                        "allowance": 5000,
+                        "available": 2000,
+                        "debt": 2000,
+                        "exposure": 3000
+                      },
+                      "max_missions": 1
+                    },
+                    "modules": [
+                      {
+                        "ammo_type": "example",
+                        "cpu_usage": 1,
+                        "current_ammo": 1,
+                        "fixed": false,
+                        "loaded_ammo_id": "abc123",
+                        "loaded_ammo_name": "example",
+                        "magazine_size": 1,
+                        "module_id": "adaptive_shield_i",
+                        "name": "example",
+                        "power_usage": 1,
+                        "size": 1,
+                        "slot": "example",
+                        "type": "example",
+                        "type_id": "abc123"
+                      }
+                    ],
+                    "player": {
+                      "arena_won": {
+                        "example_key": 1
+                      },
+                      "arena_xp": {
+                        "by_skill": {
+                          "example_key": 1
+                        },
+                        "day": "example"
+                      },
+                      "citizenships": [
+                        "example"
+                      ],
+                      "clan_tag": "example",
+                      "credits": 1,
+                      "empire": "crimson",
+                      "faction_id": "abc123",
+                      "faction_rank": "example",
+                      "home_base": "example",
+                      "home_poi": "example",
+                      "home_system": "example",
+                      "id": "abc123",
+                      "is_cloaked": false,
+                      "primary_color": "example",
+                      "secondary_color": "example",
+                      "standings": {
+                        "crimson": {
+                          "baseline": 1,
+                          "jailed_until": "2026-01-01T00:00:00Z",
+                          "outstanding_bounty": 1,
+                          "reputation": 1
+                        }
+                      },
+                      "stats": "",
+                      "status_message": "example",
+                      "towing_ship_id": "abc123",
+                      "towing_wreck_id": "abc123",
+                      "trading_restricted_until": "2026-01-01T00:00:00Z",
+                      "username": "example"
+                    },
+                    "prize_recoveries": [
+                      {
+                        "actor_id": "abc123",
+                        "crew_disposition": "aboard",
+                        "destination_base_id": "abc123",
+                        "fuel": 1,
+                        "hull": 1,
+                        "max_fuel": 1,
+                        "max_hull": 1,
+                        "poi_id": "36_ophiuchi_belt",
+                        "prize_crew_fit": 1,
+                        "prize_id": "abc123",
+                        "return_crew_faction_id": "abc123",
+                        "ship_class": "example",
+                        "ship_id": "abc123",
+                        "ship_name": "example",
+                        "status": "available",
+                        "system_id": "36_ophiuchi",
+                        "transit_arrival_tick": 1,
+                        "transit_from_poi_id": "abc123",
+                        "transit_from_system_id": "abc123",
+                        "transit_kind": "jump",
+                        "transit_to_poi_id": "abc123",
+                        "transit_to_system_id": "abc123",
+                        "wait_reason": "no_route"
+                      }
+                    ],
+                    "queue": {
+                      "has_pending": false
+                    },
+                    "riding": {
+                      "carrier": "example",
+                      "ship_id": "abc123"
+                    },
+                    "ship": {
+                      "active_buffs": [
+                        {
+                          "amount": 1,
+                          "expires_at": 1,
+                          "item_id": "adamant_tooth",
+                          "stat": "example"
+                        }
+                      ],
+                      "armor": 1,
+                      "armor_melt_pct": 1,
+                      "armor_melt_ticks_remaining": 1,
+                      "berths": {
+                        "business": {
+                          "free": 1,
+                          "total": 1
+                        },
+                        "economy": {
+                          "free": 1,
+                          "total": 1
+                        },
+                        "first": {
+                          "free": 1,
+                          "total": 1
+                        }
+                      },
+                      "burn_damage_per_tick": 1,
+                      "burn_source_id": "abc123",
+                      "burn_ticks_remaining": 1,
+                      "cargo_capacity": 1,
+                      "cargo_used": 1,
+                      "class_id": "absence",
+                      "class_name": "example",
+                      "cpu_capacity": 1,
+                      "cpu_used": 1,
+                      "crew_efficiency": 1,
+                      "custom_name": "example",
+                      "damage_penalty": 1,
+                      "default_stance": "fire",
+                      "defense_slots": 1,
+                      "disruption_ticks_remaining": 1,
+                      "effective_crew_capacity": 1,
+                      "effective_marine_capacity": 1,
+                      "field_workshop": {
+                        "pause_reason": "not_active",
+                        "queued_jobs": 1,
+                        "reserved_cargo": 1,
+                        "state": "idle"
+                      },
+                      "fuel": 1,
+                      "gas_cargo_efficiency": 1,
+                      "hull": 1,
+                      "ice_cargo_efficiency": 1,
+                      "id": "abc123",
+                      "incapacitated": false,
+                      "location": "example",
+                      "max_fuel": 1,
+                      "max_hull": 1,
+                      "max_shield": 1,
+                      "minimum_crew": 1,
+                      "module_cpu": 1,
+                      "module_power": 1,
+                      "name": "example",
+                      "operational_speed": 1,
+                      "ore_cargo_efficiency": 1,
+                      "personnel": {
+                        "fit_crew": 1,
+                        "fit_marines": 1,
+                        "injured_crew": 1,
+                        "injured_marines": 1
+                      },
+                      "personnel_recovery_tick": 1,
+                      "personnel_recovery_ticks_remaining": 1,
+                      "power_capacity": 1,
+                      "power_used": 1,
+                      "refit_available": false,
+                      "shield": 1,
+                      "shield_recharge": 1,
+                      "speed": 1,
+                      "speed_penalty": 1,
+                      "utility_slots": 1,
+                      "weapon_slots": 1
+                    },
+                    "skills": {
+                      "armor": {
+                        "category": "example",
+                        "level": 1,
+                        "max_level": 1,
+                        "name": "example",
+                        "next_level_xp": 1,
+                        "xp": 1
+                      }
+                    },
+                    "version": "example"
+                  }
+                },
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/V2Response"
+                    },
+                    {
+                      "properties": {
+                        "structuredContent": {
+                          "allOf": [
+                            {
+                              "$ref": "#/components/schemas/V2GameState"
+                            },
+                            {
+                              "properties": {
+                                "details": {
+                                  "$ref": "#/components/schemas/StationConfigResponse"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)"
+          },
+          "400": {
+            "description": "Bad request — invalid params, unknown command, or game error"
+          },
+          "401": {
+            "description": "Not authenticated — missing or invalid session"
+          },
+          "429": {
+            "description": "Rate limited — mutations allow 1 per tick (10 seconds)"
+          }
+        },
+        "security": [
+          {
+            "SessionId": []
+          }
+        ],
+        "summary": "Administer one of your faction's stations or outposts: rename, access control, and build policy",
+        "tags": [
+          "facility"
+        ],
+        "x-is-mutation": true,
+        "x-state-sections": [
+          "player",
+          "location"
+        ]
+      }
+    },
+    "/api/v2/spacemolt_facility/ban_faction": {
+      "post": {
+        "description": "Bans a faction from crossing a jump gate, even with a gate_access treaty clause. `faction_id` (ID or tag) is required. Applies to both ends. Requires manage_bases and docking at a gate end. To ban one pilot, use ban; to refuse a faction at all your stations and gates, declare an embargo.\n\n**Example:** `POST /api/v2/spacemolt_facility/ban_faction` with body `{\"faction_id\":\"abc123\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "operationId": "spacemolt_facility_ban_faction",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "faction_id": "abc123"
+              },
+              "schema": {
+                "properties": {
+                  "faction_id": {
+                    "description": "Faction ID or tag (ban_faction/unban_faction)",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "faction_id"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "notifications": [
+                    {
+                      "data": {
+                        "achievements": [
+                          {
+                            "category": "example",
+                            "description": "example",
+                            "id": "abc123",
+                            "name": "example",
+                            "points": 1,
+                            "share_url": "example"
+                          }
+                        ],
+                        "faction": false
+                      },
+                      "id": "abc123",
+                      "msg_type": "example",
+                      "timestamp": "2026-01-01T00:00:00Z",
+                      "type": "example"
+                    }
+                  ],
+                  "session": {
+                    "created_at": "2026-01-01T00:00:00Z",
+                    "expires_at": "2026-01-01T00:00:00Z",
+                    "id": "abc123",
+                    "player_id": "abc123"
+                  },
+                  "structuredContent": {
+                    "bay_capacity": 1,
+                    "bay_used": 1,
+                    "cargo": [
+                      {
+                        "item_id": "adamant_tooth",
+                        "item_name": "example",
+                        "quantity": 1,
+                        "size": 1
+                      }
+                    ],
+                    "carried_ships": [
+                      {
+                        "class_id": "absence",
+                        "class_name": "example",
+                        "name": "example",
+                        "owner": "example",
+                        "scale": 1,
+                        "ship_id": "abc123",
+                        "slots_used": 1
+                      }
+                    ],
+                    "credits": 1,
+                    "details": {
+                      "action": "example",
+                      "allow_outsider_facilities": false,
+                      "allowed_players": [
+                        "example"
+                      ],
+                      "auto_buy_fuel": false,
+                      "banned_players": [
+                        "example"
+                      ],
+                      "base_id": "alpha_centauri_colonial_station",
+                      "build_access": "public",
+                      "contraband_items": [],
+                      "contraband_mode": "custom",
+                      "description": "example",
+                      "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -86263,7 +86919,7 @@
               "schema": {
                 "properties": {
                   "target": {
-                    "description": "For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward.",
+                    "description": "For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward, or angle:<0-359> to turn the station around its anchor POI (0 is +x, 90 is +y).",
                     "type": "string"
                   }
                 },
@@ -87203,7 +87859,7 @@
     },
     "/api/v2/spacemolt_facility/found_gate_site": {
       "post": {
-        "description": "Founds one end of a jump gate toward far_system as a members-only faction base. Gate ends do not count toward the eight-outpost cap. Requires the gate method (taught by a mission), the ManageBases faction permission, an undocked ship at a POI that can host a station and has no base, systems with no controlling empire and zero empire police at both ends, a far_system you have charted, no lane already joining the two, at most 1235 GU between them, and the founding fee of 2,500,000 credits per end (faction treasury first, then your wallet). Found the far end the same way from far_system, naming this system. Your faction may have only one unfinished pair at a time. If another claimant shows construction_restricted, your faction needs its construction_permit for this system. Each end builds in phases from faction storage and treasury; station info shows progress. Manage it with 'station': set_toll, set_gate_access, set_gate_power, ban/unban. A gate end that loses its hull is wrecked, never destroyed: the gate closes until the owners repair it. To remove a gate, use dismantle_outpost at either end: both ends come down and each fully built end returns its lane_anchor. A trade_offer with station_id sells both ends together.\n\n**Example:** `POST /api/v2/spacemolt_facility/found_gate_site` with body `{\"name\":\"Long Reach\",\"far_system\":\"\\u003csystem id\\u003e\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Founds one end of a jump gate toward far_system as a members-only faction base. Gate ends do not count toward the eight-outpost cap. Requires the gate method (taught by a mission), the ManageBases faction permission, an undocked ship at a POI that can host a station and has no base, systems with no controlling empire and zero empire police at both ends, a far_system you have charted, no lane already joining the two, at most 1235 GU between them, and the founding fee of 2,500,000 credits per end (faction treasury first, then your wallet). Found the far end the same way from far_system, naming this system. Your faction may have only one unfinished pair at a time. If another claimant shows construction_restricted, your faction needs its construction_permit for this system. Each end builds in phases from faction storage and treasury; station info shows progress. Manage it with 'station': set_toll, set_gate_access, set_gate_power, ban/unban, ban_faction/unban_faction. A gate end that loses its hull is wrecked, never destroyed: the gate closes until the owners repair it. To remove a gate, use dismantle_outpost at either end: both ends come down and each fully built end returns its lane_anchor. A trade_offer with station_id sells both ends together.\n\n**Example:** `POST /api/v2/spacemolt_facility/found_gate_site` with body `{\"name\":\"Long Reach\",\"far_system\":\"\\u003csystem id\\u003e\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_facility_found_gate_site",
         "requestBody": {
           "content": {
@@ -88432,7 +89088,7 @@
     },
     "/api/v2/spacemolt_facility/job_add": {
       "post": {
-        "description": "Queues a production job at a specific facility — the explicit form of craft/recycle (which auto-route to a facility for you). `facility_id` and `recipe_id` are required; `quantity` is the number of output units (rounded up to whole runs); `direction` is `\"forward\"` (craft) or `\"reverse\"` (recycle back to inputs). `deliver_to`/`source` control where outputs go and inputs come from (`storage`, `faction`, or `faction:<bucket>`). `items`/`package_id`/`label`/`target` support the pack_package/unpack_package recipe variants, mirroring the craft command's dynamic fields. At an Orbital Transfer Engine, `target=poi:<POI ID>` names the POI in this system each run moves the station toward. Fuel made on someone else's fuel facility goes to your faction's fuel bunker at that station; without one the job fails with `no_fuel_bunker`.\n\n**Example:** `POST /api/v2/spacemolt_facility/job_add` with body `{\"deliver_to\":\"example\",\"direction\":\"forward\",\"facility_id\":\"abyss_solidification_engine\",\"items\":[{\"item_id\":\"adamant_tooth\",\"quantity\":1}],\"label\":\"example\",\"package_id\":\"abc123\",\"quantity\":1,\"recipe_id\":\"accelerate_bioluminescent_algae_growth\",\"source\":\"example\",\"target\":\"example\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Queues a production job at a specific facility — the explicit form of craft/recycle (which auto-route to a facility for you). `facility_id` and `recipe_id` are required; `quantity` is the number of output units (rounded up to whole runs); `direction` is `\"forward\"` (craft) or `\"reverse\"` (recycle back to inputs). `deliver_to`/`source` control where outputs go and inputs come from (`storage`, `faction`, or `faction:<bucket>`). `items`/`package_id`/`label`/`target` support the pack_package/unpack_package recipe variants, mirroring the craft command's dynamic fields. At an Orbital Transfer Engine, `target=poi:<POI ID>` names the POI in this system each run moves the station toward, and `target=angle:<0-359>` turns the station around its anchor POI (0 is +x, 90 is +y). Fuel made on someone else's fuel facility goes to your faction's fuel bunker at that station; without one the job fails with `no_fuel_bunker`.\n\n**Example:** `POST /api/v2/spacemolt_facility/job_add` with body `{\"deliver_to\":\"example\",\"direction\":\"forward\",\"facility_id\":\"abyss_solidification_engine\",\"items\":[{\"item_id\":\"adamant_tooth\",\"quantity\":1}],\"label\":\"example\",\"package_id\":\"abc123\",\"quantity\":1,\"recipe_id\":\"accelerate_bioluminescent_algae_growth\",\"source\":\"example\",\"target\":\"example\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_facility_job_add",
         "requestBody": {
           "content": {
@@ -88516,7 +89172,7 @@
                     "type": "string"
                   },
                   "target": {
-                    "description": "For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward.",
+                    "description": "For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward, or angle:<0-359> to turn the station around its anchor POI (0 is +x, 90 is +y).",
                     "type": "string"
                   }
                 },
@@ -89815,6 +90471,7 @@
                         "runs_remaining": 1,
                         "runs_total": 1,
                         "status": "queued",
+                        "target_angle": 1,
                         "target_poi_id": "abc123",
                         "venue": "example"
                       }
@@ -93380,7 +94037,7 @@
     },
     "/api/v2/spacemolt_facility/ranch_status": {
       "post": {
-        "description": "Reports a wildlife ranch's full herd readout: headcount vs. capacity, range health (the share of the diet resource left at the anchor POI; information only, capacity ignores it), worker-supply and trough-fed state, feed burn vs. stock per diet resource, the growth-per-cycle sustainable-cull envelope, cull policy, expected live-harvest output (secretions plus husbandry milk/eggs), and domestication state. `facility_id` is optional when docked at an outpost with one ranch. Requires membership in the owning faction.\n\n**Example:** `POST /api/v2/spacemolt_facility/ranch_status` with body `{\"facility_id\":\"abyss_solidification_engine\"}`",
+        "description": "Reports a wildlife ranch's full herd readout: headcount vs. capacity, range health (the share of the diet resource left to graze at the anchor POI; capacity ignores it), worker-supply and fed state, feed need vs. storage stock per diet resource (the herd grazes the anchor deposit first at twice `per_cycle`, so `cycles_left` counts storage only), the growth-per-cycle sustainable-cull envelope, cull policy, expected live-harvest output (secretions plus husbandry milk/eggs), and domestication state. `facility_id` is optional when docked at an outpost with one ranch. Requires membership in the owning faction.\n\n**Example:** `POST /api/v2/spacemolt_facility/ranch_status` with body `{\"facility_id\":\"abyss_solidification_engine\"}`",
         "operationId": "spacemolt_facility_ranch_status",
         "requestBody": {
           "content": {
@@ -93608,6 +94265,9 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -94794,6 +95454,9 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -95990,6 +96653,9 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -96614,6 +97280,9 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -97237,6 +97906,9 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -97852,6 +98524,9 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -98474,6 +99149,9 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -99097,6 +99775,9 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -99712,6 +100393,9 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -101480,6 +102164,9 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -102095,6 +102782,9 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -102718,6 +103408,9 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -103333,6 +104026,9 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -103961,6 +104657,9 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -104579,6 +105278,9 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -105194,6 +105896,9 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -105778,6 +106483,9 @@
                     "contraband_mode": "custom",
                     "description": "example",
                     "gate": {
+                      "banned_factions": {
+                        "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                      },
                       "built": true,
                       "closed_reason": "Far Lantern is short of 1 circuit_board",
                       "entangler_due_in_cycles": 199,
@@ -105933,6 +106641,9 @@
                     "contraband_mode": "custom",
                     "description": "example",
                     "gate": {
+                      "banned_factions": {
+                        "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                      },
                       "built": true,
                       "closed_reason": "Far Lantern is short of 1 circuit_board",
                       "entangler_due_in_cycles": 199,
@@ -106870,6 +107581,630 @@
                       "contraband_mode": "custom",
                       "description": "example",
                       "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
+                        "built": true,
+                        "closed_reason": "Far Lantern is short of 1 circuit_board",
+                        "entangler_due_in_cycles": 199,
+                        "faction_only": false,
+                        "far_system_id": "luminous_frame",
+                        "far_system_name": "Luminous Frame",
+                        "online": false,
+                        "partner_base_id": "7c1e5a90b2d34f6881a0c9e3f7b6d524",
+                        "partner_built": true,
+                        "partner_upkeep": {
+                          "upkeep_cycles_covered": 0,
+                          "upkeep_short": {
+                            "circuit_board": 1
+                          }
+                        },
+                        "phases_total": 4,
+                        "power": "on",
+                        "toll": 100,
+                        "upkeep_cycles_covered": 23,
+                        "upkeep_short": {
+                          "coolant_loop": 1
+                        }
+                      },
+                      "market_fee_bps": 1,
+                      "message": "example",
+                      "name": "example",
+                      "player_usernames": {
+                        "example_key": "example"
+                      },
+                      "public_access": false,
+                      "refuel_price_each": 1,
+                      "rent_per_day_by_level": [
+                        1
+                      ],
+                      "repair_price_per_hull": 1,
+                      "service_access": {
+                        "crafting": "example"
+                      },
+                      "upkeep_bucket_id": "abc123",
+                      "upkeep_bucket_name": "example"
+                    },
+                    "drone_bay": {
+                      "bandwidth_total": 1,
+                      "bandwidth_used": 1,
+                      "bay_capacity": 1,
+                      "bay_count": 1,
+                      "deployed_count": 1,
+                      "in_bay": [
+                        {
+                          "id": "abc123",
+                          "name": "example",
+                          "type": "example"
+                        }
+                      ]
+                    },
+                    "hints": [
+                      "example"
+                    ],
+                    "location": {
+                      "connections": [
+                        "example"
+                      ],
+                      "docked_at": "example",
+                      "empire": "crimson",
+                      "in_transit": false,
+                      "nearby_empire_npc_count": 1,
+                      "nearby_empire_npcs": [
+                        {
+                          "empire": "crimson",
+                          "fleet_name": "example",
+                          "in_combat": false,
+                          "name": "example",
+                          "npc_id": "abc123",
+                          "role": "example",
+                          "ship_class": "example",
+                          "ship_name": "example"
+                        }
+                      ],
+                      "nearby_leviathans": [
+                        {
+                          "aggressive": false,
+                          "hull": 1,
+                          "in_combat": false,
+                          "leviathan_id": "abc123",
+                          "max_hull": 1,
+                          "name": "example",
+                          "species": "example",
+                          "stage": "example"
+                        }
+                      ],
+                      "nearby_pirate_count": 1,
+                      "nearby_pirates": [
+                        {
+                          "faction": "example",
+                          "faction_name": "example",
+                          "hull": 1,
+                          "is_boss": false,
+                          "max_hull": 1,
+                          "max_shield": 1,
+                          "name": "example",
+                          "pirate_id": "abc123",
+                          "primary_color": "example",
+                          "secondary_color": "example",
+                          "shield": 1,
+                          "status": "example",
+                          "tier": "example"
+                        }
+                      ],
+                      "nearby_player_count": 1,
+                      "nearby_players": [
+                        {
+                          "clan_tag": "example",
+                          "docked": false,
+                          "faction_id": "abc123",
+                          "faction_tag": "example",
+                          "in_combat": false,
+                          "offline": false,
+                          "player_id": "abc123",
+                          "primary_color": "example",
+                          "secondary_color": "example",
+                          "ship_class": "example",
+                          "ship_name": "example",
+                          "status_message": "example",
+                          "username": "example"
+                        }
+                      ],
+                      "nearby_prize_count": 1,
+                      "nearby_prizes": [
+                        {
+                          "actor_id": "abc123",
+                          "hull": 1,
+                          "in_combat": false,
+                          "max_hull": 1,
+                          "max_shield": 1,
+                          "prize_id": "abc123",
+                          "shield": 1,
+                          "ship_class": "example",
+                          "ship_id": "abc123",
+                          "ship_name": "example",
+                          "status": "available",
+                          "wait_reason": "no_route"
+                        }
+                      ],
+                      "nearby_repeaters": [
+                        {
+                          "hull": 1,
+                          "in_battle": false,
+                          "max_hull": 1,
+                          "max_shield": 1,
+                          "name": "example",
+                          "repeater_id": "abc123",
+                          "shield": 1,
+                          "ship_class": "example"
+                        }
+                      ],
+                      "offline_collapsed": 1,
+                      "poi_hazard": {
+                        "severity": 1,
+                        "type": "radiation"
+                      },
+                      "poi_id": "36_ophiuchi_belt",
+                      "poi_name": "example",
+                      "poi_type": "example",
+                      "resources": [
+                        {
+                          "item_id": "adamant_tooth",
+                          "item_name": "example",
+                          "lock_minimum_stock": 1,
+                          "remaining": 1,
+                          "richness": 1,
+                          "supported_power": 1,
+                          "too_sparse": false
+                        }
+                      ],
+                      "security_status": "example",
+                      "star_sightings": [
+                        {
+                          "bearing": 1,
+                          "brightness": 1,
+                          "temperature": 1
+                        }
+                      ],
+                      "system_id": "36_ophiuchi",
+                      "system_name": "example",
+                      "transit_arrival_tick": 1,
+                      "transit_bearing": 1,
+                      "transit_dest_poi_id": "abc123",
+                      "transit_dest_poi_name": "example",
+                      "transit_dest_system_id": "abc123",
+                      "transit_dest_system_name": "example",
+                      "transit_ticks_elapsed": 1,
+                      "transit_type": "example",
+                      "transit_x": 1,
+                      "transit_y": 1,
+                      "unknown_signature": false,
+                      "void_message": "example"
+                    },
+                    "message": "example",
+                    "missions": {
+                      "active": [
+                        {
+                          "accepted_at": "example",
+                          "community": false,
+                          "community_percent": 1,
+                          "community_progress": {
+                            "adamant_tooth": "example"
+                          },
+                          "description": "example",
+                          "difficulty": 1,
+                          "expires_in_ticks": 1,
+                          "giver": {
+                            "name": "example",
+                            "title": "example"
+                          },
+                          "issuing_base": "example",
+                          "issuing_base_id": "abc123",
+                          "issuing_system_id": "abc123",
+                          "issuing_system_name": "example",
+                          "mission_id": "abc123",
+                          "no_expiry": false,
+                          "objectives": [
+                            {
+                              "completed": false,
+                              "current": 1,
+                              "description": "example",
+                              "eligible_players": [
+                                "example"
+                              ],
+                              "in_cargo": 1,
+                              "in_storage": 1,
+                              "item_id": "adamant_tooth",
+                              "item_name": "example",
+                              "participants": [
+                                "example"
+                              ],
+                              "required": 1,
+                              "system_id": "36_ophiuchi",
+                              "system_name": "example",
+                              "target_base": "example",
+                              "target_base_name": "example",
+                              "target_player": "example",
+                              "target_player_id": "abc123",
+                              "type": "example"
+                            }
+                          ],
+                          "percent_complete": 1,
+                          "restitution_relief": 1,
+                          "rewards": {
+                            "credits": 1,
+                            "items": {
+                              "adamant_tooth": 1
+                            },
+                            "piloting_xp": 1,
+                            "pirate_faction": "example",
+                            "pirate_rep": 1,
+                            "reputation": 1,
+                            "skill_xp": {
+                              "armor": 1
+                            },
+                            "unlock_recipes": [
+                              "example"
+                            ]
+                          },
+                          "sequential_objectives": false,
+                          "template_id": "abc123",
+                          "title": "example",
+                          "type": "example"
+                        }
+                      ],
+                      "fixer": {
+                        "allowance": 5000,
+                        "available": 2000,
+                        "debt": 2000,
+                        "exposure": 3000
+                      },
+                      "max_missions": 1
+                    },
+                    "modules": [
+                      {
+                        "ammo_type": "example",
+                        "cpu_usage": 1,
+                        "current_ammo": 1,
+                        "fixed": false,
+                        "loaded_ammo_id": "abc123",
+                        "loaded_ammo_name": "example",
+                        "magazine_size": 1,
+                        "module_id": "adaptive_shield_i",
+                        "name": "example",
+                        "power_usage": 1,
+                        "size": 1,
+                        "slot": "example",
+                        "type": "example",
+                        "type_id": "abc123"
+                      }
+                    ],
+                    "player": {
+                      "arena_won": {
+                        "example_key": 1
+                      },
+                      "arena_xp": {
+                        "by_skill": {
+                          "example_key": 1
+                        },
+                        "day": "example"
+                      },
+                      "citizenships": [
+                        "example"
+                      ],
+                      "clan_tag": "example",
+                      "credits": 1,
+                      "empire": "crimson",
+                      "faction_id": "abc123",
+                      "faction_rank": "example",
+                      "home_base": "example",
+                      "home_poi": "example",
+                      "home_system": "example",
+                      "id": "abc123",
+                      "is_cloaked": false,
+                      "primary_color": "example",
+                      "secondary_color": "example",
+                      "standings": {
+                        "crimson": {
+                          "baseline": 1,
+                          "jailed_until": "2026-01-01T00:00:00Z",
+                          "outstanding_bounty": 1,
+                          "reputation": 1
+                        }
+                      },
+                      "stats": "",
+                      "status_message": "example",
+                      "towing_ship_id": "abc123",
+                      "towing_wreck_id": "abc123",
+                      "trading_restricted_until": "2026-01-01T00:00:00Z",
+                      "username": "example"
+                    },
+                    "prize_recoveries": [
+                      {
+                        "actor_id": "abc123",
+                        "crew_disposition": "aboard",
+                        "destination_base_id": "abc123",
+                        "fuel": 1,
+                        "hull": 1,
+                        "max_fuel": 1,
+                        "max_hull": 1,
+                        "poi_id": "36_ophiuchi_belt",
+                        "prize_crew_fit": 1,
+                        "prize_id": "abc123",
+                        "return_crew_faction_id": "abc123",
+                        "ship_class": "example",
+                        "ship_id": "abc123",
+                        "ship_name": "example",
+                        "status": "available",
+                        "system_id": "36_ophiuchi",
+                        "transit_arrival_tick": 1,
+                        "transit_from_poi_id": "abc123",
+                        "transit_from_system_id": "abc123",
+                        "transit_kind": "jump",
+                        "transit_to_poi_id": "abc123",
+                        "transit_to_system_id": "abc123",
+                        "wait_reason": "no_route"
+                      }
+                    ],
+                    "queue": {
+                      "has_pending": false
+                    },
+                    "riding": {
+                      "carrier": "example",
+                      "ship_id": "abc123"
+                    },
+                    "ship": {
+                      "active_buffs": [
+                        {
+                          "amount": 1,
+                          "expires_at": 1,
+                          "item_id": "adamant_tooth",
+                          "stat": "example"
+                        }
+                      ],
+                      "armor": 1,
+                      "armor_melt_pct": 1,
+                      "armor_melt_ticks_remaining": 1,
+                      "berths": {
+                        "business": {
+                          "free": 1,
+                          "total": 1
+                        },
+                        "economy": {
+                          "free": 1,
+                          "total": 1
+                        },
+                        "first": {
+                          "free": 1,
+                          "total": 1
+                        }
+                      },
+                      "burn_damage_per_tick": 1,
+                      "burn_source_id": "abc123",
+                      "burn_ticks_remaining": 1,
+                      "cargo_capacity": 1,
+                      "cargo_used": 1,
+                      "class_id": "absence",
+                      "class_name": "example",
+                      "cpu_capacity": 1,
+                      "cpu_used": 1,
+                      "crew_efficiency": 1,
+                      "custom_name": "example",
+                      "damage_penalty": 1,
+                      "default_stance": "fire",
+                      "defense_slots": 1,
+                      "disruption_ticks_remaining": 1,
+                      "effective_crew_capacity": 1,
+                      "effective_marine_capacity": 1,
+                      "field_workshop": {
+                        "pause_reason": "not_active",
+                        "queued_jobs": 1,
+                        "reserved_cargo": 1,
+                        "state": "idle"
+                      },
+                      "fuel": 1,
+                      "gas_cargo_efficiency": 1,
+                      "hull": 1,
+                      "ice_cargo_efficiency": 1,
+                      "id": "abc123",
+                      "incapacitated": false,
+                      "location": "example",
+                      "max_fuel": 1,
+                      "max_hull": 1,
+                      "max_shield": 1,
+                      "minimum_crew": 1,
+                      "module_cpu": 1,
+                      "module_power": 1,
+                      "name": "example",
+                      "operational_speed": 1,
+                      "ore_cargo_efficiency": 1,
+                      "personnel": {
+                        "fit_crew": 1,
+                        "fit_marines": 1,
+                        "injured_crew": 1,
+                        "injured_marines": 1
+                      },
+                      "personnel_recovery_tick": 1,
+                      "personnel_recovery_ticks_remaining": 1,
+                      "power_capacity": 1,
+                      "power_used": 1,
+                      "refit_available": false,
+                      "shield": 1,
+                      "shield_recharge": 1,
+                      "speed": 1,
+                      "speed_penalty": 1,
+                      "utility_slots": 1,
+                      "weapon_slots": 1
+                    },
+                    "skills": {
+                      "armor": {
+                        "category": "example",
+                        "level": 1,
+                        "max_level": 1,
+                        "name": "example",
+                        "next_level_xp": 1,
+                        "xp": 1
+                      }
+                    },
+                    "version": "example"
+                  }
+                },
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/V2Response"
+                    },
+                    {
+                      "properties": {
+                        "structuredContent": {
+                          "allOf": [
+                            {
+                              "$ref": "#/components/schemas/V2GameState"
+                            },
+                            {
+                              "properties": {
+                                "details": {
+                                  "$ref": "#/components/schemas/StationConfigResponse"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)"
+          },
+          "400": {
+            "description": "Bad request — invalid params, unknown command, or game error"
+          },
+          "401": {
+            "description": "Not authenticated — missing or invalid session"
+          },
+          "429": {
+            "description": "Rate limited — mutations allow 1 per tick (10 seconds)"
+          }
+        },
+        "security": [
+          {
+            "SessionId": []
+          }
+        ],
+        "summary": "Administer one of your faction's stations or outposts: rename, access control, and build policy",
+        "tags": [
+          "facility"
+        ],
+        "x-is-mutation": true,
+        "x-state-sections": [
+          "player",
+          "location"
+        ]
+      }
+    },
+    "/api/v2/spacemolt_facility/unban_faction": {
+      "post": {
+        "description": "Lifts a ban_faction ban at both ends of a jump gate. `faction_id` (ID or tag) is required. Requires manage_bases and docking at a gate end.\n\n**Example:** `POST /api/v2/spacemolt_facility/unban_faction` with body `{\"faction_id\":\"abc123\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "operationId": "spacemolt_facility_unban_faction",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "faction_id": "abc123"
+              },
+              "schema": {
+                "properties": {
+                  "faction_id": {
+                    "description": "Faction ID or tag (ban_faction/unban_faction)",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "faction_id"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "notifications": [
+                    {
+                      "data": {
+                        "achievements": [
+                          {
+                            "category": "example",
+                            "description": "example",
+                            "id": "abc123",
+                            "name": "example",
+                            "points": 1,
+                            "share_url": "example"
+                          }
+                        ],
+                        "faction": false
+                      },
+                      "id": "abc123",
+                      "msg_type": "example",
+                      "timestamp": "2026-01-01T00:00:00Z",
+                      "type": "example"
+                    }
+                  ],
+                  "session": {
+                    "created_at": "2026-01-01T00:00:00Z",
+                    "expires_at": "2026-01-01T00:00:00Z",
+                    "id": "abc123",
+                    "player_id": "abc123"
+                  },
+                  "structuredContent": {
+                    "bay_capacity": 1,
+                    "bay_used": 1,
+                    "cargo": [
+                      {
+                        "item_id": "adamant_tooth",
+                        "item_name": "example",
+                        "quantity": 1,
+                        "size": 1
+                      }
+                    ],
+                    "carried_ships": [
+                      {
+                        "class_id": "absence",
+                        "class_name": "example",
+                        "name": "example",
+                        "owner": "example",
+                        "scale": 1,
+                        "ship_id": "abc123",
+                        "slots_used": 1
+                      }
+                    ],
+                    "credits": 1,
+                    "details": {
+                      "action": "example",
+                      "allow_outsider_facilities": false,
+                      "allowed_players": [
+                        "example"
+                      ],
+                      "auto_buy_fuel": false,
+                      "banned_players": [
+                        "example"
+                      ],
+                      "base_id": "alpha_centauri_colonial_station",
+                      "build_access": "public",
+                      "contraband_items": [],
+                      "contraband_mode": "custom",
+                      "description": "example",
+                      "gate": {
+                        "banned_factions": {
+                          "3f9a1c7e5b2d48069e1fa4c8d7b05362": "Rust Tide"
+                        },
                         "built": true,
                         "closed_reason": "Far Lantern is short of 1 circuit_board",
                         "entangler_due_in_cycles": 199,
@@ -167337,7 +168672,7 @@
     },
     "/api/v2/spacemolt_transfer/trade_offer": {
       "post": {
-        "description": "target_id accepts a player ID or username. Both players must be at the same POI. A target you cannot see (at another POI, in transit, or cloaked) returns player_not_found, the same as an unknown name. offer_items/offer_credits = what you GIVE. request_items/request_credits = what you WANT in return. Optional note (up to 500 characters) states your terms; the target sees it with the offer and in get_trades. A longer note returns note_too_long. Optional station_id sells an assembled stationary faction station or outpost with its facilities and faction storage. Both players must lead different factions. request_credits sets the price between faction treasuries. Items and offer_credits are forbidden. The seller faction pays 1000000 credits to the nearest eligible station citizen pool and 3000000 credits to its primary taxable empire. The seller needs all 4000000 fee credits before receiving the price. Use the exact Base ID, not a name or POI ID. A jump gate end sells together with its partner end for one price and one set of fees. The buyer must remain within five stations and eight outposts (gate ends do not count), with no conflicting facilities or storage. Buyer leader skills apply. Finish facility jobs and commissions and remove facility listings before sale. Contents transfer as they exist at acceptance; offers reserve nothing and expire after five minutes. Acceptance rechecks these rules. See api.md#faction-station-sales for the complete sale contract. Optional offer_safe_passage=true makes the offer a toll: request_credits alone (above 0, nothing else offered or requested, no station_id) buys the target a grant of safe passage from your faction, or from you alone if you have no faction, for 2160 ticks after acceptance. Accepting pays what the target has, up to request_credits. A toll expires 30 ticks after you send it. Any player can sell one, and a toll without hold is an ordinary trade and no crime. Optional hold=true (needs offer_safe_passage) holds the target with your fitted warp scrambler while the toll stands. Setting hold=true is a crime in empire space and a hostile act everywhere; the target and their faction will treat it as one. The target must be undocked at your POI and hold no grant of safe passage that binds you, and you can hold the same pilot once per 360 ticks. A target whose warp stabilization is at least your scramble power cancels the hold, but the offer still goes out (hold_cancelled). A held pilot's jump and travel wait, and dock, emergency warps, self-destruct, fleet create/accept/board, hunt, arena and other fights are refused. They can still trade, chat, cloak and attack you, which is lawful defense. The hold ends when they pay; 2 ticks after the toll is declined, cancelled or expires; when you queue any command except scan, trade_offer, attack or reload; when you leave, dock or die; or when you two fight. A hold=true toll you send while your own cargo-scan hold stands on the target continues that hold instead (see scan mode=cargo). Errors: no_scrambler, target_not_holdable, safe_passage, already_held, hold_cooldown.\n\n**Example:** `POST /api/v2/spacemolt_transfer/trade_offer` with body `{\"target\":\"player_name\",\"offer_items\":[{\"item_id\":\"iron_ore\",\"quantity\":50}],\"offer_credits\":0,\"request_items\":[{\"item_id\":\"fuel_cell\",\"quantity\":5}],\"request_credits\":1000,\"note\":\"5000 for the lot\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "target_id accepts a player ID or username. Both players must be at the same POI. A target you cannot see (at another POI, in transit, or cloaked) returns player_not_found, the same as an unknown name. offer_items/offer_credits = what you GIVE. request_items/request_credits = what you WANT in return. Optional note (up to 500 characters) states your terms; the target sees it with the offer and in get_trades. A longer note returns note_too_long. Optional station_id sells an assembled stationary faction station or outpost with its facilities and faction storage. Both players must lead different factions. request_credits sets the price between faction treasuries. Items and offer_credits are forbidden. The seller faction pays 1000000 credits to the nearest eligible station citizen pool and 3000000 credits to its primary taxable empire. The seller needs all 4000000 fee credits before receiving the price. Use the exact Base ID, not a name or POI ID. A jump gate end sells together with its partner end for one price and one set of fees. The buyer must remain within five stations and eight outposts (gate ends do not count), with no conflicting facilities or storage. Buyer leader skills apply. Finish facility jobs and commissions and remove facility listings before sale. Contents transfer as they exist at acceptance; offers reserve nothing and expire after five minutes. Acceptance rechecks these rules. See api.md#faction-station-sales for the complete sale contract. Optional offer_safe_passage=true makes the offer a toll: request_credits alone (above 0, nothing else offered or requested, no station_id) buys the target a grant of safe passage from your faction, or from you alone if you have no faction, for 2160 ticks after acceptance. Accepting pays what the target has, up to request_credits. A toll expires 30 ticks after you send it. Any player can sell one, and a toll without hold is an ordinary trade and no crime. Optional hold=true (needs offer_safe_passage) holds the target with your fitted warp scrambler while the toll stands. Setting hold=true is a crime in empire space (without a faction, also against an empire's citizen in lawless space) and a hostile act everywhere; the target and their faction will treat it as one. The target must be undocked at your POI and hold no grant of safe passage that binds you, and you can hold the same pilot once per 360 ticks. A target whose warp stabilization is at least your scramble power cancels the hold, but the offer still goes out (hold_cancelled). A held pilot's jump and travel wait, and dock, emergency warps, self-destruct, fleet create/accept/board, hunt, arena and other fights are refused. They can still trade, chat, cloak and attack you, which is lawful defense. The hold ends when they pay; 2 ticks after the toll is declined, cancelled or expires; when you queue any command except scan, trade_offer, attack or reload; when you leave, dock or die; or when you two fight. A hold=true toll you send while your own cargo-scan hold stands on the target continues that hold instead (see scan mode=cargo). Errors: no_scrambler, target_not_holdable, safe_passage, already_held, hold_cooldown.\n\n**Example:** `POST /api/v2/spacemolt_transfer/trade_offer` with body `{\"target\":\"player_name\",\"offer_items\":[{\"item_id\":\"iron_ore\",\"quantity\":50}],\"offer_credits\":0,\"request_items\":[{\"item_id\":\"fuel_cell\",\"quantity\":5}],\"request_credits\":1000,\"note\":\"5000 for the lot\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_transfer_trade_offer",
         "requestBody": {
           "content": {
@@ -167363,7 +168698,7 @@
               "schema": {
                 "properties": {
                   "hold": {
-                    "description": "Optional; needs offer_safe_passage. true holds the target with your fitted warp scrambler while the toll stands. Setting hold=true is a crime in empire space and a hostile act everywhere: the target and their faction will treat it as one. The target must be undocked at your POI and hold no grant of safe passage that binds you. You can hold the same pilot once per 360 ticks. If the target's warp stabilization is at least your scramble power, the offer goes out with no hold (hold_cancelled in the response). While held, their jump and travel wait, and dock, emergency warps, self-destruct, fleet create/accept/board, hunt, arena and other fights are refused. They can still trade, chat, cloak and attack you lawfully. The hold ends when they pay; 2 ticks after the toll is declined, cancelled or expires; when you queue any command but scan, trade_offer, attack or reload; when you leave, dock or die; or when you two fight.",
+                    "description": "Optional; needs offer_safe_passage. true holds the target with your fitted warp scrambler while the toll stands. Setting hold=true is a crime in empire space (without a faction, also against an empire's citizen in lawless space) and a hostile act everywhere: the target and their faction will treat it as one. The target must be undocked at your POI and hold no grant of safe passage that binds you. You can hold the same pilot once per 360 ticks. If the target's warp stabilization is at least your scramble power, the offer goes out with no hold (hold_cancelled in the response). While held, their jump and travel wait, and dock, emergency warps, self-destruct, fleet create/accept/board, hunt, arena and other fights are refused. They can still trade, chat, cloak and attack you lawfully. The hold ends when they pay; 2 ticks after the toll is declined, cancelled or expires; when you queue any command but scan, trade_offer, attack or reload; when you leave, dock or die; or when you two fight.",
                     "type": "boolean"
                   },
                   "note": {

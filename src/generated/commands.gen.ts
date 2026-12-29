@@ -442,6 +442,11 @@ export interface SpacemoltFacilityBanParams {
   player: string;
 }
 
+export interface SpacemoltFacilityBanFactionParams {
+  /** Faction ID or tag (ban_faction/unban_faction) */
+  faction_id: string;
+}
+
 export interface SpacemoltFacilityBrowseForSaleParams {
   /** Facility type ID. For 'types' action: get full details for this specific type. For 'build'/'upgrade': the type to build/upgrade to. */
   facility_type?: string;
@@ -507,7 +512,7 @@ export interface SpacemoltFacilityFactionDismantleParams {
 }
 
 export interface SpacemoltFacilityFactionFireParams {
-  /** For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward. */
+  /** For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward, or angle:<0-359> to turn the station around its anchor POI (0 is +x, 90 is +y). */
   target: string;
 }
 
@@ -555,7 +560,7 @@ export interface SpacemoltFacilityJobAddParams {
   recipe_id: string;
   /** Input source for 'job_add': where inputs/credits are pulled from. Same values as deliver_to; defaults to deliver_to. */
   source?: string;
-  /** For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward. */
+  /** For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward, or angle:<0-359> to turn the station around its anchor POI (0 is +x, 90 is +y). */
   target?: string;
 }
 
@@ -757,6 +762,11 @@ export interface SpacemoltFacilityTypesParams {
 export interface SpacemoltFacilityUnbanParams {
   /** Target player id or username (allow_player/remove_player/ban/unban) */
   player: string;
+}
+
+export interface SpacemoltFacilityUnbanFactionParams {
+  /** Faction ID or tag (ban_faction/unban_faction) */
+  faction_id: string;
 }
 
 export interface SpacemoltFacilityUpgradeParams {
@@ -1981,7 +1991,7 @@ export interface SpacemoltTransferTradeDeclineParams {
 }
 
 export interface SpacemoltTransferTradeOfferParams {
-  /** Optional; needs offer_safe_passage. true holds the target with your fitted warp scrambler while the toll stands. Setting hold=true is a crime in empire space and a hostile act everywhere: the target and their faction will treat it as one. The target must be undocked at your POI and hold no grant of safe passage that binds you. You can hold the same pilot once per 360 ticks. If the target's warp stabilization is at least your scramble power, the offer goes out with no hold (hold_cancelled in the response). While held, their jump and travel wait, and dock, emergency warps, self-destruct, fleet create/accept/board, hunt, arena and other fights are refused. They can still trade, chat, cloak and attack you lawfully. The hold ends when they pay; 2 ticks after the toll is declined, cancelled or expires; when you queue any command but scan, trade_offer, attack or reload; when you leave, dock or die; or when you two fight. */
+  /** Optional; needs offer_safe_passage. true holds the target with your fitted warp scrambler while the toll stands. Setting hold=true is a crime in empire space (without a faction, also against an empire's citizen in lawless space) and a hostile act everywhere: the target and their faction will treat it as one. The target must be undocked at your POI and hold no grant of safe passage that binds you. You can hold the same pilot once per 360 ticks. If the target's warp stabilization is at least your scramble power, the offer goes out with no hold (hold_cancelled in the response). While held, their jump and travel wait, and dock, emergency warps, self-destruct, fleet create/accept/board, hunt, arena and other fights are refused. They can still trade, chat, cloak and attack you lawfully. The hold ends when they pay; 2 ticks after the toll is declined, cancelled or expires; when you queue any command but scan, trade_offer, attack or reload; when you leave, dock or die; or when you two fight. */
   hold?: boolean;
   /** Optional note shown to the target with the offer and in get_trades, e.g. your terms. Up to 500 characters; blank means no note. */
   note?: string;
@@ -2240,7 +2250,7 @@ export interface SpacemoltRepairParams {
 export interface SpacemoltScanParams {
   /** Player ID/username, NPC ID/name, wildlife creature ID, or intact-prize actor ID to scan. Prize actor IDs come from get_nearby. A charted POI ID (or station base ID) in your system runs a remote POI scan of every ship there; it needs a ship scanner and loses 10 power away from your own POI. Omit to run an area sensor sweep that reveals cloaked ships at your location your scanner out-powers. */
   id?: string;
-  /** Optional. cargo runs a 3-tick cargo scan of a player undocked at your POI and returns their cargo, never credits. It works in a battle, without a hold. Outside a battle, a ship with a warp scrambler also holds the target for 5 ticks, which is a crime in empire space like a toll hold. */
+  /** Optional. cargo runs a 3-tick cargo scan of a player undocked at your POI and returns their cargo, never credits. It works in a battle, without a hold. Outside a battle, a ship with a warp scrambler also holds the target for 5 ticks, which is a crime in empire space (without a faction, also against an empire's citizen in lawless space) like a toll hold. */
   mode?: "cargo";
 }
 
@@ -2422,7 +2432,7 @@ export interface Commands {
     uninstall_mod(params: SpacemoltUninstallModParams, requestId?: string): Promise<MutationResult<UninstallModResponse>>;
     /** Put a passenger (or everyone) off the ship here — or hand them off to another ship or your faction's transit lounge for a connecting flight */
     unload_passenger(params: SpacemoltUnloadPassengerParams, requestId?: string): Promise<MutationResult<UnloadPassengerCommandResponse>>;
-    /** Cancel your live observation watch */
+    /** Cancel your live observation watches */
     unsubscribe_observation(requestId?: string): Promise<QueryResult<UnsubscribeObservationResponse>>;
     /** Use a consumable item from cargo */
     use_item(params: SpacemoltUseItemParams, requestId?: string): Promise<MutationResult<UseItemResponse>>;
@@ -2518,6 +2528,8 @@ export interface Commands {
     allow_player(params: SpacemoltFacilityAllowPlayerParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
     /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
     ban(params: SpacemoltFacilityBanParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
+    /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
+    ban_faction(params: SpacemoltFacilityBanFactionParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
     /** Preview the cost and requirements to found a faction station, plus the outpost founding fee */
     base_cost(requestId?: string): Promise<QueryResult<BaseCostResponse>>;
     /** Manage facilities at stations (production, faction, personal, sales, and more) */
@@ -2630,6 +2642,8 @@ export interface Commands {
     types(params?: SpacemoltFacilityTypesParams, requestId?: string): Promise<QueryResult<FacilityTypeDiscoveryResponse | FacilityTypeListResponse | FacilityTypeDetailResponse>>;
     /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
     unban(params: SpacemoltFacilityUnbanParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
+    /** Administer one of your faction's stations or outposts: rename, access control, and build policy */
+    unban_faction(params: SpacemoltFacilityUnbanFactionParams, requestId?: string): Promise<MutationResult<StationConfigResponse>>;
     /** Manage facilities at stations (production, faction, personal, sales, and more) */
     upgrade(params: SpacemoltFacilityUpgradeParams, requestId?: string): Promise<MutationResult<FacilityUpgradeResponse | FacilityFactionUpgradeResponse>>;
     /** Manage facilities at stations (production, faction, personal, sales, and more) */
@@ -3136,6 +3150,7 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
     spacemolt_facility: {
       allow_player: bind("spacemolt_facility", "allow_player"),
       ban: bind("spacemolt_facility", "ban"),
+      ban_faction: bind("spacemolt_facility", "ban_faction"),
       base_cost: bindBare("spacemolt_facility", "base_cost"),
       browse_for_sale: bind("spacemolt_facility", "browse_for_sale"),
       build: bind("spacemolt_facility", "build"),
@@ -3192,6 +3207,7 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       transfer: bind("spacemolt_facility", "transfer"),
       types: bind("spacemolt_facility", "types"),
       unban: bind("spacemolt_facility", "unban"),
+      unban_faction: bind("spacemolt_facility", "unban_faction"),
       upgrade: bind("spacemolt_facility", "upgrade"),
       upgrades: bindBare("spacemolt_facility", "upgrades"),
     },

@@ -6771,6 +6771,12 @@ export type GatePartnerUpkeep = {
 
 export type GateStatus = {
     /**
+     * Factions that may not cross, even with a gate_access treaty: faction ID to faction name. Omitted when none is banned.
+     */
+    banned_factions?: {
+        [key: string]: string;
+    };
+    /**
      * True when this end is built.
      */
     built: boolean;
@@ -8125,6 +8131,10 @@ export type JobView = {
      * queued waits for the venue. active is running now. Finished and cancelled jobs are not listed.
      */
     status: 'queued' | 'active';
+    /**
+     * Angle in whole degrees that an Orbital Transfer Engine job turns its station to around its anchor. 0 is the +x direction of POI positions and 90 is +y. Omitted on every other job.
+     */
+    target_angle?: number;
     /**
      * POI an Orbital Transfer Engine job moves its station toward. Omitted on every other job.
      */
@@ -10395,10 +10405,14 @@ export type NotificationObservationUpdate = {
     cloaked_resolved?: Array<ScanContact>;
     creatures_changed?: Array<CreatureInfo>;
     creatures_departed?: Array<string>;
+    /**
+     * The scout drone whose SUBSCRIBE holds this watch. Each drone has its own watch, so keep one player list per drone_id. Its updates list only uncloaked players, without ship or profile details. Omitted for the watch you started with subscribe_observation.
+     */
+    drone_id?: string;
     empire_npcs_changed?: Array<EmpireNpcInfo>;
     empire_npcs_departed?: Array<string>;
     /**
-     * True on the last update of the watch at poi_id: you left that POI. Subscribe again to watch your new POI. Omitted otherwise.
+     * True on the last update of the watch at poi_id: you left that POI, or the drone in drone_id left it or was lost. Subscribe again to watch your new POI. Omitted otherwise.
      */
     ended?: boolean;
     nearby_changed?: Array<NearbyPlayer>;
@@ -20182,7 +20196,7 @@ export type SpacemoltScanData = {
          */
         id?: string;
         /**
-         * Optional. cargo runs a 3-tick cargo scan of a player undocked at your POI and returns their cargo, never credits. It works in a battle, without a hold. Outside a battle, a ship with a warp scrambler also holds the target for 5 ticks, which is a crime in empire space like a toll hold.
+         * Optional. cargo runs a 3-tick cargo scan of a player undocked at your POI and returns their cargo, never credits. It works in a battle, without a hold. Outside a battle, a ship with a warp scrambler also holds the target for 5 ticks, which is a crime in empire space (without a faction, also against an empire's citizen in lawless space) like a toll hold.
          */
         mode?: 'cargo';
     };
@@ -22577,6 +22591,46 @@ export type SpacemoltFacilityBanResponses = {
 
 export type SpacemoltFacilityBanResponse = SpacemoltFacilityBanResponses[keyof SpacemoltFacilityBanResponses];
 
+export type SpacemoltFacilityBanFactionData = {
+    body?: {
+        /**
+         * Faction ID or tag (ban_faction/unban_faction)
+         */
+        faction_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_facility/ban_faction';
+};
+
+export type SpacemoltFacilityBanFactionErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFacilityBanFactionResponses = {
+    /**
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
+     */
+    200: V2Response & {
+        structuredContent?: V2GameState & {
+            details?: StationConfigResponse;
+        };
+    };
+};
+
+export type SpacemoltFacilityBanFactionResponse = SpacemoltFacilityBanFactionResponses[keyof SpacemoltFacilityBanFactionResponses];
+
 export type SpacemoltFacilityBaseCostData = {
     body?: {
         [key: string]: unknown;
@@ -23117,7 +23171,7 @@ export type SpacemoltFacilityFactionDismantleResponse = SpacemoltFacilityFaction
 export type SpacemoltFacilityFactionFireData = {
     body?: {
         /**
-         * For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward.
+         * For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward, or angle:<0-359> to turn the station around its anchor POI (0 is +x, 90 is +y).
          */
         target: string;
     };
@@ -23448,7 +23502,7 @@ export type SpacemoltFacilityJobAddData = {
          */
         source?: string;
         /**
-         * For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward.
+         * For faction_fire use ship:<player ID or username, pirate ID or empire NPC ID>, mine:<mine type ID or name> or poi:<POI ID>. For package job_add this is the output destination and defaults to source. For job_add at an Orbital Transfer Engine use poi:<POI ID>: the POI in this system the station moves toward, or angle:<0-359> to turn the station around its anchor POI (0 is +x, 90 is +y).
          */
         target?: string;
     };
@@ -24990,6 +25044,46 @@ export type SpacemoltFacilityUnbanResponses = {
 };
 
 export type SpacemoltFacilityUnbanResponse = SpacemoltFacilityUnbanResponses[keyof SpacemoltFacilityUnbanResponses];
+
+export type SpacemoltFacilityUnbanFactionData = {
+    body?: {
+        /**
+         * Faction ID or tag (ban_faction/unban_faction)
+         */
+        faction_id: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_facility/unban_faction';
+};
+
+export type SpacemoltFacilityUnbanFactionErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltFacilityUnbanFactionResponses = {
+    /**
+     * Result. structuredContent: V2GameState post-mutation delta (changed player/location sections); the command result is under `details` (StationConfigResponse)
+     */
+    200: V2Response & {
+        structuredContent?: V2GameState & {
+            details?: StationConfigResponse;
+        };
+    };
+};
+
+export type SpacemoltFacilityUnbanFactionResponse = SpacemoltFacilityUnbanFactionResponses[keyof SpacemoltFacilityUnbanFactionResponses];
 
 export type SpacemoltFacilityUpgradeData = {
     body?: {
@@ -33731,7 +33825,7 @@ export type SpacemoltTransferTradeDeclineResponse = SpacemoltTransferTradeDeclin
 export type SpacemoltTransferTradeOfferData = {
     body?: {
         /**
-         * Optional; needs offer_safe_passage. true holds the target with your fitted warp scrambler while the toll stands. Setting hold=true is a crime in empire space and a hostile act everywhere: the target and their faction will treat it as one. The target must be undocked at your POI and hold no grant of safe passage that binds you. You can hold the same pilot once per 360 ticks. If the target's warp stabilization is at least your scramble power, the offer goes out with no hold (hold_cancelled in the response). While held, their jump and travel wait, and dock, emergency warps, self-destruct, fleet create/accept/board, hunt, arena and other fights are refused. They can still trade, chat, cloak and attack you lawfully. The hold ends when they pay; 2 ticks after the toll is declined, cancelled or expires; when you queue any command but scan, trade_offer, attack or reload; when you leave, dock or die; or when you two fight.
+         * Optional; needs offer_safe_passage. true holds the target with your fitted warp scrambler while the toll stands. Setting hold=true is a crime in empire space (without a faction, also against an empire's citizen in lawless space) and a hostile act everywhere: the target and their faction will treat it as one. The target must be undocked at your POI and hold no grant of safe passage that binds you. You can hold the same pilot once per 360 ticks. If the target's warp stabilization is at least your scramble power, the offer goes out with no hold (hold_cancelled in the response). While held, their jump and travel wait, and dock, emergency warps, self-destruct, fleet create/accept/board, hunt, arena and other fights are refused. They can still trade, chat, cloak and attack you lawfully. The hold ends when they pay; 2 ticks after the toll is declined, cancelled or expires; when you queue any command but scan, trade_offer, attack or reload; when you leave, dock or die; or when you two fight.
          */
         hold?: boolean;
         /**
