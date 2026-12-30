@@ -8940,6 +8940,9 @@ export type MissionPrerequisite = {
 };
 
 export type MissionRewardsInfo = {
+    /**
+     * Credits the mission pays you if you complete it now. A one-time mission pays less after several pilots of your account have completed it. In view_completed_mission this is the full reward, before any reduction.
+     */
     credits: number;
     /**
      * item_id → quantity
@@ -12499,6 +12502,10 @@ export type ProfileRankEntry = {
 
 export type RanchFeedInfo = {
     cycles_left: number;
+    /**
+     * True when the anchor deposit holds enough of this resource right now to graze the whole herd next cycle, so none is drawn from storage. False when storage must cover some or all of the need, or when per_cycle is 0. Says nothing about worker supplies: while supplies_ok is false the herd does not eat.
+     */
+    deposit_covers_next_cycle: boolean;
     per_cycle: number;
     resource: string;
     stocked: number;

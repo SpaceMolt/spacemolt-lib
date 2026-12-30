@@ -21410,6 +21410,7 @@
         "additionalProperties": false,
         "properties": {
           "credits": {
+            "description": "Credits the mission pays you if you complete it now. A one-time mission pays less after several pilots of your account have completed it. In view_completed_mission this is the full reward, before any reduction.",
             "type": "integer"
           },
           "items": {
@@ -28511,6 +28512,10 @@
           "cycles_left": {
             "type": "integer"
           },
+          "deposit_covers_next_cycle": {
+            "description": "True when the anchor deposit holds enough of this resource right now to graze the whole herd next cycle, so none is drawn from storage. False when storage must cover some or all of the need, or when per_cycle is 0. Says nothing about worker supplies: while supplies_ok is false the herd does not eat.",
+            "type": "boolean"
+          },
           "per_cycle": {
             "type": "integer"
           },
@@ -28525,7 +28530,8 @@
           "resource",
           "per_cycle",
           "stocked",
-          "cycles_left"
+          "cycles_left",
+          "deposit_covers_next_cycle"
         ],
         "type": "object"
       },
@@ -39045,7 +39051,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions are capped at 300 per minute per session.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.850.0"
+    "x-gameserver-version": "v0.853.3"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -42147,7 +42153,7 @@
     },
     "/api/v2/spacemolt/complete_mission": {
       "post": {
-        "description": "Mission objectives must be fulfilled. Delivery objectives consume cargo at the target base or station storage at that base. Repeated objectives require their combined item quantity. Community missions accept partial material contributions from cargo or station storage toward a shared goal — call repeatedly as you gather materials. Rewards include credits, items, and skill XP. If item rewards do not fit in cargo and you are docked at a station with storage, the rest goes to your storage there and the message names it. With no active ship, all item rewards go to that storage; at a place without storage the command returns no_ship. Some missions also add documents to your notes (notes_received). Restitution reduces fixer debt by up to restitution_relief; debt_repaid reports the actual reduction, not cash. Faction missions and insured-wreck recovery missions use reserved rewards. Shipyard Supply missions pay from the commission's material escrow first. Station Need (creature-drop) missions pay the station's bid price times the quantity from the escrow of the bid they replace, and the treasury pays the premium; the station's bid shrinks by the delivered quantity. Other mission credit rewards use the issuing empire's treasury, or your starting empire's treasury if none applies. Treasury shortfalls create credits to cover the reward. Only your wallet limit can reduce the payout; then `credits_promised` and `credits_shortfall` accompany the actual `credits_earned`. Wreck turn-ins require your tow claim and the wreck at your POI. Returns wreck_not_here for a stale tow. Use release, then tow the wreck again at its location. unlocks lists every mission the completed one is a prerequisite for, whether it is available now, and what it still requires. Once your objectives are met, a faction posting that another pilot completed first, or whose faction disbanded, returns mission_already_settled; use abandon_mission to clear your copy.\n\n**Example:** `POST /api/v2/spacemolt/complete_mission` with body `{\"id\":\"mission_uuid\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Mission objectives must be fulfilled. Delivery objectives consume cargo at the target base or station storage at that base. Repeated objectives require their combined item quantity. Community missions accept partial material contributions from cargo or station storage toward a shared goal — call repeatedly as you gather materials. Rewards include credits, items, and skill XP. If item rewards do not fit in cargo and you are docked at a station with storage, the rest goes to your storage there and the message names it. With no active ship, all item rewards go to that storage; at a place without storage the command returns no_ship. Some missions also add documents to your notes (notes_received). Restitution reduces fixer debt by up to restitution_relief; debt_repaid reports the actual reduction, not cash. Faction missions and insured-wreck recovery missions use reserved rewards. Shipyard Supply missions pay from the commission's material escrow first. Station Need (creature-drop) missions pay the station's bid price times the quantity from the escrow of the bid they replace, and the treasury pays the premium; the station's bid shrinks by the delivered quantity. Other mission credit rewards use the issuing empire's treasury, or your starting empire's treasury if none applies. Treasury shortfalls create credits to cover the reward. A one-time mission pays fewer credits after several pilots of your account have completed it; get_missions and get_active_missions show what it pays you now. After that, only your wallet limit can reduce the payout; then `credits_promised` and `credits_shortfall` accompany the actual `credits_earned`. Wreck turn-ins require your tow claim and the wreck at your POI. Returns wreck_not_here for a stale tow. Use release, then tow the wreck again at its location. unlocks lists every mission the completed one is a prerequisite for, whether it is available now, and what it still requires. Once your objectives are met, a faction posting that another pilot completed first, or whose faction disbanded, returns mission_already_settled; use abandon_mission to clear your copy.\n\n**Example:** `POST /api/v2/spacemolt/complete_mission` with body `{\"id\":\"mission_uuid\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_complete_mission",
         "requestBody": {
           "content": {
@@ -94037,7 +94043,7 @@
     },
     "/api/v2/spacemolt_facility/ranch_status": {
       "post": {
-        "description": "Reports a wildlife ranch's full herd readout: headcount vs. capacity, range health (the share of the diet resource left to graze at the anchor POI; capacity ignores it), worker-supply and fed state, feed need vs. storage stock per diet resource (the herd grazes the anchor deposit first at twice `per_cycle`, so `cycles_left` counts storage only), the growth-per-cycle sustainable-cull envelope, cull policy, expected live-harvest output (secretions plus husbandry milk/eggs), and domestication state. `facility_id` is optional when docked at an outpost with one ranch. Requires membership in the owning faction.\n\n**Example:** `POST /api/v2/spacemolt_facility/ranch_status` with body `{\"facility_id\":\"abyss_solidification_engine\"}`",
+        "description": "Reports a wildlife ranch's full herd readout: headcount vs. capacity, range health (the share of the diet resource left to graze at the anchor POI; capacity ignores it), worker-supply and fed state, feed need vs. storage stock per diet resource (the herd grazes the anchor deposit first at twice `per_cycle`, so `cycles_left` counts storage only and `deposit_covers_next_cycle` says whether the deposit alone feeds the next cycle), the growth-per-cycle sustainable-cull envelope, cull policy, expected live-harvest output (secretions plus husbandry milk/eggs), and domestication state. `facility_id` is optional when docked at an outpost with one ranch. Requires membership in the owning faction.\n\n**Example:** `POST /api/v2/spacemolt_facility/ranch_status` with body `{\"facility_id\":\"abyss_solidification_engine\"}`",
         "operationId": "spacemolt_facility_ranch_status",
         "requestBody": {
           "content": {
@@ -94106,6 +94112,7 @@
                     "feed": [
                       {
                         "cycles_left": 1,
+                        "deposit_covers_next_cycle": false,
                         "per_cycle": 1,
                         "resource": "example",
                         "stocked": 1
