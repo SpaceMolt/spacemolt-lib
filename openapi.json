@@ -39051,7 +39051,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions are capped at 300 per minute per session.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.853.3"
+    "x-gameserver-version": "v0.854.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -43773,7 +43773,7 @@
     },
     "/api/v2/spacemolt/distress_signal": {
       "post": {
-        "description": "Broadcasts an emergency signal to nearby players and posts one rescue mission they can claim. Nobody is assigned it: the response carries \"mission_id\", and the first pilot to call accept_mission with that id takes the rescue, docked or not. Types: \"fuel\" (out of fuel), \"repair\" (hull critically damaged), \"combat\" (under attack). Cannot be used while docked. Only one active distress signal at a time. The mission expires in 3 hours. 1-hour cooldown between calls. From a hidden POI the broadcast gives the system and calls the location \"an uncharted location\", and poi_name in the response says the same. \"tow\" calls a Galactic Salvage Authority tug instead: no broadcast and no cooldown. The tug arrives in 5 minutes and docks you at the nearest public station that sells fuel, for the same fee as an idle-ship recovery. If on arrival you are docked, away from that POI, traveling, in a battle or held by a warp scrambler, the tug turns back. Not available while held.\n\n**Example:** `POST /api/v2/spacemolt/distress_signal` with body `{\"distress_type\":\"fuel\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Broadcasts an emergency signal to nearby players and posts one rescue mission they can claim. Nobody is assigned it: the response carries \"mission_id\", and the first pilot to call accept_mission with that id takes the rescue, docked or not. Types: \"fuel\" (out of fuel), \"repair\" (hull critically damaged), \"combat\" (under attack). Cannot be used while docked. Only one active distress signal at a time. The mission expires in 3 hours. 1-hour cooldown between calls. From a hidden POI the broadcast gives the system and calls the location \"an uncharted location\", and poi_name in the response says the same. \"tow\" calls a Galactic Salvage Authority tug instead: no broadcast and no cooldown. The tug arrives in 5 minutes and docks you at the nearest public station that sells fuel. A tow costs 100 credits plus 100 per jump, at most 500, and is free if you have less than 1,000 credits. A tow from a hazard or out of the frontier costs more; docking a ship already at a frontier station costs 100. An idle-ship recovery has the same fee. If on arrival you are docked, away from that POI, traveling, in a battle or held by a warp scrambler, the tug turns back. Not available while held.\n\n**Example:** `POST /api/v2/spacemolt/distress_signal` with body `{\"distress_type\":\"fuel\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_distress_signal",
         "requestBody": {
           "content": {
@@ -88461,7 +88461,7 @@
                     "type": "string"
                   },
                   "public_access": {
-                    "description": "Enable public docking. Bans, embargoes and the faction's fine policy still apply. Defaults to false.",
+                    "description": "Enable public docking. Bans, embargoes and the faction's fine policy still apply. Citizens take no new passenger trips to or from a private station. Defaults to false.",
                     "type": "boolean"
                   }
                 },
@@ -102080,7 +102080,7 @@
     },
     "/api/v2/spacemolt_facility/set_public": {
       "post": {
-        "description": "Sets public docking at your faction's station. Private docks admit owners, faction members, allowed pilots and pilots with treaty docking or freight access. Public access and the allow list do not override deny_docking_unpaid_fines. If a pilot loses docking permission at their home station, their home resets to their empire's capital. This includes a ban, an embargo, loss of private access or the end of a required treaty grant. Restoring access does not restore the old home. Unpaid fines and temporary outages never change the saved home. Requires manage_bases and docking there. Station-only (outposts don't support this action).\n\n**Example:** `POST /api/v2/spacemolt_facility/set_public` with body `{\"public\":false}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Sets public docking at your faction's station. Private docks admit owners, faction members, allowed pilots and pilots with treaty docking or freight access. While a station is private, citizens take no new passenger trips to or from it, and its citizen pool drains to the nearest empire capital. Public access and the allow list do not override deny_docking_unpaid_fines. If a pilot loses docking permission at their home station, their home resets to their empire's capital. This includes a ban, an embargo, loss of private access or the end of a required treaty grant. Restoring access does not restore the old home. Unpaid fines and temporary outages never change the saved home. Requires manage_bases and docking there. Station-only (outposts don't support this action).\n\n**Example:** `POST /api/v2/spacemolt_facility/set_public` with body `{\"public\":false}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_facility_set_public",
         "requestBody": {
           "content": {
@@ -102091,7 +102091,7 @@
               "schema": {
                 "properties": {
                   "public": {
-                    "description": "For set_public. Enable public docking. Bans, embargoes and the faction's fine policy still apply.",
+                    "description": "For set_public. Enable public docking. Bans, embargoes and the faction's fine policy still apply. Citizens take no new passenger trips to or from a private station.",
                     "type": "boolean"
                   }
                 },

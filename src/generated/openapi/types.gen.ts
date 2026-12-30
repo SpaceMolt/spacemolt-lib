@@ -23388,7 +23388,7 @@ export type SpacemoltFacilityFoundStationData = {
          */
         name: string;
         /**
-         * Enable public docking. Bans, embargoes and the faction's fine policy still apply. Defaults to false.
+         * Enable public docking. Bans, embargoes and the faction's fine policy still apply. Citizens take no new passenger trips to or from a private station. Defaults to false.
          */
         public_access?: boolean;
     };
@@ -24542,7 +24542,7 @@ export type SpacemoltFacilitySetOutputPriceResponse = SpacemoltFacilitySetOutput
 export type SpacemoltFacilitySetPublicData = {
     body?: {
         /**
-         * For set_public. Enable public docking. Bans, embargoes and the faction's fine policy still apply.
+         * For set_public. Enable public docking. Bans, embargoes and the faction's fine policy still apply. Citizens take no new passenger trips to or from a private station.
          */
         public?: boolean;
     };

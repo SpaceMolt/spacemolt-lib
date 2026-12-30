@@ -537,7 +537,7 @@ export interface SpacemoltFacilityFoundGateSiteParams {
 export interface SpacemoltFacilityFoundStationParams {
   /** Name for the new faction station */
   name: string;
-  /** Enable public docking. Bans, embargoes and the faction's fine policy still apply. Defaults to false. */
+  /** Enable public docking. Bans, embargoes and the faction's fine policy still apply. Citizens take no new passenger trips to or from a private station. Defaults to false. */
   public_access?: boolean;
 }
 
@@ -692,7 +692,7 @@ export interface SpacemoltFacilitySetOutputPriceParams {
 }
 
 export interface SpacemoltFacilitySetPublicParams {
-  /** For set_public. Enable public docking. Bans, embargoes and the faction's fine policy still apply. */
+  /** For set_public. Enable public docking. Bans, embargoes and the faction's fine policy still apply. Citizens take no new passenger trips to or from a private station. */
   public?: boolean;
 }
 
