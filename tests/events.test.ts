@@ -3,6 +3,8 @@ import { Account } from '../src/account.ts';
 import { MarketCache } from '../src/state/market.ts';
 import { ObservationCache } from '../src/state/observation.ts';
 import type {
+  BattleFeedEntry,
+  NotificationBattleFeedUpdate,
   NotificationObservationUpdate,
   SubscribeMarketResponse,
   SubscribeObservationResponse,
@@ -1212,4 +1214,53 @@ test('onReceive leaves the result text alone when device_code is empty', async (
   socket.serverSend({ type: 'result', request_id: sent.request_id, payload });
   await req;
   expect(receivedPayloads).toEqual([payload]);
+});
+
+// --- battle feed ---
+
+const feedBattle = (battle_id: string, your_ships: BattleFeedEntry['your_ships'] = []): BattleFeedEntry =>
+  ({ battle_id, your_ships }) as BattleFeedEntry;
+
+test('subscribeBattles keeps battles() current until unsubscribeBattles', async () => {
+  const { account, socket } = await connected();
+  const push = (event: 'started' | 'updated' | 'ended', battle: BattleFeedEntry) =>
+    socket.serverSend({
+      type: 'battle_feed_update',
+      payload: { tick: 5, updates: [{ event, battle }] } satisfies NotificationBattleFeedUpdate,
+    });
+  const ids = () => account.battles()?.map((battle) => battle.battle_id);
+  socket.onClientSend = ({ request_id, action }, s) => {
+    const structuredContent =
+      action === 'subscribe'
+        ? { action: 'subscribe_battles', active: [feedBattle('b1')], message: '' }
+        : { action: 'unsubscribe_battles', message: '' };
+    s.serverSend({ type: 'result', request_id, payload: { result: 'ok', structuredContent } });
+    // The first update can follow in the same batch as the baseline.
+    if (action === 'subscribe') push('started', feedBattle('b2'));
+  };
+
+  push('started', feedBattle('early'));
+  expect(account.battles()).toBeNull();
+  expect(account.battlesSubscribed).toBe(false);
+
+  expect((await account.subscribeBattles(['pvp'])).active).toHaveLength(1);
+  expect(socket.sent.at(-1)).toMatchObject({ tool: 'spacemolt_battle', payload: { categories: ['pvp'] } });
+  expect(account.battlesSubscribed).toBe(true);
+  expect(ids()).toEqual(['b1', 'b2']);
+
+  const ship = { id: 'p1', name: 'Nova', kind: 'player', side_id: 1, own: true, status: 'destroyed' } as const;
+  push('updated', feedBattle('b1', [ship]));
+  expect(account.battles()?.[0]?.your_ships).toEqual([ship]);
+
+  let seenByListener: string[] | undefined;
+  account.on('battle_feed_update', () => {
+    seenByListener = ids();
+  });
+  push('ended', feedBattle('b1'));
+  expect(seenByListener).toEqual(['b2']);
+
+  await account.unsubscribeBattles();
+  push('started', feedBattle('late'));
+  expect(account.battles()).toBeNull();
+  expect(account.battlesSubscribed).toBe(false);
 });

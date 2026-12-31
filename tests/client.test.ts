@@ -603,6 +603,54 @@ test('a close during market restore retries the connection, but a refused statio
   client.closeAll();
 });
 
+test('a reconnect restores the battle feed with its categories and drops battles that ended meanwhile', async () => {
+  const sockets: MockSocket[] = [];
+  const client = new SpacemoltClient({
+    seedState: false,
+    connectStaggerMs: 0,
+    connectRetry: { maxRetries: 1, baseDelayMs: 1 },
+    webSocketFactory: (url) => {
+      const socket = new MockSocket(url);
+      sockets.push(socket);
+      queueMicrotask(() => socket.serverSend({ type: 'welcome', payload: welcomePayload() }));
+      socket.onClientSend = ({ action, request_id }, s) => {
+        if (action === 'login') {
+          s.serverSend({ type: 'logged_in', request_id, payload: {} });
+        } else if (s === sockets[1]) {
+          s.close(1006, 'lost during resubscribe');
+        } else if (s === sockets[3]) {
+          s.serverSend({ type: 'error', request_id, payload: { code: 'refused', message: 'No' } });
+        } else {
+          const active = [{ battle_id: s === sockets[0] ? 'before' : 'after' }];
+          s.serverSend({ type: 'result', request_id, payload: { result: 'ok', structuredContent: { active } } });
+        }
+      };
+      return socket;
+    },
+  });
+  await client.addLogin('Nova', 'pw');
+  const account = await client.connect('Nova');
+  await account.subscribeBattles(['arena']);
+
+  // The first new socket closes during the restore, so the next one restores it.
+  let restored = new Promise<Account>((resolve) => client.onAccountReconnected(resolve));
+  requireValue(sockets[0]).close(1006, 'restart');
+  await restored;
+  expect(sockets).toHaveLength(3);
+  expect(sockets[2]?.sent.at(-1)?.payload).toEqual({ categories: ['arena'] });
+  expect(account.battles()?.map((battle) => battle.battle_id)).toEqual(['after']);
+
+  // A refused feed must not look active.
+  // A real close is a task of its own, so let the first reconnect settle.
+  await new Promise((r) => setTimeout(r, 0));
+  restored = new Promise<Account>((resolve) => client.onAccountReconnected(resolve));
+  requireValue(sockets[2]).close(1006, 'restart');
+  await restored;
+  expect(account.authenticated).toBe(true);
+  expect(account.battlesSubscribed).toBe(false);
+  client.closeAll();
+});
+
 test('a market subscription active before a disconnect is restored on the reconnected account', async () => {
   const { factory, sockets } = mockFactory();
   const client = new SpacemoltClient({ webSocketFactory: factory, connectStaggerMs: 0 });

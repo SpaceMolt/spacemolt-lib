@@ -14,6 +14,7 @@ export * from './protocol.ts';
 export {
   Account,
   type AccountOptions,
+  type BattleCategory,
   type TransportAdmissionRequest,
   type SendAdmissionRequest,
   type ReconnectOptions,
