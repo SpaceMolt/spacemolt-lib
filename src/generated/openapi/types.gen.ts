@@ -17125,6 +17125,17 @@ export type UseItemResponse = {
     weapons_reset?: number;
 };
 
+export type V2AccountLogins = {
+    /**
+     * Characters of your website account that are logged in now, counted once a minute. A character with several sessions counts once.
+     */
+    connected: number;
+    /**
+     * Most characters your website account can have logged in at once. No login is refused before January 15, 2027.
+     */
+    limit: number;
+};
+
 export type V2CargoItem = {
     item_id: string;
     /**
@@ -17162,6 +17173,10 @@ export type V2CommandActionEntry = {
  * Canonical game state blob. Different commands populate different subsets of fields.
  */
 export type V2GameState = {
+    /**
+     * Logged-in characters of your website account and the limit (get_player only). Omitted when your character has no website account, or until the first count after a server start.
+     */
+    account_logins?: V2AccountLogins;
     /**
      * Total bay slots available (v2_get_cargo only; present only on carrier ships)
      */

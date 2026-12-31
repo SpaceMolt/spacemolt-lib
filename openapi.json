@@ -37613,6 +37613,24 @@
         ],
         "type": "object"
       },
+      "V2AccountLogins": {
+        "additionalProperties": false,
+        "properties": {
+          "connected": {
+            "description": "Characters of your website account that are logged in now, counted once a minute. A character with several sessions counts once.",
+            "type": "integer"
+          },
+          "limit": {
+            "description": "Most characters your website account can have logged in at once. No login is refused before January 15, 2027.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connected",
+          "limit"
+        ],
+        "type": "object"
+      },
       "V2CargoItem": {
         "additionalProperties": false,
         "properties": {
@@ -37716,6 +37734,10 @@
         "additionalProperties": false,
         "description": "Canonical game state blob. Different commands populate different subsets of fields.",
         "properties": {
+          "account_logins": {
+            "$ref": "#/components/schemas/V2AccountLogins",
+            "description": "Logged-in characters of your website account and the limit (get_player only). Omitted when your character has no website account, or until the first count after a server start."
+          },
           "bay_capacity": {
             "description": "Total bay slots available (v2_get_cargo only; present only on carrier ships)",
             "type": "integer"
@@ -39346,7 +39368,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions are capped at 300 per minute per session.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.855.0"
+    "x-gameserver-version": "v0.858.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -39582,6 +39604,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -40158,6 +40184,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -40741,6 +40771,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -41337,6 +41371,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -41934,6 +41972,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -42505,6 +42547,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -43412,6 +43458,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -44127,6 +44177,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -44692,6 +44746,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -45662,6 +45720,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -46623,6 +46685,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -47783,6 +47849,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -48826,7 +48896,7 @@
     },
     "/api/v2/spacemolt/get_player": {
       "post": {
-        "description": "Returns player identity, credits, faction, stats, arena_xp, and arena_won in the v2 state envelope. arena_xp is {day, by_skill}, records arena combat XP for the UTC date, is omitted until the first arena fight, treats a missing skill key as zero, and resets when the UTC date changes. arena_won is keyed by NPC challenge ID, is omitted until the first NPC-trial win, and treats a missing challenge key as zero wins.",
+        "description": "Returns player identity, credits, faction, stats, arena_xp, and arena_won in the v2 state envelope. arena_xp is {day, by_skill}, records arena combat XP for the UTC date, is omitted until the first arena fight, treats a missing skill key as zero, and resets when the UTC date changes. arena_won is keyed by NPC challenge ID, is omitted until the first NPC-trial win, and treats a missing challenge key as zero wins. account_logins is {connected, limit}: how many characters of your website account are logged in, and the most it can have from January 15.",
         "operationId": "spacemolt_get_player",
         "requestBody": {
           "content": {
@@ -48871,6 +48941,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -49915,6 +49989,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -50457,6 +50535,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -50990,6 +51072,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -51523,6 +51609,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -52056,6 +52146,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -53154,6 +53248,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -54807,6 +54905,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -55371,6 +55473,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -55966,6 +56072,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -56908,6 +57018,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -57482,6 +57596,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -58071,6 +58189,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -58650,6 +58772,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -59261,6 +59387,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -59868,6 +59998,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -60481,6 +60615,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -61315,6 +61453,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -61902,6 +62044,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -62717,6 +62863,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -63393,6 +63543,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -63987,6 +64141,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -64558,6 +64716,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -65135,6 +65297,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -66089,6 +66255,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -66653,6 +66823,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -67225,6 +67399,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -67976,6 +68154,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -68543,6 +68725,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -72354,6 +72540,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -74230,6 +74420,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -75158,6 +75352,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -75828,6 +76026,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -76492,6 +76694,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -77371,6 +77577,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -78055,6 +78265,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -78619,6 +78833,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -79195,6 +79413,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -79757,6 +79979,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -80378,6 +80604,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -80999,6 +81229,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -81865,6 +82099,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -82456,6 +82694,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -83029,6 +83271,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -83598,6 +83844,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -84156,6 +84406,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -84731,6 +84985,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -85307,6 +85565,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -85877,6 +86139,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -86585,6 +86851,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -87167,6 +87437,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -88120,6 +88394,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -88706,6 +88984,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -89284,6 +89566,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -90002,6 +90288,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -90627,6 +90917,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -91376,6 +91670,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -92342,6 +92640,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -93037,6 +93339,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -93624,6 +93930,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -94306,6 +94616,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -95012,6 +95326,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -95634,6 +95952,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -96201,6 +96523,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -96833,6 +97159,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -97400,6 +97730,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -98027,6 +98361,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -98653,6 +98991,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -99271,6 +99613,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -99896,6 +100242,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -100522,6 +100872,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -101140,6 +101494,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -101767,6 +102125,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -102344,6 +102706,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -102911,6 +103277,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -103529,6 +103899,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -104155,6 +104529,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -104773,6 +105151,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -105404,6 +105786,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -106025,6 +106411,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -106643,6 +107033,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -107585,6 +107979,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -108328,6 +108726,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -108949,6 +109351,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -109593,6 +109999,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -110463,6 +110873,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -111029,6 +111443,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -111579,6 +111997,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -112179,6 +112601,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -112837,6 +113263,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -114202,6 +114632,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -114900,6 +115334,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -115466,6 +115904,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -116056,6 +116498,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -116609,6 +117055,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -117355,8 +117805,8 @@
           "content": {
             "application/json": {
               "example": {
-                "x": 3.0,
-                "y": -1.0
+                "x": 3,
+                "y": -1
               },
               "schema": {
                 "properties": {
@@ -117411,6 +117861,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -118106,6 +118560,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -122187,6 +122645,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -123291,6 +123753,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -123876,6 +124342,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -124615,6 +125085,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -125245,6 +125719,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -125880,6 +126358,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -126449,6 +126931,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -127004,6 +127490,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -127556,6 +128046,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -128106,6 +128600,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -128656,6 +129154,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -129287,6 +129789,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -129849,6 +130355,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -130399,6 +130909,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -131073,6 +131587,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -132163,6 +132681,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -132833,6 +133355,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -133413,6 +133939,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -134181,6 +134711,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -134812,6 +135346,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -135447,6 +135985,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -136266,6 +136808,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -137400,6 +137946,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -138033,6 +138583,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -138624,6 +139178,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -139407,6 +139965,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -139979,6 +140541,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -140557,6 +141123,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -141168,6 +141738,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -141745,6 +142319,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -142314,6 +142892,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -143186,6 +143768,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -143762,6 +144348,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -144338,6 +144928,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -144905,6 +145499,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -145649,6 +146247,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -146415,6 +147017,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -147146,6 +147752,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -147796,6 +148406,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -148500,6 +149114,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -149075,6 +149693,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -149635,6 +150257,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -150210,6 +150836,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -150776,6 +151406,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -151363,6 +151997,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -151947,6 +152585,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -152533,6 +153175,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -153137,6 +153783,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -154293,6 +154943,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -154871,6 +155525,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -155508,6 +156166,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -156945,6 +157607,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -158272,6 +158938,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -158909,6 +159579,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -159767,6 +160441,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -161134,6 +161812,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -161697,6 +162379,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -162259,6 +162945,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -163423,6 +164113,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -163991,6 +164685,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -166550,6 +167248,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -167139,6 +167841,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -167938,6 +168644,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -168733,6 +169443,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -169585,6 +170299,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
