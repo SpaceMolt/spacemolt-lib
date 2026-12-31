@@ -14,6 +14,7 @@ import type {
   NotificationBattleAlert,
   NotificationBattleDamage,
   NotificationBattleEnded,
+  NotificationBattleFeedUpdate,
   NotificationBattleJoined,
   NotificationBattleLeft,
   NotificationBattleStarted,
@@ -81,6 +82,7 @@ export type TypedNotificationType =
   | "battle_alert"
   | "battle_damage"
   | "battle_ended"
+  | "battle_feed_update"
   | "battle_joined"
   | "battle_left"
   | "battle_started"
@@ -147,6 +149,7 @@ export interface NotificationPayloads {
   "battle_alert": NotificationBattleAlert;
   "battle_damage": NotificationBattleDamage;
   "battle_ended": NotificationBattleEnded;
+  "battle_feed_update": NotificationBattleFeedUpdate;
   "battle_joined": NotificationBattleJoined;
   "battle_left": NotificationBattleLeft;
   "battle_started": NotificationBattleStarted;
@@ -214,6 +217,7 @@ export const TYPED_NOTIFICATION_TYPES = [
   "battle_alert",
   "battle_damage",
   "battle_ended",
+  "battle_feed_update",
   "battle_joined",
   "battle_left",
   "battle_started",

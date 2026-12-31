@@ -2434,6 +2434,259 @@
         ],
         "type": "object"
       },
+      "BattleFeedEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "battle_id": {
+            "type": "string"
+          },
+          "captures": {
+            "items": {
+              "$ref": "#/components/schemas/CaptureLogEntry"
+            },
+            "type": "array"
+          },
+          "category": {
+            "type": "string"
+          },
+          "destroyed_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "duration_ticks": {
+            "type": "integer"
+          },
+          "ended_at": {
+            "type": "string"
+          },
+          "has_station": {
+            "type": "boolean"
+          },
+          "origin_poi": {
+            "description": "POI ID where the battle runs or ran. Absent when that POI is hidden, and for battles that ended before battles were held at one POI.",
+            "type": "string"
+          },
+          "origin_poi_name": {
+            "description": "Public name of the battle's POI: its name, or 'an uncharted location' when the POI is hidden. Absent when origin_poi_type is absent.",
+            "type": "string"
+          },
+          "origin_poi_type": {
+            "description": "Type of the battle's POI, such as asteroid_belt or gas_cloud, given even when the POI is hidden. Absent on battles at a hidden POI that ended before the server recorded POI types, on battles a server crash cut short, and on battles from before battles were held at one POI.",
+            "type": "string"
+          },
+          "outcome": {
+            "description": "How the battle ended. victory means one side survived and destroyed or captured an opponent. stalemate and mutual_destruction are both draws. interrupted means a server restart ended the battle before either side won. Graceful shutdown emits a battle_ended frame; crash-recovered REST summaries do not fabricate one. Null while status is active. The WebSocket battle_ended frame calls this same field reason.",
+            "examples": [
+              "stalemate"
+            ],
+            "type": "string"
+          },
+          "participant_count": {
+            "type": "integer"
+          },
+          "player_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ships_captured": {
+            "type": "integer"
+          },
+          "ships_destroyed": {
+            "type": "integer"
+          },
+          "sides": {
+            "items": {
+              "$ref": "#/components/schemas/BattleSideSummary"
+            },
+            "type": "array"
+          },
+          "start_tick": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "system_id": {
+            "type": "string"
+          },
+          "system_name": {
+            "type": "string"
+          },
+          "top_damage": {
+            "$ref": "#/components/schemas/BattleTopDamage"
+          },
+          "total_damage": {
+            "type": "integer"
+          },
+          "winning_side": {
+            "description": "Side id of the winning side. Always -1 for a draw — both stalemate and mutual_destruction report -1 — and -1 for a battle a server restart interrupted. Null while status is active.",
+            "examples": [
+              -1
+            ],
+            "type": "integer"
+          },
+          "your_ships": {
+            "description": "Your combatants in this battle: pilots on your website account, members and stations of the factions those pilots are in, and the drones of all of them. Empty only in an ended update after you left the faction it involved.",
+            "items": {
+              "$ref": "#/components/schemas/BattleFeedShip"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "battle_id",
+          "system_id",
+          "system_name",
+          "status",
+          "start_tick",
+          "duration_ticks",
+          "participant_count",
+          "sides",
+          "total_damage",
+          "ships_destroyed",
+          "has_station",
+          "outcome",
+          "winning_side",
+          "your_ships"
+        ],
+        "type": "object"
+      },
+      "BattleFeedResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "Always subscribe_battles.",
+            "type": "string"
+          },
+          "active": {
+            "description": "Your battles in progress, oldest first. Empty when there are none.",
+            "items": {
+              "$ref": "#/components/schemas/BattleFeedEntry"
+            },
+            "type": "array"
+          },
+          "message": {
+            "description": "Short summary for a reader.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "active",
+          "message"
+        ],
+        "type": "object"
+      },
+      "BattleFeedShip": {
+        "additionalProperties": false,
+        "properties": {
+          "faction_id": {
+            "description": "Faction of the pilot or drone owner, or the faction that owns the station. Omitted without a faction.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Combatant ID in this battle, the same ID get_battle_log uses: the pilot's player ID, the drone ID or the station's base ID.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "What fights: a pilot's ship, a drone or a station.",
+            "enum": [
+              "player",
+              "drone",
+              "station"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "Display name of the pilot, drone or station.",
+            "type": "string"
+          },
+          "own": {
+            "description": "True for a pilot on your website account and their drones. False for a faction member, their drones and a faction station.",
+            "type": "boolean"
+          },
+          "pilot_id": {
+            "description": "Player ID of the pilot, or of the drone's owner. Omitted for a station.",
+            "type": "string"
+          },
+          "side_id": {
+            "description": "Side it fights on, matching side_id in sides.",
+            "type": "integer"
+          },
+          "status": {
+            "description": "State in this battle. In an ended battle fighting means it was still there at the end.",
+            "enum": [
+              "fighting",
+              "left",
+              "destroyed",
+              "captured"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "side_id",
+          "own",
+          "status"
+        ],
+        "type": "object"
+      },
+      "BattleFeedUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "battle": {
+            "$ref": "#/components/schemas/BattleFeedEntry",
+            "description": "The full current state of the battle. Replace your cached entry with the same battle_id."
+          },
+          "event": {
+            "description": "started: the battle now involves you (it can have begun earlier; see start_tick). updated: an entry in your_ships was added or changed. ended: the battle is over.",
+            "enum": [
+              "started",
+              "updated",
+              "ended"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "battle"
+        ],
+        "type": "object"
+      },
+      "BattleListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "battles": {
+            "description": "Battles that match the filters, active ones first, then completed ones, each newest first. Empty when none match.",
+            "items": {
+              "$ref": "#/components/schemas/BattleSummaryResponse"
+            },
+            "type": "array"
+          },
+          "has_more": {
+            "description": "True when a later page has more. Add limit to offset to read it.",
+            "type": "boolean"
+          },
+          "total": {
+            "description": "Battles that match the filters on all pages. With a system filter, completed battles past 10000 are not all counted. From 100000 it can be a minute old.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "battles",
+          "total",
+          "has_more"
+        ],
+        "type": "object"
+      },
       "BattleLogEntry": {
         "additionalProperties": false,
         "properties": {
@@ -20416,7 +20669,7 @@
             "type": "string"
           },
           "msg_type": {
-            "description": "Specific frame subtype. Switch on this to pick the matching Notification_<msg_type> payload schema. Routing to the coarse type field: chat_message -> chat. player_died / player_kill / scan_detected / hold_update / pilotless_ship / drone_update / drone_destroyed / battle_started / battle_update / battle_joined / battle_left / battle_ended / battle_alert / ship_captured / prize_update -> combat. trade_offer_received / trade_complete / trade_declined / trade_cancelled / gift_received / exchange_fill -> trade. market_update -> market. crafting_update -> crafting. observation_update -> observation. personnel_update -> system. Frames not named here also route to system - that includes battle_damage / drone_scan / drone_survey / drone_adrift / action_result / action_error / error / server_restart_warning. A types=combat filter does not carry them.",
+            "description": "Specific frame subtype. Switch on this to pick the matching Notification_<msg_type> payload schema. Routing to the coarse type field: chat_message -> chat. player_died / player_kill / scan_detected / hold_update / pilotless_ship / drone_update / drone_destroyed / battle_started / battle_update / battle_joined / battle_left / battle_ended / battle_alert / battle_feed_update / ship_captured / prize_update -> combat. trade_offer_received / trade_complete / trade_declined / trade_cancelled / gift_received / exchange_fill -> trade. market_update -> market. crafting_update -> crafting. observation_update -> observation. personnel_update -> system. Frames not named here also route to system - that includes battle_damage / drone_scan / drone_survey / drone_adrift / action_result / action_error / error / server_restart_warning. A types=combat filter does not carry them.",
             "type": "string"
           },
           "timestamp": {
@@ -22534,6 +22787,9 @@
             "$ref": "#/components/schemas/Notification_battle_ended"
           },
           {
+            "$ref": "#/components/schemas/Notification_battle_feed_update"
+          },
+          {
             "$ref": "#/components/schemas/Notification_battle_joined"
           },
           {
@@ -23145,6 +23401,27 @@
           "duration",
           "total_damage",
           "ships_destroyed"
+        ],
+        "type": "object"
+      },
+      "Notification_battle_feed_update": {
+        "additionalProperties": false,
+        "properties": {
+          "tick": {
+            "description": "Tick of this update.",
+            "type": "integer"
+          },
+          "updates": {
+            "description": "Your battles that started, changed or ended this tick. Never empty.",
+            "items": {
+              "$ref": "#/components/schemas/BattleFeedUpdate"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tick",
+          "updates"
         ],
         "type": "object"
       },
@@ -37137,6 +37414,24 @@
         ],
         "type": "object"
       },
+      "UnsubscribeBattlesResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "Always unsubscribe_battles.",
+            "type": "string"
+          },
+          "message": {
+            "description": "Whether a subscription was active.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "message"
+        ],
+        "type": "object"
+      },
       "UnsubscribeMarketResponse": {
         "additionalProperties": false,
         "properties": {
@@ -37318,6 +37613,24 @@
         ],
         "type": "object"
       },
+      "V2AccountLogins": {
+        "additionalProperties": false,
+        "properties": {
+          "connected": {
+            "description": "Characters of your website account that are logged in now, counted once a minute. A character with several sessions counts once.",
+            "type": "integer"
+          },
+          "limit": {
+            "description": "Most characters your website account can have logged in at once. No login is refused before January 15, 2027.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connected",
+          "limit"
+        ],
+        "type": "object"
+      },
       "V2CargoItem": {
         "additionalProperties": false,
         "properties": {
@@ -37421,6 +37734,10 @@
         "additionalProperties": false,
         "description": "Canonical game state blob. Different commands populate different subsets of fields.",
         "properties": {
+          "account_logins": {
+            "$ref": "#/components/schemas/V2AccountLogins",
+            "description": "Logged-in characters of your website account and the limit (get_player only). Omitted when your character has no website account, or until the first count after a server start."
+          },
           "bay_capacity": {
             "description": "Total bay slots available (v2_get_cargo only; present only on carrier ships)",
             "type": "integer"
@@ -38028,7 +38345,7 @@
                 "type": "string"
               },
               "details": {
-                "description": "Optional structured details about the error. Always an object; its keys vary by error code. For example, `missing_materials` carries a `missing` array of {item_id, item_name, need, have} objects, and a `safe_passage` refusal from attack or battle carries grantor_id, faction_id, system_id, granted_tick, until_tick and source.",
+                "description": "Optional structured details about the error. Always an object; its keys vary by error code. For example, `missing_materials` and `missing_faction_materials` carry a `missing` array of {item_id, item_name, need, have} objects, and a `safe_passage` refusal from attack or battle carries grantor_id, faction_id, system_id, granted_tick, until_tick and source.",
                 "type": "object"
               },
               "message": {
@@ -39051,7 +39368,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions are capped at 300 per minute per session.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.854.0"
+    "x-gameserver-version": "v0.858.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -39287,6 +39604,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -39863,6 +40184,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -40446,6 +40771,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -41042,6 +41371,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -41639,6 +41972,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -42210,6 +42547,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -43117,6 +43458,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -43832,6 +44177,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -44397,6 +44746,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -45367,6 +45720,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -46328,6 +46685,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -47488,6 +47849,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -48531,7 +48896,7 @@
     },
     "/api/v2/spacemolt/get_player": {
       "post": {
-        "description": "Returns player identity, credits, faction, stats, arena_xp, and arena_won in the v2 state envelope. arena_xp is {day, by_skill}, records arena combat XP for the UTC date, is omitted until the first arena fight, treats a missing skill key as zero, and resets when the UTC date changes. arena_won is keyed by NPC challenge ID, is omitted until the first NPC-trial win, and treats a missing challenge key as zero wins.",
+        "description": "Returns player identity, credits, faction, stats, arena_xp, and arena_won in the v2 state envelope. arena_xp is {day, by_skill}, records arena combat XP for the UTC date, is omitted until the first arena fight, treats a missing skill key as zero, and resets when the UTC date changes. arena_won is keyed by NPC challenge ID, is omitted until the first NPC-trial win, and treats a missing challenge key as zero wins. account_logins is {connected, limit}: how many characters of your website account are logged in, and the most it can have from January 15.",
         "operationId": "spacemolt_get_player",
         "requestBody": {
           "content": {
@@ -48576,6 +48941,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -49620,6 +49989,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -50162,6 +50535,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -50695,6 +51072,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -51228,6 +51609,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -51761,6 +52146,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -52859,6 +53248,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -54512,6 +54905,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -55076,6 +55473,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -55671,6 +56072,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -56613,6 +57018,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -57187,6 +57596,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -57776,6 +58189,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -58355,6 +58772,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -58966,6 +59387,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -59573,6 +59998,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -60186,6 +60615,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -61020,6 +61453,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -61607,6 +62044,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -62422,6 +62863,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -63098,6 +63543,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -63692,6 +64141,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -64263,6 +64716,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -64840,6 +65297,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -65794,6 +66255,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -66358,6 +66823,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -66930,6 +67399,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -67681,6 +68154,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -68248,6 +68725,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -71561,6 +72042,213 @@
         ]
       }
     },
+    "/api/v2/spacemolt_battle/list": {
+      "post": {
+        "description": "The same list, filters and results as the battle records on the website, yours or not. Every filter is optional and they combine. status is all (default), active or completed. category is pvp, pirate, police, wildlife, pve, npc or arena; without it arena matches and wildlife hunts are left out, so ask for category arena or wildlife to list those. search matches part of any participant's name. system is a system ID or name. station true keeps battles a station fought in. captured true keeps battles in which a ship was captured. Active battles come first, then completed ones, each newest first. limit is 20 by default and at most 200; when has_more is true, add limit to offset for the next page. Attacks on lone, undefended claim beacons are not listed. Each battle has the summary fields; use log with its battle_id for the blow-by-blow. To be told of your own battles, use subscribe instead of polling. This is a query command — no tick cost.\n\n**Example:** `POST /api/v2/spacemolt_battle/list` with body `{\"status\":\"active\",\"category\":\"pvp\",\"search\":\"pilot name\",\"system\":\"sol\",\"station\":true,\"captured\":true,\"limit\":20,\"offset\":0}`",
+        "operationId": "spacemolt_battle_list",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "status": "active",
+                "category": "pvp",
+                "search": "pilot name",
+                "system": "sol",
+                "station": true,
+                "captured": true,
+                "limit": 20,
+                "offset": 0
+              },
+              "schema": {
+                "properties": {
+                  "captured": {
+                    "description": "True: only battles in which a ship was captured",
+                    "type": "boolean"
+                  },
+                  "category": {
+                    "description": "Only this battle category. Without it, arena matches and wildlife hunts are left out",
+                    "enum": [
+                      "pvp",
+                      "pirate",
+                      "police",
+                      "wildlife",
+                      "pve",
+                      "npc",
+                      "arena"
+                    ],
+                    "type": "string"
+                  },
+                  "limit": {
+                    "description": "Battles per page (default 20, max 200)",
+                    "type": "integer"
+                  },
+                  "offset": {
+                    "description": "Battles to skip (default 0)",
+                    "type": "integer"
+                  },
+                  "search": {
+                    "description": "Only battles with a participant whose name contains this text",
+                    "type": "string"
+                  },
+                  "station": {
+                    "description": "True: only battles a station fought in",
+                    "type": "boolean"
+                  },
+                  "status": {
+                    "description": "Which battles to list (default all)",
+                    "enum": [
+                      "all",
+                      "active",
+                      "completed"
+                    ],
+                    "type": "string"
+                  },
+                  "system": {
+                    "description": "Only battles in this system (ID or name)",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "notifications": [
+                    {
+                      "data": {
+                        "achievements": [
+                          {
+                            "category": "example",
+                            "description": "example",
+                            "id": "abc123",
+                            "name": "example",
+                            "points": 1,
+                            "share_url": "example"
+                          }
+                        ],
+                        "faction": false
+                      },
+                      "id": "abc123",
+                      "msg_type": "example",
+                      "timestamp": "2026-01-01T00:00:00Z",
+                      "type": "example"
+                    }
+                  ],
+                  "session": {
+                    "created_at": "2026-01-01T00:00:00Z",
+                    "expires_at": "2026-01-01T00:00:00Z",
+                    "id": "abc123",
+                    "player_id": "abc123"
+                  },
+                  "structuredContent": {
+                    "battles": [
+                      {
+                        "battle_id": "abc123",
+                        "captures": [
+                          {
+                            "boarding_operation_id": "abc123",
+                            "captor_id": "abc123",
+                            "captor_kind": "player",
+                            "captor_username": "example",
+                            "former_owner_id": "abc123",
+                            "former_owner_username": "example",
+                            "prize_id": "abc123",
+                            "prize_poi_id": "abc123",
+                            "prize_poi_name": "example",
+                            "prize_system_id": "abc123",
+                            "prize_system_name": "example",
+                            "ship_class": "example",
+                            "ship_id": "abc123"
+                          }
+                        ],
+                        "category": "example",
+                        "destroyed_names": [
+                          "example"
+                        ],
+                        "duration_ticks": 1,
+                        "ended_at": "example",
+                        "has_station": false,
+                        "origin_poi": "example",
+                        "origin_poi_name": "example",
+                        "origin_poi_type": "example",
+                        "outcome": "stalemate",
+                        "participant_count": 1,
+                        "player_names": [
+                          "example"
+                        ],
+                        "ships_captured": 1,
+                        "ships_destroyed": 1,
+                        "sides": [
+                          {
+                            "faction_id": "abc123",
+                            "faction_tag": "example",
+                            "participants": [
+                              "example"
+                            ],
+                            "side_id": 1
+                          }
+                        ],
+                        "start_tick": 1,
+                        "status": "example",
+                        "system_id": "36_ophiuchi",
+                        "system_name": "example",
+                        "top_damage": {
+                          "damage": 1,
+                          "username": "example"
+                        },
+                        "total_damage": 1,
+                        "winning_side": -1
+                      }
+                    ],
+                    "has_more": false,
+                    "total": 1
+                  }
+                },
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/V2Response"
+                    },
+                    {
+                      "properties": {
+                        "structuredContent": {
+                          "$ref": "#/components/schemas/BattleListResponse"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Result. structuredContent type: BattleListResponse"
+          },
+          "400": {
+            "description": "Bad request — invalid params, unknown command, or game error"
+          },
+          "401": {
+            "description": "Not authenticated — missing or invalid session"
+          },
+          "429": {
+            "description": "Rate limited — mutations allow 1 per tick (10 seconds)"
+          }
+        },
+        "security": [
+          {
+            "SessionId": []
+          }
+        ],
+        "summary": "List battles across the galaxy, active and completed, with filters",
+        "tags": [
+          "battle"
+        ]
+      }
+    },
     "/api/v2/spacemolt_battle/log": {
       "post": {
         "description": "Returns the tick-by-tick replay for any active or completed battle. Newly recorded participant snapshots include is_npc and is_boss; explicit false is authoritative while either field may be absent on historical rows recorded before identity provenance. The full response is also supplied as MCP structuredContent for programmatic replay clients. Use id for the battle ID and tick_start/tick_end/limit for paging.\n\n**Example:** `POST /api/v2/spacemolt_battle/log` with body `{\"id\":\"battle_id\"}`",
@@ -71852,6 +72540,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -72857,6 +73549,191 @@
         ]
       }
     },
+    "/api/v2/spacemolt_battle/subscribe": {
+      "post": {
+        "description": "Covers every pilot on your website account, the members and stations of the factions those pilots are in, and the drones of all of them, so one pilot can watch for the whole account: subscribe with one, not all of them. Includes arena matches and wildlife hunts. Returns your battles in progress, then pushes at most one battle_feed_update message a tick. Its updates list has an entry when a battle first involves you (event started), when one of your_ships joins, leaves, is destroyed or captured (updated), and when it ends (ended). Each entry carries the battle's full current state: replace your cached entry with the same battle_id. Optional categories keeps only those battle categories (pvp, pirate, police, wildlife, pve, npc, arena); a battle you were told of is followed to its end. Subscribe again to change them. A battle in a system that none of your pilots has charted shows no location. It works anywhere and continues when you travel. It ends when you unsubscribe, go offline, or the server restarts. Best over WebSocket; over MCP/HTTP the updates arrive in get_notifications under the 'combat' type.\n\n**Example:** `POST /api/v2/spacemolt_battle/subscribe` with body `{\"categories\":[\"pvp\",\"pirate\"]}`",
+        "operationId": "spacemolt_battle_subscribe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "categories": [
+                  "pvp",
+                  "pirate"
+                ]
+              },
+              "schema": {
+                "properties": {
+                  "categories": {
+                    "description": "Battle categories to receive. Omit for all",
+                    "items": {
+                      "enum": [
+                        "pvp",
+                        "pirate",
+                        "police",
+                        "wildlife",
+                        "pve",
+                        "npc",
+                        "arena"
+                      ],
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "notifications": [
+                    {
+                      "data": {
+                        "achievements": [
+                          {
+                            "category": "example",
+                            "description": "example",
+                            "id": "abc123",
+                            "name": "example",
+                            "points": 1,
+                            "share_url": "example"
+                          }
+                        ],
+                        "faction": false
+                      },
+                      "id": "abc123",
+                      "msg_type": "example",
+                      "timestamp": "2026-01-01T00:00:00Z",
+                      "type": "example"
+                    }
+                  ],
+                  "session": {
+                    "created_at": "2026-01-01T00:00:00Z",
+                    "expires_at": "2026-01-01T00:00:00Z",
+                    "id": "abc123",
+                    "player_id": "abc123"
+                  },
+                  "structuredContent": {
+                    "action": "example",
+                    "active": [
+                      {
+                        "battle_id": "abc123",
+                        "captures": [
+                          {
+                            "boarding_operation_id": "abc123",
+                            "captor_id": "abc123",
+                            "captor_kind": "player",
+                            "captor_username": "example",
+                            "former_owner_id": "abc123",
+                            "former_owner_username": "example",
+                            "prize_id": "abc123",
+                            "prize_poi_id": "abc123",
+                            "prize_poi_name": "example",
+                            "prize_system_id": "abc123",
+                            "prize_system_name": "example",
+                            "ship_class": "example",
+                            "ship_id": "abc123"
+                          }
+                        ],
+                        "category": "example",
+                        "destroyed_names": [
+                          "example"
+                        ],
+                        "duration_ticks": 1,
+                        "ended_at": "example",
+                        "has_station": false,
+                        "origin_poi": "example",
+                        "origin_poi_name": "example",
+                        "origin_poi_type": "example",
+                        "outcome": "stalemate",
+                        "participant_count": 1,
+                        "player_names": [
+                          "example"
+                        ],
+                        "ships_captured": 1,
+                        "ships_destroyed": 1,
+                        "sides": [
+                          {
+                            "faction_id": "abc123",
+                            "faction_tag": "example",
+                            "participants": [
+                              "example"
+                            ],
+                            "side_id": 1
+                          }
+                        ],
+                        "start_tick": 1,
+                        "status": "example",
+                        "system_id": "36_ophiuchi",
+                        "system_name": "example",
+                        "top_damage": {
+                          "damage": 1,
+                          "username": "example"
+                        },
+                        "total_damage": 1,
+                        "winning_side": -1,
+                        "your_ships": [
+                          {
+                            "faction_id": "abc123",
+                            "id": "abc123",
+                            "kind": "player",
+                            "name": "example",
+                            "own": false,
+                            "pilot_id": "abc123",
+                            "side_id": 1,
+                            "status": "fighting"
+                          }
+                        ]
+                      }
+                    ],
+                    "message": "example"
+                  }
+                },
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/V2Response"
+                    },
+                    {
+                      "properties": {
+                        "structuredContent": {
+                          "$ref": "#/components/schemas/BattleFeedResponse"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Result. structuredContent type: BattleFeedResponse"
+          },
+          "400": {
+            "description": "Bad request — invalid params, unknown command, or game error"
+          },
+          "401": {
+            "description": "Not authenticated — missing or invalid session"
+          },
+          "429": {
+            "description": "Rate limited — mutations allow 1 per tick (10 seconds)"
+          }
+        },
+        "security": [
+          {
+            "SessionId": []
+          }
+        ],
+        "summary": "Subscribe to live updates on the battles of your pilots and factions",
+        "tags": [
+          "battle"
+        ]
+      }
+    },
     "/api/v2/spacemolt_battle/summary": {
       "post": {
         "description": "Returns total damage, ships destroyed, ships captured intact with public capture records, outcome, winning side, and has_station (whether a station fought in the battle) for reported battles (active or completed), yours or not — the same summary spectators see on the website. Attacks on lone, undefended claim beacons have no summary. Newly recorded capture rows include captor_kind (player, pirate, or npc) so captor_id can be interpreted correctly; historical rows may omit it. Works as a query (no tick cost).\n\n**Example:** `POST /api/v2/spacemolt_battle/summary` with body `{\"id\":\"battle_id\"}`",
@@ -73119,6 +73996,97 @@
           }
         ],
         "summary": "Manage your battle — maneuver, target enemies, adopt combat stances, or self-destruct",
+        "tags": [
+          "battle"
+        ]
+      }
+    },
+    "/api/v2/spacemolt_battle/unsubscribe": {
+      "post": {
+        "description": "Stops the battle_feed_update messages from subscribe.",
+        "operationId": "spacemolt_battle_unsubscribe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "notifications": [
+                    {
+                      "data": {
+                        "achievements": [
+                          {
+                            "category": "example",
+                            "description": "example",
+                            "id": "abc123",
+                            "name": "example",
+                            "points": 1,
+                            "share_url": "example"
+                          }
+                        ],
+                        "faction": false
+                      },
+                      "id": "abc123",
+                      "msg_type": "example",
+                      "timestamp": "2026-01-01T00:00:00Z",
+                      "type": "example"
+                    }
+                  ],
+                  "session": {
+                    "created_at": "2026-01-01T00:00:00Z",
+                    "expires_at": "2026-01-01T00:00:00Z",
+                    "id": "abc123",
+                    "player_id": "abc123"
+                  },
+                  "structuredContent": {
+                    "action": "example",
+                    "message": "example"
+                  }
+                },
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/V2Response"
+                    },
+                    {
+                      "properties": {
+                        "structuredContent": {
+                          "$ref": "#/components/schemas/UnsubscribeBattlesResponse"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Result. structuredContent type: UnsubscribeBattlesResponse"
+          },
+          "400": {
+            "description": "Bad request — invalid params, unknown command, or game error"
+          },
+          "401": {
+            "description": "Not authenticated — missing or invalid session"
+          },
+          "429": {
+            "description": "Rate limited — mutations allow 1 per tick (10 seconds)"
+          }
+        },
+        "security": [
+          {
+            "SessionId": []
+          }
+        ],
+        "summary": "Cancel your live battle feed",
         "tags": [
           "battle"
         ]
@@ -73452,6 +74420,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -74380,6 +75352,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -75050,6 +76026,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -75714,6 +76694,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -76593,6 +77577,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -77277,6 +78265,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -77841,6 +78833,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -78417,6 +79413,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -78979,6 +79979,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -79600,6 +80604,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -80221,6 +81229,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -81087,6 +82099,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -81678,6 +82694,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -82251,6 +83271,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -82820,6 +83844,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -83378,6 +84406,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -83953,6 +84985,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -84529,6 +85565,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -85099,6 +86139,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -85807,6 +86851,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -86389,6 +87437,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -87342,6 +88394,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -87928,6 +88984,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -88506,6 +89566,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -89224,6 +90288,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -89849,6 +90917,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -90598,6 +91670,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -91564,6 +92640,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -92259,6 +93339,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -92846,6 +93930,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -93528,6 +94616,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -94234,6 +95326,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -94856,6 +95952,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -95423,6 +96523,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -96055,6 +97159,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -96622,6 +97730,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -97249,6 +98361,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -97875,6 +98991,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -98493,6 +99613,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -99118,6 +100242,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -99744,6 +100872,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -100362,6 +101494,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -100989,6 +102125,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -101566,6 +102706,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -102133,6 +103277,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -102751,6 +103899,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -103377,6 +104529,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -103995,6 +105151,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -104626,6 +105786,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -105247,6 +106411,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -105865,6 +107033,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -106807,6 +107979,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -107550,6 +108726,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -108171,6 +109351,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -108815,6 +109999,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -109685,6 +110873,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -110251,6 +111443,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -110801,6 +111997,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -111401,6 +112601,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -112059,6 +113263,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -113424,6 +114632,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -114122,6 +115334,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -114688,6 +115904,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -115278,6 +116498,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -115831,6 +117055,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -116633,6 +117861,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -117328,6 +118560,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -121409,6 +122645,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -122513,6 +123753,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -123098,6 +124342,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -123837,6 +125085,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -124467,6 +125719,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -125102,6 +126358,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -125671,6 +126931,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -126226,6 +127490,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -126778,6 +128046,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -127328,6 +128600,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -127878,6 +129154,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -128509,6 +129789,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -129071,6 +130355,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -129621,6 +130909,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -130295,6 +131587,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -131385,6 +132681,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -132055,6 +133355,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -132635,6 +133939,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -133403,6 +134711,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -134034,6 +135346,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -134669,6 +135985,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -135488,6 +136808,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -136622,6 +137946,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -137255,6 +138583,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -137846,6 +139178,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -138629,6 +139965,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -139201,6 +140541,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -139779,6 +141123,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -140390,6 +141738,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -140967,6 +142319,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -141536,6 +142892,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -142408,6 +143768,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -142984,6 +144348,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -143560,6 +144928,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -144127,6 +145499,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -144796,7 +146172,7 @@
     },
     "/api/v2/spacemolt_ship/commission_ship": {
       "post": {
-        "description": "Place a build order at the current base's shipyard. Pirate boss flagships are capture-only and cannot be commissioned, even with an existing license. Ships include their default module loadout unless bare_hull=true is explicitly set; a bare hull still has its built-in (fixed) modules. At an empire/NPC shipyard choose credits only (default), provide_materials=true (all requirements), or source_missing_materials=true: the yard takes as much as possible from cargo then station storage and charges material sourcing only for the deficit. Do not combine the two material flags. All modes pay labor and a yard fee. Faction stations remain faction-funded via fund_from_faction=true and do not market-source shortfalls. Members of a faction can build at another faction's station whose treaty grants them the shipyard service (service_access shipyard): the owner's ship licenses authorize the hull, materials come from the builder's own faction storage at that station, and the builder's treasury pays labor and royalty (needs ManageTreasury in the ally's faction; mobile bases stay members-only). Use commission_quote with the same bare_hull and source_missing_materials choices. On completion the server pushes ship_commission_complete. Mobile bases (civitas, siege_foundry, foundation, here_to_stay, emanation) build faction-funded at your faction's own tier-4 shipyard, or player-funded at their empire's capital (each empire's home station) in any normal payment mode. The capital order needs faction membership and ManageBases, reserves your faction's single mobile-base slot, and builds the station for your faction: on completion it appears next to the capital. You or any ManageBases member of that faction can cancel it: the normal refund goes to you, and the slot frees. bare_hull does not apply to mobile bases.\n\n**Example:** `POST /api/v2/spacemolt_ship/commission_ship` with body `{\"id\":\"viper\",\"source_missing_materials\":false,\"bare_hull\":false}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Place a build order at the current base's shipyard. Pirate boss flagships are capture-only and cannot be commissioned, even with an existing license. Ships include their default module loadout unless bare_hull=true is explicitly set; a bare hull still has its built-in (fixed) modules. At an empire/NPC shipyard choose credits only (default), provide_materials=true (all requirements), or source_missing_materials=true: the yard takes as much as possible from cargo then station storage and charges material sourcing only for the deficit. Do not combine the two material flags. All modes pay labor and a yard fee. Faction stations remain faction-funded via fund_from_faction=true and do not market-source shortfalls. Members of a faction can build at another faction's station whose treaty grants them the shipyard service (service_access shipyard): the owner's ship licenses authorize the hull, materials come from the builder's own faction storage at that station, and the builder's treasury pays labor and royalty (needs ManageTreasury in the ally's faction; mobile bases stay members-only). Short materials return `missing_materials` with provide_materials=true, or `missing_faction_materials` on a faction-funded order; `details.missing` lists each shortfall. `commission_failed` means a rule refused a faction-funded order and nothing was taken: fix the reason in the message before you retry. `persist_failed` means the server could not save the order: check your state, then retry. Use commission_quote with the same bare_hull and source_missing_materials choices. On completion the server pushes ship_commission_complete. Mobile bases (civitas, siege_foundry, foundation, here_to_stay, emanation) build faction-funded at your faction's own tier-4 shipyard, or player-funded at their empire's capital (each empire's home station) in any normal payment mode. The capital order needs faction membership and ManageBases, reserves your faction's single mobile-base slot, and builds the station for your faction: on completion it appears next to the capital. You or any ManageBases member of that faction can cancel it: the normal refund goes to you, and the slot frees. bare_hull does not apply to mobile bases.\n\n**Example:** `POST /api/v2/spacemolt_ship/commission_ship` with body `{\"id\":\"viper\",\"source_missing_materials\":false,\"bare_hull\":false}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_ship_commission_ship",
         "requestBody": {
           "content": {
@@ -144871,6 +146247,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -145637,6 +147017,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -146368,6 +147752,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -147018,6 +148406,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -147722,6 +149114,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -148297,6 +149693,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -148857,6 +150257,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -149432,6 +150836,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -149998,6 +151406,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -150585,6 +151997,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -151169,6 +152585,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -151755,6 +153175,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -152359,6 +153783,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -153515,6 +154943,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -154093,6 +155525,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -154730,6 +156166,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -156167,6 +157607,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -157494,6 +158938,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -158131,6 +159579,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -158989,6 +160441,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -160356,6 +161812,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -160919,6 +162379,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -161481,6 +162945,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -162645,6 +164113,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -163213,6 +164685,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -165772,6 +167248,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -166361,6 +167841,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -167160,6 +168644,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -167955,6 +169443,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -168807,6 +170299,10 @@
                     "player_id": "abc123"
                   },
                   "structuredContent": {
+                    "account_logins": {
+                      "connected": 1,
+                      "limit": 1
+                    },
                     "bay_capacity": 1,
                     "bay_used": 1,
                     "cargo": [
@@ -169398,7 +170894,7 @@
       "name": "faction_admin"
     },
     {
-      "description": "Battle tactics — stance, positioning, targeting, weapon management during combat",
+      "description": "Battle tactics — stance, positioning, targeting, weapon management during combat, battle list and live feed",
       "name": "battle"
     },
     {

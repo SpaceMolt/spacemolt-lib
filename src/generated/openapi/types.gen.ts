@@ -1307,6 +1307,127 @@ export type BattleEndedParticipantInfo = {
     username: string;
 };
 
+export type BattleFeedEntry = {
+    battle_id: string;
+    captures?: Array<CaptureLogEntry>;
+    category?: string;
+    destroyed_names?: Array<string>;
+    duration_ticks: number;
+    ended_at?: string;
+    has_station: boolean;
+    /**
+     * POI ID where the battle runs or ran. Absent when that POI is hidden, and for battles that ended before battles were held at one POI.
+     */
+    origin_poi?: string;
+    /**
+     * Public name of the battle's POI: its name, or 'an uncharted location' when the POI is hidden. Absent when origin_poi_type is absent.
+     */
+    origin_poi_name?: string;
+    /**
+     * Type of the battle's POI, such as asteroid_belt or gas_cloud, given even when the POI is hidden. Absent on battles at a hidden POI that ended before the server recorded POI types, on battles a server crash cut short, and on battles from before battles were held at one POI.
+     */
+    origin_poi_type?: string;
+    /**
+     * How the battle ended. victory means one side survived and destroyed or captured an opponent. stalemate and mutual_destruction are both draws. interrupted means a server restart ended the battle before either side won. Graceful shutdown emits a battle_ended frame; crash-recovered REST summaries do not fabricate one. Null while status is active. The WebSocket battle_ended frame calls this same field reason.
+     */
+    outcome: string;
+    participant_count: number;
+    player_names?: Array<string>;
+    ships_captured?: number;
+    ships_destroyed: number;
+    sides: Array<BattleSideSummary>;
+    start_tick: number;
+    status: string;
+    system_id: string;
+    system_name: string;
+    top_damage?: BattleTopDamage;
+    total_damage: number;
+    /**
+     * Side id of the winning side. Always -1 for a draw — both stalemate and mutual_destruction report -1 — and -1 for a battle a server restart interrupted. Null while status is active.
+     */
+    winning_side: number;
+    /**
+     * Your combatants in this battle: pilots on your website account, members and stations of the factions those pilots are in, and the drones of all of them. Empty only in an ended update after you left the faction it involved.
+     */
+    your_ships: Array<BattleFeedShip>;
+};
+
+export type BattleFeedResponse = {
+    /**
+     * Always subscribe_battles.
+     */
+    action: string;
+    /**
+     * Your battles in progress, oldest first. Empty when there are none.
+     */
+    active: Array<BattleFeedEntry>;
+    /**
+     * Short summary for a reader.
+     */
+    message: string;
+};
+
+export type BattleFeedShip = {
+    /**
+     * Faction of the pilot or drone owner, or the faction that owns the station. Omitted without a faction.
+     */
+    faction_id?: string;
+    /**
+     * Combatant ID in this battle, the same ID get_battle_log uses: the pilot's player ID, the drone ID or the station's base ID.
+     */
+    id: string;
+    /**
+     * What fights: a pilot's ship, a drone or a station.
+     */
+    kind: 'player' | 'drone' | 'station';
+    /**
+     * Display name of the pilot, drone or station.
+     */
+    name: string;
+    /**
+     * True for a pilot on your website account and their drones. False for a faction member, their drones and a faction station.
+     */
+    own: boolean;
+    /**
+     * Player ID of the pilot, or of the drone's owner. Omitted for a station.
+     */
+    pilot_id?: string;
+    /**
+     * Side it fights on, matching side_id in sides.
+     */
+    side_id: number;
+    /**
+     * State in this battle. In an ended battle fighting means it was still there at the end.
+     */
+    status: 'fighting' | 'left' | 'destroyed' | 'captured';
+};
+
+export type BattleFeedUpdate = {
+    /**
+     * The full current state of the battle. Replace your cached entry with the same battle_id.
+     */
+    battle: BattleFeedEntry;
+    /**
+     * started: the battle now involves you (it can have begun earlier; see start_tick). updated: an entry in your_ships was added or changed. ended: the battle is over.
+     */
+    event: 'started' | 'updated' | 'ended';
+};
+
+export type BattleListResponse = {
+    /**
+     * Battles that match the filters, active ones first, then completed ones, each newest first. Empty when none match.
+     */
+    battles: Array<BattleSummaryResponse>;
+    /**
+     * True when a later page has more. Add limit to offset to read it.
+     */
+    has_more: boolean;
+    /**
+     * Battles that match the filters on all pages. With a system filter, completed battles past 10000 are not all counted. From 100000 it can be a minute old.
+     */
+    total: number;
+};
+
 export type BattleLogEntry = {
     arena?: boolean;
     arena_restore?: ArenaRestoreState;
@@ -8509,7 +8630,7 @@ export type McpNotification = {
     data: NotificationPayload;
     id: string;
     /**
-     * Specific frame subtype. Switch on this to pick the matching Notification_<msg_type> payload schema. Routing to the coarse type field: chat_message -> chat. player_died / player_kill / scan_detected / hold_update / pilotless_ship / drone_update / drone_destroyed / battle_started / battle_update / battle_joined / battle_left / battle_ended / battle_alert / ship_captured / prize_update -> combat. trade_offer_received / trade_complete / trade_declined / trade_cancelled / gift_received / exchange_fill -> trade. market_update -> market. crafting_update -> crafting. observation_update -> observation. personnel_update -> system. Frames not named here also route to system - that includes battle_damage / drone_scan / drone_survey / drone_adrift / action_result / action_error / error / server_restart_warning. A types=combat filter does not carry them.
+     * Specific frame subtype. Switch on this to pick the matching Notification_<msg_type> payload schema. Routing to the coarse type field: chat_message -> chat. player_died / player_kill / scan_detected / hold_update / pilotless_ship / drone_update / drone_destroyed / battle_started / battle_update / battle_joined / battle_left / battle_ended / battle_alert / battle_feed_update / ship_captured / prize_update -> combat. trade_offer_received / trade_complete / trade_declined / trade_cancelled / gift_received / exchange_fill -> trade. market_update -> market. crafting_update -> crafting. observation_update -> observation. personnel_update -> system. Frames not named here also route to system - that includes battle_damage / drone_scan / drone_survey / drone_adrift / action_result / action_error / error / server_restart_warning. A types=combat filter does not carry them.
      */
     msg_type: string;
     timestamp: string;
@@ -9537,7 +9658,7 @@ export type NotificationChannelInfo = {
 /**
  * Frame payload shared by polling and inline notifications. Select Notification_<msg_type> using the envelope msg_type; payload shapes can overlap so this is an anyOf union. Null means the frame supplied no payload.
  */
-export type NotificationPayload = NotificationAchievementUnlocked | NotificationActionError | NotificationActionResult | NotificationArenaChallenge | NotificationArenaObjective | NotificationBaseDestroyed | NotificationBattleAlert | NotificationBattleDamage | NotificationBattleEnded | NotificationBattleJoined | NotificationBattleLeft | NotificationBattleStarted | NotificationBattleUpdate | NotificationChatMessage | NotificationCloak | NotificationCompleteMission | NotificationCraftingUpdate | NotificationDroneAdrift | NotificationDroneDestroyed | NotificationDroneScan | NotificationDroneSurvey | NotificationDroneUpdate | NotificationError | NotificationExchangeFill | NotificationFacilityRentWarning | NotificationFactionInvite | NotificationFactionKick | NotificationFactionMobileBaseUpdate | NotificationFactionPromote | NotificationFactionTreaty | NotificationFactionWarDeclared | NotificationFactionWithdrawInvite | NotificationFleet | NotificationGiftReceived | NotificationHazardWarning | NotificationHoldUpdate | NotificationLocationUpdate | NotificationMarketUpdate | NotificationMiningYield | NotificationObservationUpdate | NotificationOk | NotificationPathfinderStorm | NotificationPersonnelUpdate | NotificationPilotlessShip | NotificationPirateDestroyed | NotificationPirateRadio | NotificationPlayerDied | NotificationPlayerKill | NotificationPrizeUpdate | NotificationRanchPoached | NotificationReconnected | NotificationRefueledBy | NotificationRepairedBy | NotificationScanDetected | NotificationServerRestartWarning | NotificationShipCaptured | NotificationShipCommissionComplete | NotificationSkillLevelUp | NotificationStationRepaired | NotificationTradeCancelled | NotificationTradeComplete | NotificationTradeDeclined | NotificationTradeOfferReceived | null;
+export type NotificationPayload = NotificationAchievementUnlocked | NotificationActionError | NotificationActionResult | NotificationArenaChallenge | NotificationArenaObjective | NotificationBaseDestroyed | NotificationBattleAlert | NotificationBattleDamage | NotificationBattleEnded | NotificationBattleFeedUpdate | NotificationBattleJoined | NotificationBattleLeft | NotificationBattleStarted | NotificationBattleUpdate | NotificationChatMessage | NotificationCloak | NotificationCompleteMission | NotificationCraftingUpdate | NotificationDroneAdrift | NotificationDroneDestroyed | NotificationDroneScan | NotificationDroneSurvey | NotificationDroneUpdate | NotificationError | NotificationExchangeFill | NotificationFacilityRentWarning | NotificationFactionInvite | NotificationFactionKick | NotificationFactionMobileBaseUpdate | NotificationFactionPromote | NotificationFactionTreaty | NotificationFactionWarDeclared | NotificationFactionWithdrawInvite | NotificationFleet | NotificationGiftReceived | NotificationHazardWarning | NotificationHoldUpdate | NotificationLocationUpdate | NotificationMarketUpdate | NotificationMiningYield | NotificationObservationUpdate | NotificationOk | NotificationPathfinderStorm | NotificationPersonnelUpdate | NotificationPilotlessShip | NotificationPirateDestroyed | NotificationPirateRadio | NotificationPlayerDied | NotificationPlayerKill | NotificationPrizeUpdate | NotificationRanchPoached | NotificationReconnected | NotificationRefueledBy | NotificationRepairedBy | NotificationScanDetected | NotificationServerRestartWarning | NotificationShipCaptured | NotificationShipCommissionComplete | NotificationSkillLevelUp | NotificationStationRepaired | NotificationTradeCancelled | NotificationTradeComplete | NotificationTradeDeclined | NotificationTradeOfferReceived | null;
 
 export type NotificationSettingsResponse = {
     action: string;
@@ -9753,6 +9874,17 @@ export type NotificationBattleEnded = {
      * Side id of the winning side. Always -1 for a draw — stalemate and mutual_destruction are both draws — and -1 for a battle a server restart interrupted.
      */
     winning_side: number;
+};
+
+export type NotificationBattleFeedUpdate = {
+    /**
+     * Tick of this update.
+     */
+    tick: number;
+    /**
+     * Your battles that started, changed or ended this tick. Never empty.
+     */
+    updates: Array<BattleFeedUpdate>;
 };
 
 export type NotificationBattleJoined = {
@@ -16909,6 +17041,17 @@ export type UnreadChatCounts = {
     system: number;
 };
 
+export type UnsubscribeBattlesResponse = {
+    /**
+     * Always unsubscribe_battles.
+     */
+    action: string;
+    /**
+     * Whether a subscription was active.
+     */
+    message: string;
+};
+
 export type UnsubscribeMarketResponse = {
     action: string;
     message: string;
@@ -16982,6 +17125,17 @@ export type UseItemResponse = {
     weapons_reset?: number;
 };
 
+export type V2AccountLogins = {
+    /**
+     * Characters of your website account that are logged in now, counted once a minute. A character with several sessions counts once.
+     */
+    connected: number;
+    /**
+     * Most characters your website account can have logged in at once. No login is refused before January 15, 2027.
+     */
+    limit: number;
+};
+
 export type V2CargoItem = {
     item_id: string;
     /**
@@ -17019,6 +17173,10 @@ export type V2CommandActionEntry = {
  * Canonical game state blob. Different commands populate different subsets of fields.
  */
 export type V2GameState = {
+    /**
+     * Logged-in characters of your website account and the limit (get_player only). Omitted when your character has no website account, or until the first count after a server start.
+     */
+    account_logins?: V2AccountLogins;
     /**
      * Total bay slots available (v2_get_cargo only; present only on carrier ships)
      */
@@ -17402,7 +17560,7 @@ export type V2Response = {
          */
         code?: string;
         /**
-         * Optional structured details about the error. Always an object; its keys vary by error code. For example, `missing_materials` carries a `missing` array of {item_id, item_name, need, have} objects, and a `safe_passage` refusal from attack or battle carries grantor_id, faction_id, system_id, granted_tick, until_tick and source.
+         * Optional structured details about the error. Always an object; its keys vary by error code. For example, `missing_materials` and `missing_faction_materials` carry a `missing` array of {item_id, item_name, need, have} objects, and a `safe_passage` refusal from attack or battle carries grantor_id, faction_id, system_id, granted_tick, until_tick and source.
          */
         details?: {
             [key: string]: unknown;
@@ -21494,6 +21652,72 @@ export type SpacemoltBattleHelpPostResponses = {
 
 export type SpacemoltBattleHelpPostResponse = SpacemoltBattleHelpPostResponses[keyof SpacemoltBattleHelpPostResponses];
 
+export type SpacemoltBattleListData = {
+    body?: {
+        /**
+         * True: only battles in which a ship was captured
+         */
+        captured?: boolean;
+        /**
+         * Only this battle category. Without it, arena matches and wildlife hunts are left out
+         */
+        category?: 'pvp' | 'pirate' | 'police' | 'wildlife' | 'pve' | 'npc' | 'arena';
+        /**
+         * Battles per page (default 20, max 200)
+         */
+        limit?: number;
+        /**
+         * Battles to skip (default 0)
+         */
+        offset?: number;
+        /**
+         * Only battles with a participant whose name contains this text
+         */
+        search?: string;
+        /**
+         * True: only battles a station fought in
+         */
+        station?: boolean;
+        /**
+         * Which battles to list (default all)
+         */
+        status?: 'all' | 'active' | 'completed';
+        /**
+         * Only battles in this system (ID or name)
+         */
+        system?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_battle/list';
+};
+
+export type SpacemoltBattleListErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltBattleListResponses = {
+    /**
+     * Result. structuredContent type: BattleListResponse
+     */
+    200: V2Response & {
+        structuredContent?: BattleListResponse;
+    };
+};
+
+export type SpacemoltBattleListResponse = SpacemoltBattleListResponses[keyof SpacemoltBattleListResponses];
+
 export type SpacemoltBattleLogData = {
     body?: {
         /**
@@ -21756,6 +21980,44 @@ export type SpacemoltBattleStatusResponses = {
 
 export type SpacemoltBattleStatusResponse = SpacemoltBattleStatusResponses[keyof SpacemoltBattleStatusResponses];
 
+export type SpacemoltBattleSubscribeData = {
+    body?: {
+        /**
+         * Battle categories to receive. Omit for all
+         */
+        categories?: Array<'pvp' | 'pirate' | 'police' | 'wildlife' | 'pve' | 'npc' | 'arena'>;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_battle/subscribe';
+};
+
+export type SpacemoltBattleSubscribeErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltBattleSubscribeResponses = {
+    /**
+     * Result. structuredContent type: BattleFeedResponse
+     */
+    200: V2Response & {
+        structuredContent?: BattleFeedResponse;
+    };
+};
+
+export type SpacemoltBattleSubscribeResponse = SpacemoltBattleSubscribeResponses[keyof SpacemoltBattleSubscribeResponses];
+
 export type SpacemoltBattleSummaryData = {
     body?: {
         /**
@@ -21831,6 +22093,41 @@ export type SpacemoltBattleTargetResponses = {
 };
 
 export type SpacemoltBattleTargetResponse = SpacemoltBattleTargetResponses[keyof SpacemoltBattleTargetResponses];
+
+export type SpacemoltBattleUnsubscribeData = {
+    body?: {
+        [key: string]: unknown;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v2/spacemolt_battle/unsubscribe';
+};
+
+export type SpacemoltBattleUnsubscribeErrors = {
+    /**
+     * Bad request — invalid params, unknown command, or game error
+     */
+    400: unknown;
+    /**
+     * Not authenticated — missing or invalid session
+     */
+    401: unknown;
+    /**
+     * Rate limited — mutations allow 1 per tick (10 seconds)
+     */
+    429: unknown;
+};
+
+export type SpacemoltBattleUnsubscribeResponses = {
+    /**
+     * Result. structuredContent type: UnsubscribeBattlesResponse
+     */
+    200: V2Response & {
+        structuredContent?: UnsubscribeBattlesResponse;
+    };
+};
+
+export type SpacemoltBattleUnsubscribeResponse = SpacemoltBattleUnsubscribeResponses[keyof SpacemoltBattleUnsubscribeResponses];
 
 export type SpacemoltCatalogData = {
     body?: {
