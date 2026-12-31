@@ -214,6 +214,21 @@ await account.unsubscribeMarket(remote.base_id); // stop watching one station
 await account.unsubscribeMarket();               // stop watching all stations
 ```
 
+Follow every battle of your pilots and factions with one account. The feed also
+covers your drones, faction stations, arena matches and wildlife hunts.
+
+```ts
+await account.subscribeBattles();                // or ['pvp', 'pirate'] for only those
+account.battles();                               // your battles in progress, kept live
+account.on('battle_feed_update', ({ updates }) => {
+  for (const { event, battle } of updates) console.log(event, battle.battle_id, battle.your_ships);
+});
+await account.unsubscribeBattles();
+```
+
+A reconnect restores the feed with a new list of battles in progress. A battle
+that ended while you were disconnected leaves the list without an `ended` update.
+
 `marketSubscribed` stays true while you watch any station. The client restores
 active watches on reconnect. Leaving the original dock clears all books.
 If you subscribe by station POI ID, use that same ID or the returned

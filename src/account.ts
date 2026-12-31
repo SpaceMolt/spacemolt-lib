@@ -12,18 +12,21 @@
  */
 
 import { ACTIONS } from './generated/actions.gen.ts';
-import { buildCommands, type Commands } from './generated/commands.gen.ts';
+import { buildCommands, type Commands, type SpacemoltBattleSubscribeParams } from './generated/commands.gen.ts';
 import type { AuthCredentials } from './auth/credentials.ts';
 import { mintWsToken } from './auth/clerk.ts';
 import type {
   LoggedInPayload as LoggedInPayloadSchema,
   NotificationGiftReceived,
   NotificationMarketUpdate,
+  NotificationBattleFeedUpdate,
   NotificationObservationUpdate,
   NotificationRefueledBy,
   NotificationRepairedBy,
   SubscribeMarketResponse,
   SubscribeObservationResponse,
+  BattleFeedEntry,
+  BattleFeedResponse,
   V2GameState,
   V2Location,
 } from './generated/openapi/types.gen.ts';
@@ -519,6 +522,9 @@ function requireStructuredContent<T>(result: QueryResult<T>, command: string): T
   return result.structuredContent;
 }
 
+/** A battle category that `subscribeBattles()` can be narrowed to. */
+export type BattleCategory = NonNullable<SpacemoltBattleSubscribeParams['categories']>[number];
+
 export class Account {
   private socket!: Socket;
   private readonly scheduleOpen?: AccountOptions['scheduleOpen'];
@@ -572,6 +578,8 @@ export class Account {
   private dockRevision = 0;
   private observationRevision = 0;
   private observationActiveScanState = false;
+  /** The battle feed while subscribed: the categories asked for, and the battles in progress by battle ID. */
+  private battleFeed: { categories?: BattleCategory[]; battles: Map<string, BattleFeedEntry> } | null = null;
   private readonly reconnectedListeners = new Set<() => void>();
   private readonly reconnectingListeners = new Set<(attempt: number) => void>();
   private readonly disconnectedListeners = new Set<(err: ConnectionClosedError) => void>();
@@ -615,6 +623,12 @@ export class Account {
       // and reports it here; a reconnect must not re-arm a tier that lapsed.
       if (payload.active_scan === false) this.observationActiveScanState = false;
       this.bridgeObservationToLocation(payload);
+    });
+    this.emitter.on<NotificationBattleFeedUpdate>('battle_feed_update', ({ updates }) => {
+      for (const { event, battle } of updates) {
+        if (event === 'ended') this.battleFeed?.battles.delete(battle.battle_id);
+        else this.battleFeed?.battles.set(battle.battle_id, battle);
+      }
     });
     // Other players can change this account's state without a delta. Only
     // gifts carry a credit increment. A completed trade reports the balance.
@@ -771,6 +785,11 @@ export class Account {
    */
   get observationActiveScan(): boolean {
     return this.observationActiveScanState;
+  }
+
+  /** Whether `subscribeBattles()` is currently active. */
+  get battlesSubscribed(): boolean {
+    return this.battleFeed !== null;
   }
 
   /** Open the connection and resolve once the `welcome` frame arrives. */
@@ -1001,6 +1020,8 @@ export class Account {
         } else if (tool === 'spacemolt' && action === 'subscribe_observation') {
           if (watchRevision === this.observationRevision) this.seedObservation(result, payload?.active_scan === true);
         } else if (tool === 'spacemolt' && action === 'unsubscribe_observation') this.clearObservation();
+        else if (tool === 'spacemolt_battle' && action === 'subscribe') this.seedBattles(result, payload?.categories);
+        else if (tool === 'spacemolt_battle' && action === 'unsubscribe') this.battleFeed = null;
       });
       void promise.catch(() => {});
       try {
@@ -1366,6 +1387,37 @@ export class Account {
   /** The current observation watch view, if subscribed. */
   observation(): ObservationView | null {
     return this.observationCache.current();
+  }
+
+  /**
+   * Follow the battles of every pilot on your website account, the members and
+   * stations of their factions, and the drones of all of them. Subscribe with
+   * one account only. Pass `categories` to receive only those.
+   * Returns the baseline. `battle_feed_update` pushes keep `account.battles()`
+   * current. The feed works anywhere, and a reconnect restores it. A battle
+   * that ends while you are disconnected leaves the list without an `ended` push.
+   */
+  async subscribeBattles(categories?: BattleCategory[]): Promise<BattleFeedResponse> {
+    const result = await this.commands.spacemolt_battle.subscribe(categories ? { categories } : undefined);
+    return requireStructuredContent(result, 'spacemolt_battle/subscribe');
+  }
+
+  private seedBattles(result: QueryResult, categories: unknown): void {
+    const { active } = requireStructuredContent(result, 'spacemolt_battle/subscribe') as BattleFeedResponse;
+    this.battleFeed = {
+      categories: categories as BattleCategory[] | undefined,
+      battles: new Map(active.map((battle) => [battle.battle_id, battle])),
+    };
+  }
+
+  /** Stop the battle feed and clear its list. */
+  async unsubscribeBattles(): Promise<void> {
+    await this.commands.spacemolt_battle.unsubscribe();
+  }
+
+  /** Your battles in progress, or null when not subscribed with `subscribeBattles()`. */
+  battles(): BattleFeedEntry[] | null {
+    return this.battleFeed && [...this.battleFeed.battles.values()];
   }
 
   /** Market watches end when we leave the dock. Observation ends when we leave the POI. */
@@ -2032,6 +2084,14 @@ export class Account {
         await this.subscribeObservation(this.observationActiveScanState);
       } catch {
         /* best-effort */
+      }
+    }
+    if (this.battleFeed) {
+      try {
+        await this.subscribeBattles(this.battleFeed.categories);
+      } catch (err) {
+        if (err instanceof ConnectionClosedError) throw err;
+        this.battleFeed = null;
       }
     }
   }
