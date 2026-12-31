@@ -12,6 +12,8 @@ import type {
   ArenaStatusResponse,
   AttackResponse,
   BaseCostResponse,
+  BattleFeedResponse,
+  BattleListResponse,
   BattleResponse,
   BattleSummaryResponse,
   BrowseShipsResponse,
@@ -262,6 +264,7 @@ import type {
   UninstallModResponse,
   UnloadDroneCommandResponse,
   UnloadPassengerCommandResponse,
+  UnsubscribeBattlesResponse,
   UnsubscribeMarketResponse,
   UnsubscribeObservationResponse,
   UploadDroneScriptResponse,
@@ -331,6 +334,25 @@ export interface SpacemoltBattleEngageParams {
   side_id?: number;
 }
 
+export interface SpacemoltBattleListParams {
+  /** True: only battles in which a ship was captured */
+  captured?: boolean;
+  /** Only this battle category. Without it, arena matches and wildlife hunts are left out */
+  category?: "pvp" | "pirate" | "police" | "wildlife" | "pve" | "npc" | "arena";
+  /** Battles per page (default 20, max 200) */
+  limit?: number;
+  /** Battles to skip (default 0) */
+  offset?: number;
+  /** Only battles with a participant whose name contains this text */
+  search?: string;
+  /** True: only battles a station fought in */
+  station?: boolean;
+  /** Which battles to list (default all) */
+  status?: "all" | "active" | "completed";
+  /** Only battles in this system (ID or name) */
+  system?: string;
+}
+
 export interface SpacemoltBattleLogParams {
   /** Battle ID to replay (active or completed, yours or not) */
   id: string;
@@ -360,6 +382,11 @@ export interface SpacemoltBattleStanceParams {
   marines?: number;
   /** ID or name of the enemy — required when focusing a target and when entering the board stance. Board attempts against creatures, drones, and stations are rejected immediately because they are not capturable. */
   target?: string;
+}
+
+export interface SpacemoltBattleSubscribeParams {
+  /** Battle categories to receive. Omit for all */
+  categories?: ("pvp" | "pirate" | "police" | "wildlife" | "pve" | "npc" | "arena")[];
 }
 
 export interface SpacemoltBattleSummaryParams {
@@ -2478,6 +2505,8 @@ export interface Commands {
     default_stance(params: SpacemoltBattleDefaultStanceParams, requestId?: string): Promise<QueryResult<BattleResponse>>;
     /** Manage your battle — maneuver, target enemies, adopt combat stances, or self-destruct */
     engage(params?: SpacemoltBattleEngageParams, requestId?: string): Promise<QueryResult<BattleResponse>>;
+    /** List battles across the galaxy, active and completed, with filters */
+    list(params?: SpacemoltBattleListParams, requestId?: string): Promise<QueryResult<BattleListResponse>>;
     /** View the tick-by-tick combat replay of a battle by ID */
     log(params: SpacemoltBattleLogParams, requestId?: string): Promise<QueryResult<GetBattleLogResponse>>;
     /** Reload a weapon or mining gun magazine from ammo in cargo */
@@ -2490,10 +2519,14 @@ export interface Commands {
     stance(params: SpacemoltBattleStanceParams, requestId?: string): Promise<QueryResult<BattleResponse>>;
     /** View current battle status */
     status(requestId?: string): Promise<QueryResult<GetBattleStatusResponse>>;
+    /** Subscribe to live updates on the battles of your pilots and factions */
+    subscribe(params?: SpacemoltBattleSubscribeParams, requestId?: string): Promise<QueryResult<BattleFeedResponse>>;
     /** View the aggregate result of a battle by ID */
     summary(params: SpacemoltBattleSummaryParams, requestId?: string): Promise<QueryResult<BattleSummaryResponse>>;
     /** Manage your battle — maneuver, target enemies, adopt combat stances, or self-destruct */
     target(params: SpacemoltBattleTargetParams, requestId?: string): Promise<QueryResult<BattleResponse>>;
+    /** Cancel your live battle feed */
+    unsubscribe(requestId?: string): Promise<QueryResult<UnsubscribeBattlesResponse>>;
   };
   spacemolt_citizenship: {
     /** View and manage your empire citizenships (list, apply, renounce, withdraw) */
@@ -3122,14 +3155,17 @@ export function buildCommands(dispatch: CommandDispatch): unknown {
       advance: bindBare("spacemolt_battle", "advance"),
       default_stance: bind("spacemolt_battle", "default_stance"),
       engage: bind("spacemolt_battle", "engage"),
+      list: bind("spacemolt_battle", "list"),
       log: bind("spacemolt_battle", "log"),
       reload: bind("spacemolt_battle", "reload"),
       retreat: bindBare("spacemolt_battle", "retreat"),
       self_destruct: bindBare("spacemolt_battle", "self_destruct"),
       stance: bind("spacemolt_battle", "stance"),
       status: bindBare("spacemolt_battle", "status"),
+      subscribe: bind("spacemolt_battle", "subscribe"),
       summary: bind("spacemolt_battle", "summary"),
       target: bind("spacemolt_battle", "target"),
+      unsubscribe: bindBare("spacemolt_battle", "unsubscribe"),
     },
     spacemolt_citizenship: {
       apply: bind("spacemolt_citizenship", "apply"),
