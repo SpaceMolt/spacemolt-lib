@@ -10270,7 +10270,7 @@ export type NotificationFactionPromote = {
 
 export type NotificationFactionTreaty = {
     /**
-     * Credits of the missed payment. Present only for payment_missed.
+     * Credits of the missed payment for payment_missed. Credits returned for a raid contract that expired. Omitted otherwise.
      */
     credits?: number;
     /**
@@ -10278,7 +10278,7 @@ export type NotificationFactionTreaty = {
      */
     declaration_type?: string;
     /**
-     * What happened: proposed, countered, signed_by (one party signed; others still must), signed (in force among signatories), declined, withdrawn, canceled, expired, ended, declared, revoked, amendment_proposed, amendment_countered, amendment_declined, amendment_withdrawn, amended (includes a faction joining a compact), payment_missed, auto_signed, treaty_invited (your faction is invited to join a treaty or co-sign a proclamation), party_left, party_dropped (a counter removed a faction or a compact invitation closed), joined_war (sent to the enemy when a faction joins a war against it by war pact) or war_pact_conflict (a faction holds war pacts from both sides of a war, so it fights for neither; treaty_id is the war's declaration).
+     * What happened: proposed, countered, signed_by (one party signed; others still must), signed (in force among signatories), declined, withdrawn, canceled, expired, fulfilled (the raid your contract paid for has left), ended, declared, revoked, amendment_proposed, amendment_countered, amendment_declined, amendment_withdrawn, amended (includes a faction joining a compact), payment_missed, auto_signed, treaty_invited (your faction is invited to join a treaty or co-sign a proclamation), party_left, party_dropped (a counter removed a faction or a compact invitation closed), joined_war (sent to the enemy when a faction joins a war against it by war pact) or war_pact_conflict (a faction holds war pacts from both sides of a war, so it fights for neither; treaty_id is the war's declaration).
      */
     event: string;
     /**
@@ -16422,7 +16422,7 @@ export type TreatyActionResponse = {
      */
     message: string;
     /**
-     * Signing payments made on accept. Omitted when none.
+     * Signing payments made on accept, or the price of a raid contract paid on propose. Omitted when none.
      */
     payments?: Array<TreatyPaymentInfo>;
     /**
@@ -16433,7 +16433,7 @@ export type TreatyActionResponse = {
 
 export type TreatyClauseInfo = {
     /**
-     * Station the term covers. Omitted when it covers all the grantor's stations.
+     * Station the term covers. For raid, the station to attack. Omitted when it covers all the grantor's stations.
      */
     base_id?: string;
     /**
@@ -16453,7 +16453,7 @@ export type TreatyClauseInfo = {
      */
     claimant_label?: string;
     /**
-     * Credits the grantor's treasury pays: once at signing (signing_payment) or each day (tribute).
+     * Credits the grantor's treasury pays: once at signing (signing_payment) or each day (tribute). For raid, the price paid to the crew at signing.
      */
     credits?: number;
     /**
@@ -16649,7 +16649,7 @@ export type TreatyInfo = {
      */
     duration_days?: number;
     /**
-     * Reason for ending the agreement. Examples include expired, canceled, default, passage_closed and crew_withdrawal. Omitted unless status is ended.
+     * Reason for ending the agreement. Examples include fulfilled (the raid a contract paid for has left), expired, canceled, default, passage_closed and crew_withdrawal. Omitted unless status is ended.
      */
     end_reason?: string;
     /**
@@ -16770,7 +16770,7 @@ export type TreatyPaymentInfo = {
      */
     from_faction_id: string;
     /**
-     * signing_payment or tribute.
+     * signing_payment, tribute or raid_payment.
      */
     kind: string;
     /**
@@ -26606,7 +26606,7 @@ export type SpacemoltFactionTreatyAmendData = {
          */
         clauses?: Array<{
             /**
-             * Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations.
+             * Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations. For raid, the station to attack (required, no grantor).
              */
             base_id?: string;
             /**
@@ -26622,7 +26622,7 @@ export type SpacemoltFactionTreatyAmendData = {
              */
             claimant?: string;
             /**
-             * Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1.
+             * Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1. For raid, the most your treasury will pay the crew.
              */
             credits?: number;
             /**
@@ -26717,7 +26717,7 @@ export type SpacemoltFactionTreatyAmendData = {
             /**
              * Clause type.
              */
-            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'chart_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute' | 'claim' | 'object_claim' | 'law_code' | 'acknowledge_claim' | 'construction_permit' | 'territorial_access' | 'independent_accession';
+            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'chart_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute' | 'claim' | 'object_claim' | 'law_code' | 'acknowledge_claim' | 'construction_permit' | 'territorial_access' | 'independent_accession' | 'raid';
             /**
              * end_war: the war to end; its two leaders must both be parties. Optional when the parties lead only one war.
              */
@@ -26828,7 +26828,7 @@ export type SpacemoltFactionTreatyCounterData = {
          */
         clauses: Array<{
             /**
-             * Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations.
+             * Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations. For raid, the station to attack (required, no grantor).
              */
             base_id?: string;
             /**
@@ -26844,7 +26844,7 @@ export type SpacemoltFactionTreatyCounterData = {
              */
             claimant?: string;
             /**
-             * Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1.
+             * Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1. For raid, the most your treasury will pay the crew.
              */
             credits?: number;
             /**
@@ -26939,7 +26939,7 @@ export type SpacemoltFactionTreatyCounterData = {
             /**
              * Clause type.
              */
-            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'chart_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute' | 'claim' | 'object_claim' | 'law_code' | 'acknowledge_claim' | 'construction_permit' | 'territorial_access' | 'independent_accession';
+            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'chart_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute' | 'claim' | 'object_claim' | 'law_code' | 'acknowledge_claim' | 'construction_permit' | 'territorial_access' | 'independent_accession' | 'raid';
             /**
              * end_war: the war to end; its two leaders must both be parties. Optional when the parties lead only one war.
              */
@@ -27014,7 +27014,7 @@ export type SpacemoltFactionTreatyDeclareData = {
          */
         clauses?: Array<{
             /**
-             * Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations.
+             * Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations. For raid, the station to attack (required, no grantor).
              */
             base_id?: string;
             /**
@@ -27030,7 +27030,7 @@ export type SpacemoltFactionTreatyDeclareData = {
              */
             claimant?: string;
             /**
-             * Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1.
+             * Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1. For raid, the most your treasury will pay the crew.
              */
             credits?: number;
             /**
@@ -27125,7 +27125,7 @@ export type SpacemoltFactionTreatyDeclareData = {
             /**
              * Clause type.
              */
-            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'chart_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute' | 'claim' | 'object_claim' | 'law_code' | 'acknowledge_claim' | 'construction_permit' | 'territorial_access' | 'independent_accession';
+            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'chart_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute' | 'claim' | 'object_claim' | 'law_code' | 'acknowledge_claim' | 'construction_permit' | 'territorial_access' | 'independent_accession' | 'raid';
             /**
              * end_war: the war to end; its two leaders must both be parties. Optional when the parties lead only one war.
              */
@@ -27372,7 +27372,7 @@ export type SpacemoltFactionTreatyProposeData = {
          */
         clauses: Array<{
             /**
-             * Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations.
+             * Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations. For raid, the station to attack (required, no grantor).
              */
             base_id?: string;
             /**
@@ -27388,7 +27388,7 @@ export type SpacemoltFactionTreatyProposeData = {
              */
             claimant?: string;
             /**
-             * Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1.
+             * Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1. For raid, the most your treasury will pay the crew.
              */
             credits?: number;
             /**
@@ -27483,7 +27483,7 @@ export type SpacemoltFactionTreatyProposeData = {
             /**
              * Clause type.
              */
-            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'chart_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute' | 'claim' | 'object_claim' | 'law_code' | 'acknowledge_claim' | 'construction_permit' | 'territorial_access' | 'independent_accession';
+            type: 'non_aggression' | 'free_text' | 'defense_pact' | 'war_pact' | 'end_war' | 'intel_sharing' | 'chart_sharing' | 'trade_intel_sharing' | 'docking' | 'service_access' | 'facility_building' | 'facility_use' | 'fuel' | 'repair_price' | 'market_fee' | 'gate_access' | 'shipping_contracts' | 'signing_payment' | 'tribute' | 'claim' | 'object_claim' | 'law_code' | 'acknowledge_claim' | 'construction_permit' | 'territorial_access' | 'independent_accession' | 'raid';
             /**
              * end_war: the war to end; its two leaders must both be parties. Optional when the parties lead only one war.
              */

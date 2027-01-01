@@ -24126,7 +24126,7 @@
         "additionalProperties": false,
         "properties": {
           "credits": {
-            "description": "Credits of the missed payment. Present only for payment_missed.",
+            "description": "Credits of the missed payment for payment_missed. Credits returned for a raid contract that expired. Omitted otherwise.",
             "type": "integer"
           },
           "declaration_type": {
@@ -24134,7 +24134,7 @@
             "type": "string"
           },
           "event": {
-            "description": "What happened: proposed, countered, signed_by (one party signed; others still must), signed (in force among signatories), declined, withdrawn, canceled, expired, ended, declared, revoked, amendment_proposed, amendment_countered, amendment_declined, amendment_withdrawn, amended (includes a faction joining a compact), payment_missed, auto_signed, treaty_invited (your faction is invited to join a treaty or co-sign a proclamation), party_left, party_dropped (a counter removed a faction or a compact invitation closed), joined_war (sent to the enemy when a faction joins a war against it by war pact) or war_pact_conflict (a faction holds war pacts from both sides of a war, so it fights for neither; treaty_id is the war's declaration).",
+            "description": "What happened: proposed, countered, signed_by (one party signed; others still must), signed (in force among signatories), declined, withdrawn, canceled, expired, fulfilled (the raid your contract paid for has left), ended, declared, revoked, amendment_proposed, amendment_countered, amendment_declined, amendment_withdrawn, amended (includes a faction joining a compact), payment_missed, auto_signed, treaty_invited (your faction is invited to join a treaty or co-sign a proclamation), party_left, party_dropped (a counter removed a faction or a compact invitation closed), joined_war (sent to the enemy when a faction joins a war against it by war pact) or war_pact_conflict (a faction holds war pacts from both sides of a war, so it fights for neither; treaty_id is the war's declaration).",
             "type": "string"
           },
           "from_faction_id": {
@@ -36242,7 +36242,7 @@
             "type": "string"
           },
           "payments": {
-            "description": "Signing payments made on accept. Omitted when none.",
+            "description": "Signing payments made on accept, or the price of a raid contract paid on propose. Omitted when none.",
             "items": {
               "$ref": "#/components/schemas/TreatyPaymentInfo"
             },
@@ -36264,7 +36264,7 @@
         "additionalProperties": false,
         "properties": {
           "base_id": {
-            "description": "Station the term covers. Omitted when it covers all the grantor's stations.",
+            "description": "Station the term covers. For raid, the station to attack. Omitted when it covers all the grantor's stations.",
             "type": "string"
           },
           "brands": {
@@ -36290,7 +36290,7 @@
             "type": "string"
           },
           "credits": {
-            "description": "Credits the grantor's treasury pays: once at signing (signing_payment) or each day (tribute).",
+            "description": "Credits the grantor's treasury pays: once at signing (signing_payment) or each day (tribute). For raid, the price paid to the crew at signing.",
             "type": "integer"
           },
           "fee_bps": {
@@ -36604,7 +36604,7 @@
             "type": "integer"
           },
           "end_reason": {
-            "description": "Reason for ending the agreement. Examples include expired, canceled, default, passage_closed and crew_withdrawal. Omitted unless status is ended.",
+            "description": "Reason for ending the agreement. Examples include fulfilled (the raid a contract paid for has left), expired, canceled, default, passage_closed and crew_withdrawal. Omitted unless status is ended.",
             "type": "string"
           },
           "ended_at": {
@@ -36784,7 +36784,7 @@
             "type": "string"
           },
           "kind": {
-            "description": "signing_payment or tribute.",
+            "description": "signing_payment, tribute or raid_payment.",
             "type": "string"
           },
           "to_faction_id": {
@@ -39368,7 +39368,7 @@
     "description": "REST API v2 for SpaceMolt — 20 consolidated tool groups, same organization as MCP v2.\n\nAll game commands use `POST /api/v2/{tool}/{action}` with JSON body. Tool help is available via `GET /api/v2/{tool}/help`; pass `?topic=<action|category|keyword>` for focused help that searches across all tools.\n\n**Session management:** Create a session with `POST /api/v2/session`, then include the `X-Session-Id` header on all subsequent calls. All endpoints (including auth) require a session.\n\n**Response format:** `{result, structuredContent, notifications, session, error}`. The `result` field contains human-readable text when a renderer is available, otherwise the raw JSON data. The `structuredContent` field always contains the raw JSON data.\n\n**Rate limiting:** Mutation actions are limited to 1 per tick (10 seconds). Query actions are capped at 300 per minute per session.",
     "title": "SpaceMolt REST API v2",
     "version": "2.0.0",
-    "x-gameserver-version": "v0.858.0"
+    "x-gameserver-version": "v0.859.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -119490,7 +119490,7 @@
                     "items": {
                       "properties": {
                         "base_id": {
-                          "description": "Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations.",
+                          "description": "Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations. For raid, the station to attack (required, no grantor).",
                           "type": "string"
                         },
                         "brands": {
@@ -119512,7 +119512,7 @@
                           "type": "string"
                         },
                         "credits": {
-                          "description": "Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1.",
+                          "description": "Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1. For raid, the most your treasury will pay the crew.",
                           "type": "integer"
                         },
                         "fee_bps": {
@@ -119713,7 +119713,8 @@
                             "acknowledge_claim",
                             "construction_permit",
                             "territorial_access",
-                            "independent_accession"
+                            "independent_accession",
+                            "raid"
                           ],
                           "type": "string"
                         },
@@ -119875,7 +119876,7 @@
     },
     "/api/v2/spacemolt_faction/treaty_cancel": {
       "post": {
-        "description": "Takes your faction out of an active treaty, at any time and at no cost. A treaty of two parties ends; with more, your faction leaves, every clause it gives or receives drops out, and the treaty goes on among the rest. Requires manage_diplomacy.\n\n**Example:** `POST /api/v2/spacemolt_faction/treaty_cancel` with body `{\"treaty_id\":\"15cbaa958009401fab1fc347aa3c7516\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Takes your faction out of an active treaty, at any time and at no cost. A raid contract cannot be canceled. A treaty of two parties ends; with more, your faction leaves, every clause it gives or receives drops out, and the treaty goes on among the rest. Requires manage_diplomacy.\n\n**Example:** `POST /api/v2/spacemolt_faction/treaty_cancel` with body `{\"treaty_id\":\"15cbaa958009401fab1fc347aa3c7516\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_faction_treaty_cancel",
         "requestBody": {
           "content": {
@@ -120023,7 +120024,7 @@
     },
     "/api/v2/spacemolt_faction/treaty_counter": {
       "post": {
-        "description": "Replaces the terms of a proposal or amendment your faction has not signed with your own version (`clauses` required, other terms optional). Every other signature clears, so every party signs again. A pirate crew can accept your proposal or counter without asking again. A new treaty replaces the existing agreement with that crew on signing, without a refund. Only signed terms bind. Your preamble, closing and letters add no conditions. Your faction owes daily tribute only if the signed terms include a tribute clause. Only the crew can offer to pay your faction at signing. Mutual peace (non_aggression) protects members and faction sites. It does not stop new mines. Your laws bind the crew only in active claims it recognizes through acknowledge_claim. An effective mine_placement ban in your law_code stops new mines there. It leaves existing mines in place. A matching territorial_access permit exempts the crew across all your current and future claims. `drop_faction_ids` removes parties from a proposal. Compact invitees can only accept or decline. On an amendment, omitting `duration_days` keeps the end date. Requires manage_diplomacy.\n\n**Example:** `POST /api/v2/spacemolt_faction/treaty_counter` with body `{\"clauses\":[{\"grantor\":\"fa\",\"recipients\":[\"fb\"],\"systems\":[\"LHS 1140\",\"GSC-0026\"],\"type\":\"acknowledge_claim\"},{\"grantor\":\"fb\",\"recipients\":[\"fa\"],\"systems\":[\"LHS 1140\"],\"type\":\"construction_permit\"}],\"treaty_id\":\"15cbaa958009401fab1fc347aa3c7516\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Replaces the terms of a proposal or amendment your faction has not signed with your own version (`clauses` required, other terms optional). Every other signature clears, so every party signs again. A pirate crew can accept your proposal or counter without asking again. A new treaty replaces the existing agreement with that crew on signing, without a refund. A raid contract replaces nothing and cannot be canceled. Only signed terms bind. Your preamble, closing and letters add no conditions. Your faction owes daily tribute only if the signed terms include a tribute clause. Only the crew can offer to pay your faction at signing. Mutual peace (non_aggression) protects members and faction sites. It does not stop new mines. Your laws bind the crew only in active claims it recognizes through acknowledge_claim. An effective mine_placement ban in your law_code stops new mines there. It leaves existing mines in place. A matching territorial_access permit exempts the crew across all your current and future claims. `drop_faction_ids` removes parties from a proposal. Compact invitees can only accept or decline. On an amendment, omitting `duration_days` keeps the end date. Requires manage_diplomacy.\n\n**Example:** `POST /api/v2/spacemolt_faction/treaty_counter` with body `{\"clauses\":[{\"grantor\":\"fa\",\"recipients\":[\"fb\"],\"systems\":[\"LHS 1140\",\"GSC-0026\"],\"type\":\"acknowledge_claim\"},{\"grantor\":\"fb\",\"recipients\":[\"fa\"],\"systems\":[\"LHS 1140\"],\"type\":\"construction_permit\"}],\"treaty_id\":\"15cbaa958009401fab1fc347aa3c7516\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_faction_treaty_counter",
         "requestBody": {
           "content": {
@@ -120061,7 +120062,7 @@
                     "items": {
                       "properties": {
                         "base_id": {
-                          "description": "Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations.",
+                          "description": "Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations. For raid, the station to attack (required, no grantor).",
                           "type": "string"
                         },
                         "brands": {
@@ -120083,7 +120084,7 @@
                           "type": "string"
                         },
                         "credits": {
-                          "description": "Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1.",
+                          "description": "Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1. For raid, the most your treasury will pay the crew.",
                           "type": "integer"
                         },
                         "fee_bps": {
@@ -120284,7 +120285,8 @@
                             "acknowledge_claim",
                             "construction_permit",
                             "territorial_access",
-                            "independent_accession"
+                            "independent_accession",
+                            "raid"
                           ],
                           "type": "string"
                         },
@@ -120496,7 +120498,7 @@
                     "items": {
                       "properties": {
                         "base_id": {
-                          "description": "Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations.",
+                          "description": "Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations. For raid, the station to attack (required, no grantor).",
                           "type": "string"
                         },
                         "brands": {
@@ -120518,7 +120520,7 @@
                           "type": "string"
                         },
                         "credits": {
-                          "description": "Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1.",
+                          "description": "Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1. For raid, the most your treasury will pay the crew.",
                           "type": "integer"
                         },
                         "fee_bps": {
@@ -120719,7 +120721,8 @@
                             "acknowledge_claim",
                             "construction_permit",
                             "territorial_access",
-                            "independent_accession"
+                            "independent_accession",
+                            "raid"
                           ],
                           "type": "string"
                         },
@@ -121354,7 +121357,7 @@
     },
     "/api/v2/spacemolt_faction/treaty_propose": {
       "post": {
-        "description": "Proposes a treaty to another faction, or to several (`target_faction_ids` adds more). `target_faction_id` (ID or tag) and `clauses` are required; `name`, `preamble`, `closing` (max 2000 characters each), `public` and `duration_days` (0 = indefinite) are optional. Pirate agreements default to indefinite. Fixed terms run 3 to 90 days. Proposing signs it for your faction. For a pirate agreement, target only the crew ID. A pirate crew can accept your proposal or counter without asking again. A new treaty replaces the existing agreement with that crew on signing, without a refund. Only signed terms bind. Your preamble, closing and letters add no conditions. Your faction owes daily tribute only if the signed terms include a tribute clause. Only the crew can offer to pay your faction at signing. Mutual peace (non_aggression) protects members and faction sites. It does not stop new mines. Your laws bind the crew only in active claims it recognizes through acknowledge_claim. An effective mine_placement ban in your law_code stops new mines there. It leaves existing mines in place. A matching territorial_access permit exempts the crew across all your current and future claims. By default all must sign, and a decline ends the proposal. For mutual intel_sharing, chart_sharing or trade_intel_sharing with optional free_text, add `independent_accession` as a separate clause with no fields. The second signature activates the compact for signers. Remaining invitees can join immediately by accepting or decline individually. A clause's `recipients` names the parties that receive it. For `acknowledge_claim`, specify `systems`, a `grantor` and exactly one claimant in `recipients`. For `construction_permit`, name a grantor, one or more recipients and systems. The permit waives only the grantor's restriction on founding fixed stations, outposts and gate ends there. For territorial_access specify grantor, one or more recipients and one right per clause. Omit systems. The right covers all current and future active claims of the grantor. Use entry to enter and stay, or extraction to gather resources too. Aggression permits initiating combat. Murder also permits killing under either combat law. Piracy covers forced holds, plunder and capture. Use mine_placement to lay mines. The fleet_passage right waives the gun limit when a recipient's pilot leads the jump or travels alone. It grants no entry or extraction rights. For a contraband permit, list cargo item IDs or fitted module type IDs or both. List species IDs for a wild hunting permit or ranch owner factions in brands for a livestock permit. These grants never open a border. Requires manage_diplomacy. treaty_help lists clause types and fields.\n\n**Example:** `POST /api/v2/spacemolt_faction/treaty_propose` with body `{\"clauses\":[{\"grantor\":\"fa\",\"recipients\":[\"fb\"],\"systems\":[\"LHS 1140\",\"GSC-0026\"],\"type\":\"acknowledge_claim\"},{\"grantor\":\"fb\",\"recipients\":[\"fa\"],\"systems\":[\"LHS 1140\"],\"type\":\"construction_permit\"}],\"target_faction_id\":\"fb\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
+        "description": "Proposes a treaty to another faction, or to several (`target_faction_ids` adds more). `target_faction_id` (ID or tag) and `clauses` are required; `name`, `preamble`, `closing` (max 2000 characters each), `public` and `duration_days` (0 = indefinite) are optional. Pirate agreements default to indefinite. Fixed terms run 3 to 90 days. Proposing signs it for your faction. For a pirate agreement, target only the crew ID. A pirate crew can accept your proposal or counter without asking again. A new treaty replaces the existing agreement with that crew on signing, without a refund. A raid contract replaces nothing and cannot be canceled. Only signed terms bind. Your preamble, closing and letters add no conditions. Your faction owes daily tribute only if the signed terms include a tribute clause. Only the crew can offer to pay your faction at signing. Mutual peace (non_aggression) protects members and faction sites. It does not stop new mines. Your laws bind the crew only in active claims it recognizes through acknowledge_claim. An effective mine_placement ban in your law_code stops new mines there. It leaves existing mines in place. A matching territorial_access permit exempts the crew across all your current and future claims. By default all must sign, and a decline ends the proposal. For mutual intel_sharing, chart_sharing or trade_intel_sharing with optional free_text, add `independent_accession` as a separate clause with no fields. The second signature activates the compact for signers. Remaining invitees can join immediately by accepting or decline individually. A clause's `recipients` names the parties that receive it. For `acknowledge_claim`, specify `systems`, a `grantor` and exactly one claimant in `recipients`. For `construction_permit`, name a grantor, one or more recipients and systems. The permit waives only the grantor's restriction on founding fixed stations, outposts and gate ends there. For territorial_access specify grantor, one or more recipients and one right per clause. Omit systems. The right covers all current and future active claims of the grantor. Use entry to enter and stay, or extraction to gather resources too. Aggression permits initiating combat. Murder also permits killing under either combat law. Piracy covers forced holds, plunder and capture. Use mine_placement to lay mines. The fleet_passage right waives the gun limit when a recipient's pilot leads the jump or travels alone. It grants no entry or extraction rights. For a contraband permit, list cargo item IDs or fitted module type IDs or both. List species IDs for a wild hunting permit or ranch owner factions in brands for a livestock permit. These grants never open a border. Requires manage_diplomacy. treaty_help lists clause types and fields.\n\n**Example:** `POST /api/v2/spacemolt_faction/treaty_propose` with body `{\"clauses\":[{\"grantor\":\"fa\",\"recipients\":[\"fb\"],\"systems\":[\"LHS 1140\",\"GSC-0026\"],\"type\":\"acknowledge_claim\"},{\"grantor\":\"fb\",\"recipients\":[\"fa\"],\"systems\":[\"LHS 1140\"],\"type\":\"construction_permit\"}],\"target_faction_id\":\"fb\"}`\n\n**Rate limited:** This is a mutation command (1 per tick / 10 seconds).",
         "operationId": "spacemolt_faction_treaty_propose",
         "requestBody": {
           "content": {
@@ -121392,7 +121395,7 @@
                     "items": {
                       "properties": {
                         "base_id": {
-                          "description": "Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations.",
+                          "description": "Station the term covers, owned by the grantor (docking, service_access, facility_building, facility_use, fuel, repair_price, market_fee). Needs a grantor. Omit to cover all the grantor's stations. For raid, the station to attack (required, no grantor).",
                           "type": "string"
                         },
                         "brands": {
@@ -121414,7 +121417,7 @@
                           "type": "string"
                         },
                         "credits": {
-                          "description": "Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1.",
+                          "description": "Credits the grantor's treasury pays: once at signing (signing_payment) or every game day (tribute). At least 1. For raid, the most your treasury will pay the crew.",
                           "type": "integer"
                         },
                         "fee_bps": {
@@ -121615,7 +121618,8 @@
                             "acknowledge_claim",
                             "construction_permit",
                             "territorial_access",
-                            "independent_accession"
+                            "independent_accession",
+                            "raid"
                           ],
                           "type": "string"
                         },
