@@ -136,9 +136,10 @@ reuse after its request timed out can settle on the wrong response.
 ### Local state cache
 
 After login, the library seeds the cache from `get_status`. Mutation deltas
-update the sections they include. Gifts, refuels and repairs also update the
-cache. Jump departure updates fuel when the server reports it. A completed
-trade updates the offerer's credits when it includes `your_credits`.
+update the sections they include. Gifts, refuels, repairs and automatic cloak
+changes also update the cache. Jump departure updates fuel when the server
+reports it. A completed trade updates the offerer's credits when it includes
+`your_credits`.
 
 ```ts
 // the 9 sections: player, ship, modules, cargo, location, missions, queue, skills, prize_recoveries
